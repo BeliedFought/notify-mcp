@@ -412,7 +412,9 @@ class InstallTest(InstallerTestBase):
         with mock.patch.object(
             install_local,
             "register_codex",
-            side_effect=RuntimeError("boom"),
+            side_effect=RuntimeError(
+                "boom token=secret-value https://user:secretpass@example.invalid"
+            ),
         ), mock.patch.object(install_local, "_is_windows", return_value=False):
             summary = install_local.install(
                 ROOT,
@@ -423,7 +425,11 @@ class InstallTest(InstallerTestBase):
             )
         self.assertTrue(summary["ok"])
         self.assertEqual(summary["registrations"]["codex"]["status"], "error")
-        self.assertIn("boom", summary["registrations"]["codex"]["reason"])
+        reason = summary["registrations"]["codex"]["reason"]
+        self.assertIn("boom", reason)
+        self.assertIn("***", reason)
+        self.assertNotIn("secret-value", reason)
+        self.assertNotIn("secretpass", reason)
 
     def test_install_rejects_missing_source(self):
         with self.assertRaises(FileNotFoundError):

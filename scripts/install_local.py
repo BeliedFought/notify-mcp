@@ -9,10 +9,15 @@ import json
 import os
 import re
 import sys
-import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Callable, Iterator
+
+_SCRIPT_SOURCE = Path(__file__).resolve().parents[1] / "src"
+if (_SCRIPT_SOURCE / "notify_mcp").is_dir() and str(_SCRIPT_SOURCE) not in sys.path:
+    sys.path.insert(0, str(_SCRIPT_SOURCE))
+
+from notify_mcp import updater as _updater  # noqa: E402
 
 _TOML_SECTION = re.compile(r"(?m)^\s*\[mcp_servers\.notify\]\s*(?:#.*)?$")
 
@@ -25,60 +30,9 @@ def _load_modules(source_root: Path) -> tuple[Any, Any, Any]:
     src = str(Path(source_root) / "src")
     if src not in sys.path:
         sys.path.insert(0, src)
-    from notify_mcp import cli, config, paths, updater
+    from notify_mcp import cli, paths, updater
 
     return updater, cli, paths
-
-
-def _atomic_write_text(path: Path, text: str, mode: int | None = None) -> None:
-    target = Path(path)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp_name = tempfile.mkstemp(prefix=f".{target.name}.", dir=str(target.parent))
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
-            handle.write(text)
-        if mode is not None and os.name != "nt":
-            os.chmod(tmp_name, mode)
-        os.replace(tmp_name, target)
-    except BaseException:
-        try:
-            os.close(fd)
-        except OSError:
-            pass
-        try:
-            os.unlink(tmp_name)
-        except OSError:
-            pass
-        raise
-
-
-def _atomic_write_bytes(path: Path, data: bytes, mode: int | None = None) -> None:
-    target = Path(path)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp_name = tempfile.mkstemp(prefix=f".{target.name}.", dir=str(target.parent))
-    try:
-        with os.fdopen(fd, "wb") as handle:
-            handle.write(data)
-        if mode is not None and os.name != "nt":
-            os.chmod(tmp_name, mode)
-        os.replace(tmp_name, target)
-    except BaseException:
-        try:
-            os.close(fd)
-        except OSError:
-            pass
-        try:
-            os.unlink(tmp_name)
-        except OSError:
-            pass
-        raise
-
-
-def _existing_mode(path: Path, default: int) -> int:
-    try:
-        return path.stat().st_mode & 0o777
-    except OSError:
-        return default
 
 
 def _json_manual(path: Path, section: str, value: Any) -> str:
@@ -97,10 +51,10 @@ def register_opencode(home: Path, server: dict[str, Any]) -> dict[str, Any]:
     if not path.exists():
         document = {"mcp": {"servers": {"notify": server_data}}}
         try:
-            _atomic_write_text(
+            _updater._atomic_write_text(
                 path,
                 json.dumps(document, indent=2, ensure_ascii=False) + "\n",
-                _existing_mode(path, 0o644),
+                _updater._existing_mode(path, 0o644),
             )
         except OSError as exc:
             return {
@@ -189,7 +143,7 @@ def register_opencode(home: Path, server: dict[str, Any]) -> dict[str, Any]:
     if text == original_text:
         return {"client": "opencode", "path": str(path), "status": "unchanged"}
     try:
-        _atomic_write_text(path, text, _existing_mode(path, 0o644))
+        _updater._atomic_write_text(path, text, _updater._existing_mode(path, 0o644))
     except OSError as exc:
         return {
             "client": "opencode",
@@ -208,10 +162,10 @@ def register_claude(home: Path, command: list[str]) -> dict[str, Any]:
     if not path.exists():
         document = {"mcpServers": {"notify": entry}}
         try:
-            _atomic_write_text(
+            _updater._atomic_write_text(
                 path,
                 json.dumps(document, indent=2, ensure_ascii=False) + "\n",
-                _existing_mode(path, 0o644),
+                _updater._existing_mode(path, 0o644),
             )
         except OSError as exc:
             return {
@@ -262,7 +216,7 @@ def register_claude(home: Path, command: list[str]) -> dict[str, Any]:
     if text == original_text:
         return {"client": "claude", "path": str(path), "status": "unchanged"}
     try:
-        _atomic_write_text(path, text, _existing_mode(path, 0o644))
+        _updater._atomic_write_text(path, text, _updater._existing_mode(path, 0o644))
     except OSError as exc:
         return {
             "client": "claude",
@@ -290,7 +244,7 @@ def register_codex(home: Path, command: list[str]) -> dict[str, Any]:
     block = _codex_block(command)
     if not path.exists():
         try:
-            _atomic_write_text(path, block, _existing_mode(path, 0o644))
+            _updater._atomic_write_text(path, block, _updater._existing_mode(path, 0o644))
         except OSError as exc:
             return {
                 "client": "codex",
@@ -333,7 +287,7 @@ def register_codex(home: Path, command: list[str]) -> dict[str, Any]:
         text += "\n"
     new_text = text + block
     try:
-        _atomic_write_text(path, new_text, _existing_mode(path, 0o644))
+        _updater._atomic_write_text(path, new_text, _updater._existing_mode(path, 0o644))
     except OSError as exc:
         return {
             "client": "codex",
@@ -378,13 +332,13 @@ def _write_launchers(
     script = _launcher_script(data_dir)
     if windows:
         launcher_py = data_dir / "launcher.py"
-        _atomic_write_bytes(launcher_py, script.encode("utf-8"), 0o644)
+        _updater._atomic_write_bytes(launcher_py, script.encode("utf-8"), 0o644)
         cmd_path = bin_dir / "notify-mcp.cmd"
         cmd_text = _windows_cmd(python_exe, launcher_py)
-        _atomic_write_bytes(cmd_path, cmd_text.encode("utf-8"), 0o755)
+        _updater._atomic_write_bytes(cmd_path, cmd_text.encode("utf-8"), 0o755)
         return cmd_path
     launcher = bin_dir / "notify-mcp"
-    _atomic_write_bytes(launcher, script.encode("utf-8"), 0o755)
+    _updater._atomic_write_bytes(launcher, script.encode("utf-8"), 0o755)
     return launcher
 
 
@@ -439,7 +393,7 @@ def _best_effort(name: str, func: Callable[..., dict[str, Any]], *args: Any) -> 
         return {
             "client": name,
             "status": "error",
-            "reason": f"{type(exc).__name__}: {exc}",
+            "reason": _updater._sanitize(f"{type(exc).__name__}: {exc}"),
         }
 
 
@@ -540,7 +494,7 @@ def main(argv: list[str] | None = None) -> int:
             json.dumps(
                 {
                     "ok": False,
-                    "error": f"{type(exc).__name__}: {exc}",
+                    "error": _updater._sanitize(f"{type(exc).__name__}: {exc}"),
                 },
                 indent=2,
                 ensure_ascii=False,

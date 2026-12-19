@@ -168,6 +168,27 @@ class GitHeadTest(UpdaterTestBase):
             with self.assertRaises(UpdateError):
                 updater.github_head_sha("https://example.invalid/repo.git", "main")
 
+    def test_github_head_sha_failure_does_not_echo_stderr_secrets(self):
+        completed = subprocess.CompletedProcess(
+            [],
+            128,
+            stdout="",
+            stderr=(
+                "fatal: could not read https://user:secretpass@example.invalid/repo "
+                "token=secret-token-value"
+            ),
+        )
+        with mock.patch.object(updater.subprocess, "run", return_value=completed):
+            with self.assertRaises(UpdateError) as ctx:
+                updater.github_head_sha(
+                    "https://user:secretpass@example.invalid/repo.git", "main"
+                )
+        message = str(ctx.exception)
+        self.assertIn("exit code 128", message)
+        self.assertNotIn("secretpass", message)
+        self.assertNotIn("secret-token-value", message)
+        self.assertNotIn("fatal", message)
+
 
 class DownloadArchiveTest(UpdaterTestBase):
     def test_download_and_safe_extract_returns_repo_root(self):
@@ -548,6 +569,83 @@ class UpdateFlowTest(UpdaterTestBase):
         events = journal.read_events(self.state)
         self.assertEqual(events[-1]["type"], "update_failed")
         self.assertIn("offline", events[-1]["error"])
+        state = json.loads((self.state / "update.json").read_text(encoding="utf-8"))
+        self.assertIsInstance(state["last_check"], (int, float))
+
+    def test_auto_network_failure_records_last_check_and_cooldown_skips_retry(self):
+        self._install_old()
+        now = 200000.0
+        with mock.patch.object(updater.time, "time", return_value=now), \
+                mock.patch.object(
+                    updater, "github_head_sha", side_effect=UpdateError("offline")
+                ):
+            with self.assertRaises(UpdateError):
+                self._update(auto=True)
+        state = json.loads((self.state / "update.json").read_text(encoding="utf-8"))
+        self.assertEqual(state["last_check"], now)
+        with mock.patch.object(updater.time, "time", return_value=now + 60), \
+                mock.patch.object(updater, "github_head_sha") as head:
+            result = self._update(auto=True)
+        self.assertEqual(result["status"], "skipped")
+        self.assertEqual(result["reason"], "cooldown")
+        head.assert_not_called()
+
+    def test_update_error_is_sanitized_and_redacts_credentials(self):
+        self._install_old()
+        leak = (
+            "failed https://user:secretpass@example.invalid/repo "
+            "token=secret-token-value"
+        )
+        with mock.patch.object(
+            updater, "github_head_sha", side_effect=UpdateError(leak)
+        ):
+            with self.assertRaises(UpdateError) as ctx:
+                self._update()
+        message = str(ctx.exception)
+        self.assertNotIn("secretpass", message)
+        self.assertNotIn("secret-token-value", message)
+        self.assertIn("***", message)
+        events = journal.read_events(self.state)
+        self.assertEqual(events[-1]["type"], "update_failed")
+        self.assertNotIn("secretpass", events[-1]["error"])
+        self.assertNotIn("secret-token-value", events[-1]["error"])
+
+    def test_lock_acquisition_errors_raise_update_error(self):
+        self._install_old()
+        with mock.patch.object(
+            updater.os, "open", side_effect=PermissionError("denied")
+        ):
+            with self.assertRaises(UpdateError) as ctx:
+                self._update()
+        self.assertIn("cannot create update lock", str(ctx.exception))
+        self.assertNotIn("denied", str(ctx.exception))
+
+        self.state.rmdir()
+        self.state.write_text("not a directory", encoding="utf-8")
+        with self.assertRaises(UpdateError) as ctx:
+            self._update()
+        self.assertIn("cannot create state directory", str(ctx.exception))
+        self.state.unlink()
+
+    def test_release_lock_checks_ownership_token(self):
+        self.state.mkdir(parents=True)
+        acquired = updater._acquire_lock(self.state)
+        self.assertIsNotNone(acquired)
+        lock_path, token = acquired
+        stored = json.loads(lock_path.read_text(encoding="utf-8"))
+        self.assertEqual(stored["token"], token)
+        lock_path.write_text(
+            json.dumps({"pid": 99, "ts": 1, "token": "successor"}),
+            encoding="utf-8",
+        )
+        updater._release_lock(lock_path, token)
+        self.assertTrue(lock_path.exists())
+        lock_path.write_text(
+            json.dumps({"pid": os.getpid(), "ts": 2, "token": token}),
+            encoding="utf-8",
+        )
+        updater._release_lock(lock_path, token)
+        self.assertFalse(lock_path.exists())
 
     def test_check_update_reports_without_changes(self):
         self._install_old()
@@ -630,6 +728,25 @@ class MaybeSpawnTest(UpdaterTestBase):
                 ) as popen:
             updater.maybe_spawn_auto_update()
         popen.assert_called_once()
+
+    def test_stale_lock_does_not_block_spawn_while_fresh_lock_does(self):
+        self.data.mkdir(parents=True)
+        (self.data / "current").write_text("abc123\n", encoding="utf-8")
+        self.state.mkdir(parents=True)
+        lock = self.state / "update.lock"
+        lock.write_text("stale", encoding="utf-8")
+        old_time = time.time() - 700
+        os.utime(lock, (old_time, old_time))
+        with mock.patch.dict(os.environ, self._env(), clear=True), \
+                mock.patch.object(updater.subprocess, "Popen") as popen:
+            updater.maybe_spawn_auto_update()
+        popen.assert_called_once()
+
+        lock.write_text("fresh", encoding="utf-8")
+        with mock.patch.dict(os.environ, self._env(), clear=True), \
+                mock.patch.object(updater.subprocess, "Popen") as popen:
+            updater.maybe_spawn_auto_update()
+        popen.assert_not_called()
 
     def test_windows_spawn_uses_creation_flags(self):
         self.data.mkdir(parents=True)

@@ -13,6 +13,7 @@ import tarfile
 import tempfile
 import time
 import urllib.request
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -64,12 +65,17 @@ def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
+_CREDENTIAL_URL = re.compile(r"([A-Za-z][A-Za-z0-9+.-]*://)[^/\s@]+@")
+
+
 def _sanitize(message: str) -> str:
     try:
         from .mcp_server import sanitize_text
     except Exception:  # noqa: BLE001 - sanitizer is best effort
-        return message
-    return sanitize_text(message)
+        sanitized = message
+    else:
+        sanitized = sanitize_text(message)
+    return _CREDENTIAL_URL.sub(r"\1***@", sanitized)
 
 
 def _validate_sha(sha: str) -> str:
@@ -99,9 +105,7 @@ def github_head_sha(repo_url: str, ref: str, timeout: int = 10) -> str:
     except OSError as exc:
         raise UpdateError(f"cannot run git ls-remote: {type(exc).__name__}") from None
     if result.returncode != 0:
-        detail = (result.stderr or "").strip().splitlines()
-        suffix = f": {detail[0]}" if detail else ""
-        raise UpdateError(f"git ls-remote failed with exit code {result.returncode}{suffix}")
+        raise UpdateError(f"git ls-remote failed with exit code {result.returncode}")
     for line in (result.stdout or "").splitlines():
         stripped = line.strip()
         if not stripped:
@@ -484,7 +488,7 @@ def check_update(
     try:
         cfg = config.load_config(root)
     except ConfigError as exc:
-        raise UpdateError(str(exc)) from None
+        raise UpdateError(_sanitize(str(exc))) from None
     settings = cfg.get("update", {})
     repo = repo_url or settings.get("repo_url") or ""
     ref_name = ref or settings.get("ref") or "refs/heads/main"
@@ -527,10 +531,16 @@ def _write_update_state(state_dir: Path, updates: dict[str, Any]) -> None:
     )
 
 
-def _acquire_lock(state_dir: Path) -> Path | None:
+def _acquire_lock(state_dir: Path) -> tuple[Path, str] | None:
     state = Path(state_dir)
-    state.mkdir(parents=True, exist_ok=True)
+    try:
+        state.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        raise UpdateError(
+            f"cannot create state directory: {type(exc).__name__}"
+        ) from None
     lock_path = state / "update.lock"
+    token = uuid.uuid4().hex
     for _attempt in range(3):
         try:
             fd = os.open(
@@ -543,30 +553,54 @@ def _acquire_lock(state_dir: Path) -> Path | None:
                 age = time.time() - lock_path.stat().st_mtime
             except FileNotFoundError:
                 continue
+            except OSError as exc:
+                raise UpdateError(
+                    f"cannot inspect update lock: {type(exc).__name__}"
+                ) from None
             if age > _LOCK_STALE_SECONDS:
                 try:
                     lock_path.unlink()
                 except FileNotFoundError:
                     pass
-                except OSError:
-                    return None
+                except OSError as exc:
+                    raise UpdateError(
+                        f"cannot remove stale update lock: {type(exc).__name__}"
+                    ) from None
                 continue
             return None
-        except OSError:
-            return None
+        except OSError as exc:
+            raise UpdateError(
+                f"cannot create update lock: {type(exc).__name__}"
+            ) from None
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as handle:
-                handle.write(json.dumps({"pid": os.getpid(), "ts": time.time()}))
-        except OSError:
+                handle.write(
+                    json.dumps({"pid": os.getpid(), "ts": time.time(), "token": token})
+                )
+        except OSError as exc:
             try:
                 os.close(fd)
             except OSError:
                 pass
-        return lock_path
+            try:
+                lock_path.unlink()
+            except OSError:
+                pass
+            raise UpdateError(
+                f"cannot write update lock: {type(exc).__name__}"
+            ) from None
+        return lock_path, token
     return None
 
 
-def _release_lock(lock_path: Path) -> None:
+def _release_lock(lock_path: Path, token: str) -> None:
+    try:
+        raw = lock_path.read_text(encoding="utf-8")
+        data = json.loads(raw)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return
+    if not isinstance(data, dict) or data.get("token") != token:
+        return
     try:
         lock_path.unlink()
     except OSError:
@@ -641,7 +675,7 @@ def update(
     try:
         cfg = config.load_config(root)
     except ConfigError as exc:
-        raise UpdateError(str(exc)) from None
+        raise UpdateError(_sanitize(str(exc))) from None
     settings = cfg.get("update", {})
     if auto and not bool(settings.get("auto", True)):
         return {"status": "disabled"}
@@ -656,19 +690,27 @@ def update(
             "installed": _installed_sha(data) or None,
         }
 
-    lock_path = _acquire_lock(state)
-    if lock_path is None:
+    lock = _acquire_lock(state)
+    if lock is None:
         return {
             "status": "skipped",
             "reason": "locked",
             "installed": _installed_sha(data) or None,
         }
+    lock_path, lock_token = lock
 
     old_metadata = read_install_metadata(data)
     installed = _installed_sha(data) or None
     switched = False
     remote: str | None = None
     try:
+        try:
+            _write_update_state(
+                state,
+                {"last_check": now, "installed": installed},
+            )
+        except OSError:
+            pass
         remote = github_head_sha(repo, ref_name)
         try:
             _write_update_state(
@@ -742,11 +784,9 @@ def update(
             )
         except Exception:  # noqa: BLE001 - journal failure must not mask error
             pass
-        if isinstance(exc, UpdateError):
-            raise
         raise UpdateError(message) from None
     finally:
-        _release_lock(lock_path)
+        _release_lock(lock_path, lock_token)
 
 
 def maybe_spawn_auto_update() -> None:
@@ -766,7 +806,16 @@ def maybe_spawn_auto_update() -> None:
         interval_hours = settings.get("check_interval_hours", 6)
         if _cooldown_active(state, interval_hours, time.time()):
             return
-        if (state / "update.lock").exists():
+        try:
+            lock_mtime = (state / "update.lock").stat().st_mtime
+        except FileNotFoundError:
+            lock_mtime = None
+        except OSError:
+            return
+        if (
+            lock_mtime is not None
+            and time.time() - lock_mtime <= _LOCK_STALE_SECONDS
+        ):
             return
         env = os.environ.copy()
         try:
