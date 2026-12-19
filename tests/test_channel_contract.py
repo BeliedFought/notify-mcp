@@ -3,6 +3,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
@@ -152,11 +153,14 @@ class RegistryTest(unittest.TestCase):
         with self.assertRaises(ChannelError) as ctx:
             channels.get_channel("nope")
         self.assertIn("unknown channel", str(ctx.exception))
-        for name in ("firefox",):
-            with self.subTest(name=name):
-                with self.assertRaises(ChannelError) as ctx:
-                    channels.get_channel(name)
-                self.assertIn(name, str(ctx.exception))
+        with mock.patch.object(
+            channels, "CHANNEL_NAMES", channels.CHANNEL_NAMES + ("ghost",)
+        ), mock.patch.dict(
+            channels._ADAPTER_TARGETS, {"ghost": (".ghost", "Ghost")}
+        ):
+            with self.assertRaises(ChannelError) as ctx:
+                channels.get_channel("ghost")
+            self.assertIn("ghost", str(ctx.exception))
 
     def test_wrappers_delegate_to_telegram(self):
         caps = channels.channel_capabilities("telegram")
@@ -261,14 +265,47 @@ class RegistryTest(unittest.TestCase):
             )
         )
 
+    def test_wrappers_delegate_to_firefox(self):
+        caps = channels.channel_capabilities("firefox")
+        self.assertFalse(caps.subject)
+        self.assertFalse(caps.attachments)
+        self.assertTrue(caps.url)
+        self.assertEqual(caps.formatting, "plain")
+        limits = channels.channel_limits("firefox", self.config, self.root)
+        self.assertEqual(limits.max_file_bytes, 0)
+        self.assertEqual(limits.max_total_bytes, 0)
+        self.assertEqual(
+            channels.validate_address(
+                "firefox", {"channel": "firefox", "path": "x"}
+            ),
+            ["firefox channel accepts targets only"],
+        )
+        self.assertEqual(
+            channels.validate_target(
+                "firefox",
+                {
+                    "channel": "firefox",
+                    "kind": "folder",
+                    "profile": "default",
+                    "root": "toolbar",
+                    "folder_path": ["Dev"],
+                },
+            ),
+            [],
+        )
+        self.assertTrue(
+            channels.validate_target(
+                "firefox", {"channel": "firefox", "kind": "chat"}
+            )
+        )
+
     def test_wrappers_raise_channel_error_for_missing_adapter(self):
         for call in (
-            lambda: channels.channel_capabilities("firefox"),
-            lambda: channels.channel_limits("firefox", self.config, self.root),
-            lambda: channels.channel_configuration_problem(
-                "firefox", self.config, self.root
-            ),
             lambda: channels.channel_capabilities("unknown"),
+            lambda: channels.channel_limits("unknown", self.config, self.root),
+            lambda: channels.channel_configuration_problem(
+                "unknown", self.config, self.root
+            ),
         ):
             with self.subTest(call=call):
                 with self.assertRaises(ChannelError):

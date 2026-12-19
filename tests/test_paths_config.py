@@ -154,6 +154,11 @@ class ConfigTest(unittest.TestCase):
                         "rate_limit_per_sec": 1.0,
                         "upload_folder_id": "",
                     },
+                    "firefox": {
+                        "enabled": True,
+                        "profiles_root": "",
+                        "timeout_seconds": 5,
+                    },
                 },
                 "attachments": {
                     "allowed_roots": [],

@@ -42,6 +42,11 @@ def default_config() -> dict[str, Any]:
                 "rate_limit_per_sec": 1.0,
                 "upload_folder_id": "",
             },
+            "firefox": {
+                "enabled": True,
+                "profiles_root": "",
+                "timeout_seconds": 5,
+            },
         },
         "attachments": {
             "allowed_roots": [],
@@ -123,6 +128,13 @@ def _validate_channels(channels: dict[str, Any]) -> None:
     _require_str(bitrix.get("webhook_file"), "channels.bitrix24.webhook_file")
     _require_rate(bitrix.get("rate_limit_per_sec"), "channels.bitrix24.rate_limit_per_sec")
     _require_str(bitrix.get("upload_folder_id"), "channels.bitrix24.upload_folder_id")
+
+    firefox = channels.get("firefox")
+    if not isinstance(firefox, dict):
+        raise ConfigError("channels.firefox must be an object")
+    _require_bool(firefox.get("enabled"), "channels.firefox.enabled")
+    _require_str(firefox.get("profiles_root"), "channels.firefox.profiles_root")
+    _require_rate(firefox.get("timeout_seconds"), "channels.firefox.timeout_seconds")
 
 
 def _merge_section(defaults: dict[str, Any], override: Any, field: str) -> dict[str, Any]:
