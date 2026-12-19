@@ -240,6 +240,20 @@ class ResolveAttachmentsTest(AttachmentTestBase):
         self.assertIn("directory", str(ctx.exception))
         self.assertIn(str(path), str(ctx.exception))
 
+    def test_open_permission_error_on_directory_classified_as_directory(self):
+        directory = self.root / "folder"
+        directory.mkdir()
+        with mock.patch.object(
+            attachments_module.os,
+            "open",
+            side_effect=PermissionError("access denied"),
+        ):
+            with self.assertRaises(AttachmentError) as ctx:
+                resolve_attachments([str(directory)])
+        message = str(ctx.exception)
+        self.assertIn(str(directory), message)
+        self.assertIn("directory", message)
+
 
 class CheckLimitsTest(unittest.TestCase):
     def make(self, name: str, size: int) -> Attachment:

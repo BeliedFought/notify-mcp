@@ -102,7 +102,9 @@ def resolve_attachments(
             errors.append(f"attachment file not found: {raw}")
             continue
         except OSError as exc:
-            if os.path.islink(real_path):
+            if os.path.isdir(real_path):
+                errors.append(f"attachment is a directory, not a regular file: {raw}")
+            elif os.path.islink(real_path):
                 errors.append(f"attachment is not a regular file: {raw}")
             else:
                 errors.append(f"cannot access attachment {raw}: {type(exc).__name__}")
