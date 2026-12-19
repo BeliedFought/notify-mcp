@@ -401,15 +401,15 @@ class RestCallTest(Bitrix24TestBase):
             FakeResponse({"result": {"ok": True}}),
         ]
         urlopen = mock.Mock(side_effect=responses)
-        sleeps = []
+        fake_time = FakeTime(100.0)
         with mock.patch("urllib.request.urlopen", urlopen), mock.patch.object(
-            bitrix24.time, "sleep", side_effect=sleeps.append
+            bitrix24, "time", fake_time
         ):
             result = rest_call(self.webhook, "im.message.add", {}, 1e12)
         self.assertEqual(result, {"result": {"ok": True}})
         self.assertEqual(urlopen.call_count, 3)
-        self.assertEqual(len(sleeps), 2)
-        self.assertTrue(all(delay > 0 for delay in sleeps))
+        self.assertEqual(len(fake_time.sleeps), 2)
+        self.assertTrue(all(delay > 0 for delay in fake_time.sleeps))
 
     def test_retry_exhaustion_raises_sanitized_error(self):
         urlopen = mock.Mock(

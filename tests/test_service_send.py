@@ -1,5 +1,6 @@
 import copy
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -589,7 +590,9 @@ class SendMessageTest(ServiceSendTestBase):
         self.assertEqual(message.text, "")
         self.assertEqual(len(message.attachments), 1)
         self.assertEqual(message.attachments[0].name, "file.txt")
-        self.assertEqual(result["attachments"][0]["path"], str(attachment))
+        self.assertEqual(
+            result["attachments"][0]["path"], os.path.realpath(str(attachment))
+        )
         self.assertEqual(result["attachments"][0]["size"], len(b"file-bytes"))
         self.assertEqual(len(result["attachments"][0]["sha256"]), 64)
 

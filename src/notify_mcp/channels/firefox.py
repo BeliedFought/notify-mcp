@@ -112,33 +112,52 @@ def _folder_path_errors(folder_path: Any) -> list[str]:
     return errors
 
 
+def _safe_expanduser(path: Path) -> Path:
+    try:
+        return path.expanduser()
+    except RuntimeError:
+        return path
+
+
+def _home_dir() -> Path:
+    env_names = ("USERPROFILE", "HOME") if os.name == "nt" else ("HOME",)
+    for name in env_names:
+        value = os.environ.get(name, "")
+        if value.strip():
+            return Path(value.strip())
+    try:
+        return Path.home()
+    except RuntimeError:
+        return Path(".")
+
+
 def profiles_root(config: dict[str, Any], config_root: Path) -> Path:
     settings = _settings(config)
     if settings is None:
         raise ChannelError("channels.firefox must be an object")
     env_value = os.environ.get(PROFILES_ROOT_ENV_VAR, "")
     if env_value.strip():
-        return Path(env_value.strip()).expanduser()
+        return _safe_expanduser(Path(env_value.strip()))
     raw = settings.get("profiles_root", "")
     if raw is None:
         raw = ""
     if not isinstance(raw, str):
         raise ChannelError("channels.firefox.profiles_root must be a string")
     if raw.strip():
-        candidate = Path(raw.strip()).expanduser()
+        candidate = _safe_expanduser(Path(raw.strip()))
         if not candidate.is_absolute():
             candidate = Path(config_root) / candidate
         return candidate
     if os.name == "nt":
         appdata = os.environ.get("APPDATA", "")
-        if appdata:
-            base = Path(appdata).expanduser()
+        if appdata.strip():
+            base = _safe_expanduser(Path(appdata.strip()))
         else:
-            base = Path.home() / "AppData" / "Roaming"
+            base = _home_dir() / "AppData" / "Roaming"
         return base / "Mozilla" / "Firefox"
     if sys.platform == "darwin":
-        return Path.home() / "Library" / "Application Support" / "Firefox"
-    return Path.home() / ".mozilla" / "firefox"
+        return _home_dir() / "Library" / "Application Support" / "Firefox"
+    return _home_dir() / ".mozilla" / "firefox"
 
 
 def _timeout_seconds(settings: dict[str, Any]) -> float:
@@ -207,7 +226,7 @@ def _read_profiles(root: Path) -> tuple[list[_ProfileEntry], list[str]]:
             name = (options.get("Name") or "").strip()
             is_relative = (options.get("IsRelative") or "1").strip() != "0"
             default = (options.get("Default") or "0").strip() == "1"
-            raw = Path(raw_path).expanduser()
+            raw = _safe_expanduser(Path(raw_path))
             if is_relative:
                 directory = root / raw
             else:
@@ -260,7 +279,7 @@ def resolve_profile(root: Path, name: str) -> Path:
                 break
         if chosen is None:
             for default_dir in install_defaults:
-                candidate = Path(default_dir).expanduser()
+                candidate = _safe_expanduser(Path(default_dir))
                 if not candidate.is_absolute():
                     candidate = root / candidate
                 for profile in profiles:
@@ -285,7 +304,7 @@ def resolve_profile(root: Path, name: str) -> Path:
                 chosen = profile
                 break
         if chosen is None:
-            candidate = Path(requested).expanduser()
+            candidate = _safe_expanduser(Path(requested))
             for profile in profiles:
                 if profile.directory == candidate or str(profile.directory) == requested:
                     chosen = profile

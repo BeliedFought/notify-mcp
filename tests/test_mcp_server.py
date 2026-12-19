@@ -56,6 +56,8 @@ class McpTestBase(unittest.TestCase):
             "NOTIFY_MCP_STATE_DIR": str(self.state_root),
             "NOTIFY_MCP_DATA_DIR": str(self.data_root),
             "HOME": str(self.base / "home"),
+            "USERPROFILE": str(self.base / "home"),
+            "APPDATA": str(self.base / "appdata"),
         }
 
     def tearDown(self):

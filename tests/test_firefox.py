@@ -376,6 +376,41 @@ class FirefoxContractTest(FirefoxTestBase):
                 str(Path(appdata) / "Mozilla" / "Firefox"), problem
             )
 
+    def test_configuration_problem_without_home_returns_problem(self):
+        cases = (
+            ("nt", "win32"),
+            ("posix", "linux"),
+        )
+        for os_name, platform in cases:
+            with self.subTest(os_name=os_name):
+                with mock.patch.dict(
+                    os.environ,
+                    {"NOTIFY_MCP_FIREFOX_PROFILES_ROOT": ""},
+                    clear=True,
+                ):
+                    fake_os = types.SimpleNamespace(
+                        name=os_name, environ=os.environ
+                    )
+                    with mock.patch.object(
+                        firefox, "os", fake_os
+                    ), mock.patch.object(
+                        firefox,
+                        "sys",
+                        types.SimpleNamespace(platform=platform),
+                    ), mock.patch.object(
+                        firefox.Path,
+                        "home",
+                        side_effect=RuntimeError(
+                            "Could not determine home directory."
+                        ),
+                    ):
+                        config = self.config_with(profiles_root="")
+                        problem = self.channel.configuration_problem(
+                            config, self.tmp
+                        )
+                self.assertIsInstance(problem, str)
+                self.assertIn("profiles root", problem)
+
 
 class ProfileResolutionTest(FirefoxTestBase):
     def test_resolve_default_profile(self):

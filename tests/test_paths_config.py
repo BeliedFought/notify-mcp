@@ -321,7 +321,9 @@ class SecretTest(unittest.TestCase):
                 config.resolve_secret(
                     {"token_file": "secrets/missing"}, "token_file", root
                 )
-            self.assertIn("secrets/missing", str(ctx.exception))
+            self.assertIn(
+                str(root / "secrets" / "missing"), str(ctx.exception)
+            )
 
     def test_empty_secret_rejected_without_value_leak(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -329,7 +331,7 @@ class SecretTest(unittest.TestCase):
             self._write_secret(root, " \n\t ")
             with self.assertRaises(config.SecretError) as ctx:
                 config.resolve_secret({"token_file": "secrets/token"}, "token_file", root)
-            self.assertIn("secrets/token", str(ctx.exception))
+            self.assertIn(str(root / "secrets" / "token"), str(ctx.exception))
 
     def test_directory_and_symlink_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:

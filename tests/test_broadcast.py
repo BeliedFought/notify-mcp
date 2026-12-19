@@ -547,7 +547,9 @@ class SamplesAndPreviewTest(BroadcastTestBase):
         self.assertEqual(stored["errors"], [])
         self.assertEqual(len(stored["destinations"]), 1)
         self.assertEqual(stored["destinations"][0]["name"], "Owner")
-        self.assertEqual(stored["attachments"][0]["path"], str(attachment))
+        self.assertEqual(
+            stored["attachments"][0]["path"], os.path.realpath(str(attachment))
+        )
         self.assertEqual(stored["attachments"][0]["size"], 5)
         self.assertEqual(len(stored["attachments"][0]["sha256"]), 64)
         self.assertEqual(stored["attachments"][0]["content_type"], "text/plain")
