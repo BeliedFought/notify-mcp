@@ -95,6 +95,7 @@ def _add_content_arguments(parser: argparse.ArgumentParser) -> None:
 
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="notify-mcp")
+    parser.add_argument("--version", action="version", version=_version_line())
     sub = parser.add_subparsers(dest="command", required=True)
 
     sub.add_parser("init", help="create config, state and address-book layout")
@@ -289,7 +290,8 @@ def _cmd_update(args: argparse.Namespace) -> int:
         _print_json(_error_payload(exc))
         return 1
     _print_json(payload)
-    return 0
+    status = payload.get("status") if isinstance(payload, dict) else None
+    return 0 if status in ("current", "updated", "skipped", "disabled") else 1
 
 
 def main(argv: list[str] | None = None) -> int:
