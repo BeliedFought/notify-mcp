@@ -34,10 +34,10 @@ cd notify-mcp
 bash install.sh
 ```
 
-Установщик создает версию в `$XDG_DATA_HOME/notify-mcp/versions/<sha>/notify_mcp` или в `~/.local/share/notify-mcp/versions/<sha>/notify_mcp`, записывает `install.json` и указатель `current`, стабильный лаунчер `~/.local/share/notify-mcp/bin/notify-mcp`, каталоги конфигурации и копию навыка. Для удобства можно добавить каталог лаунчера в `PATH`:
+Установщик создает версию в `<каталог данных>/versions/<sha>/notify_mcp` (на Linux по умолчанию `~/.local/share/notify-mcp/versions/<sha>/notify_mcp`, базовый каталог задается `XDG_DATA_HOME`, а каталог данных переопределяется `NOTIFY_MCP_DATA_DIR`), записывает `install.json` и указатель `current`, стабильный лаунчер `<каталог данных>/bin/notify-mcp`, каталоги конфигурации и копию навыка. Для удобства можно добавить каталог лаунчера в `PATH`:
 
 ```bash
-export PATH="$HOME/.local/share/notify-mcp/bin:$PATH"
+export PATH="${NOTIFY_MCP_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/notify-mcp}/bin:$PATH"
 ```
 
 Установщик также пытается зарегистрировать MCP-сервер `notify` в OpenCode (`~/.config/opencode/opencode.jsonc`), Claude (`~/.claude.json`) и Codex (`~/.codex/config.toml`). Файлы OpenCode и Claude изменяются только если это чистый JSON. JSONC с комментариями или синтаксическими ошибками не перезаписывается: установщик печатает готовый фрагмент для ручного добавления.
@@ -81,7 +81,7 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 notify-mcp init
 ```
 
-Команда идемпотентна: существующий `config.json` не перезаписывается. Она создает `config.json`, каталоги `directory/recipients`, `directory/targets`, `directory/lists`, `templates`, `secrets` и каталог состояния, затем печатает JSON с путями. Если лаунчер не добавлен в `PATH`, используйте полный путь к `~/.local/share/notify-mcp/bin/notify-mcp` на Linux или `%LOCALAPPDATA%\notify-mcp\bin\notify-mcp.cmd` на Windows.
+Команда идемпотентна: существующий `config.json` не перезаписывается. Она создает `config.json`, каталоги `directory/recipients`, `directory/targets`, `directory/lists`, `templates`, `secrets` и каталог состояния, затем печатает JSON с путями. Если лаунчер не добавлен в `PATH`, используйте полный путь к `<каталог данных>/bin/notify-mcp` (на Linux по умолчанию `~/.local/share/notify-mcp/bin/notify-mcp` с учетом `XDG_DATA_HOME` и `NOTIFY_MCP_DATA_DIR`) или `%LOCALAPPDATA%\notify-mcp\bin\notify-mcp.cmd` на Windows.
 
 Конфигурация по умолчанию:
 
@@ -288,7 +288,7 @@ Firefox должен быть закрыт во время записи в пр�
 
 ## CLI
 
-Команда `notify-mcp --help` выводит список команд, а `notify-mcp <команда> --help` - параметры конкретной команды. Все команды печатают JSON и возвращают 0 при успехе, 1 при ошибке или неуспешной доставке, 2 при ошибке аргументов.
+Команда `notify-mcp --help` выводит список команд, а `notify-mcp <команда> --help` - параметры конкретной команды. Команды `init`, `validate`, `list-channels`, `list-directory`, `send`, `broadcast preview`, `broadcast send` и `update` печатают JSON; команда `version` печатает строку версии, а `mcp` обслуживает JSON-RPC 2.0 по stdio. Команды возвращают 0 при успехе, 1 при ошибке или неуспешной доставке, 2 при ошибке аргументов.
 
 - `init` - создать каталоги конфигурации, состояния и адресной книги, записать `config.json` при отсутствии.
 - `validate` - проверить конфигурацию и адресную книгу.
@@ -343,7 +343,7 @@ notify-mcp version
 
 - `list_channels()` - список каналов с флагом `configured`, описанием проблемы, возможностями и лимитами.
 - `list_directory()` - получатели, цели и списки с идентификаторами, именами, каналами и активностью, без сырых адресов.
-- `send(to, text?, subject?, url?, template?, variables?, channels?, attachments?)` - отправка получателю или цели по идентификатору. `subject` и `url` допустимы только для каналов с соответствующей возможностью; `url` обязателен для Firefox.
+- `send(to, text?, subject?, url?, template?, variables?, channels?, attachments?)` - отправка получателю или цели по идентификатору. `url` поддерживается только каналами с возможностью `url` (сейчас это Firefox) и отклоняется для остальных каналов; для Firefox `url` обязателен. `subject` используется только каналами с возможностью `subject` (сейчас это Яндекс Почта) и игнорируется остальными.
 - `preview_broadcast(list, text?, subject?, url?, template?, variables?, attachments?)` - раскрытие списка, проверка направлений и вложений, возврат `broadcast_id`, примеров и списка `skipped`/`errors`.
 - `send_broadcast(broadcast_id)` - отправка сохраненного предпросмотра. Уже успешные и пропущенные направления повторно не отправляются, поэтому повторный вызов с тем же идентификатором досылает только неуспешные направления.
 
@@ -381,7 +381,7 @@ notify-mcp version
 
 | Симптом | Возможная причина | Действие |
 | --- | --- | --- |
-| `command not found: notify-mcp` | Каталог лаунчера не добавлен в `PATH` | Вызовите `~/.local/share/notify-mcp/bin/notify-mcp` или `%LOCALAPPDATA%\notify-mcp\bin\notify-mcp.cmd` явно либо добавьте каталог в `PATH` |
+| `command not found: notify-mcp` | Каталог лаунчера не добавлен в `PATH` | Вызовите `<каталог данных>/bin/notify-mcp` (на Linux по умолчанию `~/.local/share/notify-mcp/bin/notify-mcp`, с учетом `XDG_DATA_HOME` и `NOTIFY_MCP_DATA_DIR`) или `%LOCALAPPDATA%\notify-mcp\bin\notify-mcp.cmd` явно либо добавьте каталог в `PATH` |
 | Канал показывает `configured: false` | Не задан секрет, канал отключен или профиль Firefox недоступен | Прочитайте поле `problem` в `list-channels` и исправьте соответствующую настройку |
 | `secret file not found` | Файл секрета отсутствует по пути из `config.json` | Создайте файл в каталоге конфигурации или задайте путь абсолютным, либо используйте переменную окружения |
 | `secret file permissions must be 0600 or stricter` | У файла секрета есть права группы или остальных | Выполните `chmod 600 <path>` на POSIX или ограничьте ACL на Windows |
@@ -394,7 +394,7 @@ notify-mcp version
 | `Firefox profile lock exists` | Firefox запущен и держит профиль открытым | Полностью закройте Firefox и повторите отправку |
 | `Firefox profiles.ini not found` или `profiles root is not a directory` | Неверный корень профилей | Задайте `channels.firefox.profiles_root` или `NOTIFY_MCP_FIREFOX_PROFILES_ROOT` и проверьте путь |
 | `Firefox profile <name> has no places.sqlite` | Профиль еще не создан или указан неверный профиль | Запустите Firefox с нужным профилем один раз или укажите корректное имя профиля |
-| `Firefox bookmark url is required` или `title is required` | Не передан `url` либо `text` пуст | Передайте `url` с `http://` или `https://` и непустой заголовок в `text` |
+| `firefox channel requires a non-empty url`, `firefox channel requires a non-empty title in text` или `at least one of text, template or url is required` | Не передан `url`, `text` пуст либо не заданы `text`, шаблон и `url` | Передайте `url` с `http://` или `https://` и непустой заголовок в `text` |
 | Статус Firefox `skipped` с `bookmark already exists` | Такой URL уже есть непосредственно в выбранной папке | Это не ошибка; при необходимости выберите другую папку |
 | `attachment path must be absolute` или `attachment is a directory` | Передан относительный путь, каталог или специальный файл | Передайте абсолютный путь к обычному файлу |
 | `attachment path is outside allowed roots` | Путь не входит в `attachments.allowed_roots` | Расширьте `allowed_roots` абсолютным корнем или переместите файл |
