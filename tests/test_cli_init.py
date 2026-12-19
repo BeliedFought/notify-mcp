@@ -62,22 +62,41 @@ class CliTest(unittest.TestCase):
             self.assertTrue((tmp / "state").is_dir())
 
     def test_version_output(self):
-        buf = io.StringIO()
-        with redirect_stdout(buf):
-            rc = cli.main(["version"])
-        self.assertEqual(rc, 0)
-        self.assertEqual(buf.getvalue().strip(), "notify-mcp 0.1.0 (dev)")
+        with tempfile.TemporaryDirectory() as tmp_name:
+            tmp = Path(tmp_name)
+            with mock.patch.dict(os.environ, self._env(tmp), clear=True):
+                buf = io.StringIO()
+                with redirect_stdout(buf):
+                    rc = cli.main(["version"])
+            self.assertEqual(rc, 0)
+            self.assertEqual(buf.getvalue().strip(), "notify-mcp 0.1.0 (dev)")
+
+    def test_version_reports_installed_sha(self):
+        with tempfile.TemporaryDirectory() as tmp_name:
+            tmp = Path(tmp_name)
+            (tmp / "data").mkdir()
+            (tmp / "data" / "install.json").write_text(
+                '{"sha": "abc123"}', encoding="utf-8"
+            )
+            with mock.patch.dict(os.environ, self._env(tmp), clear=True):
+                buf = io.StringIO()
+                with redirect_stdout(buf):
+                    rc = cli.main(["version"])
+            self.assertEqual(rc, 0)
+            self.assertEqual(buf.getvalue().strip(), "notify-mcp 0.1.0 (sha abc123)")
 
     def test_module_entry_version(self):
-        env = dict(os.environ)
-        env["PYTHONPATH"] = str(ROOT / "src")
-        result = subprocess.run(
-            [sys.executable, "-m", "notify_mcp", "version"],
-            capture_output=True,
-            text=True,
-            env=env,
-            check=False,
-        )
+        with tempfile.TemporaryDirectory() as tmp_name:
+            tmp = Path(tmp_name)
+            env = self._env(tmp)
+            env["PYTHONPATH"] = str(ROOT / "src")
+            result = subprocess.run(
+                [sys.executable, "-m", "notify_mcp", "version"],
+                capture_output=True,
+                text=True,
+                env=env,
+                check=False,
+            )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), "notify-mcp 0.1.0 (dev)")
 

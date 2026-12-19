@@ -12,7 +12,18 @@ from .service import ServiceError
 
 
 def _version_line() -> str:
-    return f"notify-mcp {__version__} (dev)"
+    label = "dev"
+    try:
+        metadata = json.loads(
+            (paths.data_dir() / "install.json").read_text(encoding="utf-8")
+        )
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        metadata = None
+    if isinstance(metadata, dict):
+        sha = metadata.get("sha")
+        if isinstance(sha, str) and sha.strip():
+            label = f"sha {sha.strip()}"
+    return f"notify-mcp {__version__} ({label})"
 
 
 def init_layout() -> dict[str, Any]:
