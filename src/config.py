@@ -118,7 +118,7 @@ def default_config() -> dict[str, Any]:
             "auto": True,
             "check_interval_hours": 6,
             "repo_url": "https://github.com/BeliedFought/notify-mcp.git",
-            "ref": "refs/heads/main",
+            "ref": "refs/heads/master",
         },
     }
 
@@ -160,7 +160,7 @@ def default_config_ini_text() -> str:
         "auto = true\n"
         "check_interval_hours = 6\n"
         "repo_url = https://github.com/BeliedFought/notify-mcp.git\n"
-        "ref = refs/heads/main\n"
+        "ref = refs/heads/master\n"
     )
 
 

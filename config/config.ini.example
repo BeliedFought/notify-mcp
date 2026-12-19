@@ -39,4 +39,4 @@ rate_limit_per_sec = 1.0
 auto = true
 check_interval_hours = 6
 repo_url = https://github.com/BeliedFought/notify-mcp.git
-ref = refs/heads/main
+ref = refs/heads/master

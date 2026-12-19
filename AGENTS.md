@@ -52,7 +52,7 @@ The language split in the table above is self-sufficient and applies when the ma
 
 ### Purpose
 
-Local MCP server and CLI for notifications and addressed broadcasts through Telegram, Yandex Mail (SMTP SSL), Bitrix24 and Firefox bookmarks, with a per-machine address book, templates, attachments, previews, idempotent broadcasts and self-update from `main`. Full behavior and configuration are in `README.md`; the active module specification is `doc/specs/spec_notify_mcp.md`.
+Local MCP server and CLI for notifications and addressed broadcasts through Telegram, Yandex Mail (SMTP SSL), Bitrix24 and Firefox bookmarks, with a per-machine address book, templates, attachments, previews, idempotent broadcasts and self-update from `master`. Full behavior and configuration are in `README.md`; the active module specification is `doc/specs/spec_notify_mcp.md`.
 
 <!-- START generated-commands -->
 Sources: `README.md`, `pyproject.toml`, `.github/workflows/tests.yml`; the repository is deployed per `deploy_standards.md` Variant C.

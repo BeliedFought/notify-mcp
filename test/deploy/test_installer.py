@@ -568,7 +568,7 @@ class InstallScriptTest(unittest.TestCase):
         shell = (ROOT / "run" / "deploy" / "bootstrap.sh").read_text(encoding="utf-8")
         self.assertIn("set -euo pipefail", shell)
         self.assertIn('REPO_URL="https://github.com/BeliedFought/notify-mcp.git"', shell)
-        self.assertIn('REF="refs/heads/main"', shell)
+        self.assertIn('REF="refs/heads/master"', shell)
         self.assertIn("git ls-remote", shell)
         self.assertIn("archive/${SHA}.tar.gz", shell)
         self.assertIn("run/deploy/install.py", shell)

@@ -189,7 +189,7 @@ class ConfigTest(unittest.TestCase):
                     "auto": True,
                     "check_interval_hours": 6,
                     "repo_url": "https://github.com/BeliedFought/notify-mcp.git",
-                    "ref": "refs/heads/main",
+                    "ref": "refs/heads/master",
                 },
             },
         )
@@ -236,7 +236,7 @@ class ConfigTest(unittest.TestCase):
             self.assertEqual(loaded["broadcast"]["rate_limit_per_sec"], 2.5)
             self.assertFalse(loaded["update"]["auto"])
             self.assertEqual(loaded["update"]["check_interval_hours"], 12.0)
-            self.assertEqual(loaded["update"]["ref"], "refs/heads/main")
+            self.assertEqual(loaded["update"]["ref"], "refs/heads/master")
 
     def test_load_config_rejects_bad_ini_values_and_syntax(self):
         cases = [
@@ -300,7 +300,7 @@ class ConfigTest(unittest.TestCase):
             self.assertEqual(loaded["attachments"]["allowed_roots"], ["/tmp/files"])
             self.assertEqual(loaded["attachments"]["max_file_bytes"], 26214400)
             self.assertFalse(loaded["update"]["auto"])
-            self.assertEqual(loaded["update"]["ref"], "refs/heads/main")
+            self.assertEqual(loaded["update"]["ref"], "refs/heads/master")
 
     def test_load_config_rejects_bad_shapes_and_types(self):
         cases = [

@@ -2,7 +2,7 @@
 set -euo pipefail
 
 REPO_URL="https://github.com/BeliedFought/notify-mcp.git"
-REF="refs/heads/main"
+REF="refs/heads/master"
 
 for cmd in git python3 curl tar; do
     if ! command -v "$cmd" >/dev/null 2>&1; then

@@ -1,7 +1,7 @@
 $ErrorActionPreference = "Stop"
 
 $RepoUrl = "https://github.com/BeliedFought/notify-mcp.git"
-$Ref = "refs/heads/main"
+$Ref = "refs/heads/master"
 
 foreach ($name in @("git", "python")) {
     if (-not (Get-Command $name -ErrorAction SilentlyContinue)) {

@@ -596,7 +596,7 @@ def check_update(
         raise UpdateError(_sanitize(str(exc))) from None
     settings = cfg.get("update", {})
     repo = repo_url or settings.get("repo_url") or ""
-    ref_name = ref or settings.get("ref") or "refs/heads/main"
+    ref_name = ref or settings.get("ref") or "refs/heads/master"
     installed = _installed_sha(data, state) or None
     remote = github_head_sha(repo, ref_name)
     return {
@@ -786,7 +786,7 @@ def update(
     if auto and not bool(settings.get("auto", True)):
         return {"status": "disabled"}
     repo = repo_url or settings.get("repo_url") or ""
-    ref_name = ref or settings.get("ref") or "refs/heads/main"
+    ref_name = ref or settings.get("ref") or "refs/heads/master"
     interval_hours = settings.get("check_interval_hours", 6)
     now = time.time()
     if auto and _cooldown_active(state, interval_hours, now):
