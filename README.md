@@ -1,5 +1,7 @@
 # notify-mcp
 
+Соответствует стандарту: 5.4.2
+
 Локальный MCP-сервер и CLI для уведомлений, адресных рассылок и закладок. Пакет работает на Python 3.11+ без внешних зависимостей и поддерживает каналы Telegram, Яндекс Почта (SMTP SSL), Bitrix24 и закладки Firefox.
 
 Сервер предоставляет агенту один набор инструментов, а все адреса и секреты хранит в локальной адресной книге конкретного компьютера. Сырые адреса, номера чатов и URL вебхуков в вызовах инструментов отклоняются: отправка идет только по идентификаторам из адресной книги.
@@ -18,12 +20,14 @@
 
 ## Установка
 
+Пакет распространяется как удаленный CLI по контракту Variant C (`deploy_standards.md`, раздел 08): скрипты `run/deploy/bootstrap.sh` и `run/deploy/bootstrap.ps1` скачивают архив коммита, локальный установщик `run/deploy/install.py` создает изолированное окружение версии и ставит стабильный лаунчер.
+
 ### Linux
 
-Для установки нужны `git`, `python3`, `curl` и `tar`. Установка одной командой скачивает последний коммит ветки `main` и запускает локальный установщик:
+Для установки нужны `git`, `python3`, `curl` и `tar`. Установка одной командой скачивает последний коммит ветки `main` и запускает официальный bootstrap:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/BeliedFought/notify-mcp/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/BeliedFought/notify-mcp/main/run/deploy/bootstrap.sh | bash
 ```
 
 Установка из локальной копии репозитория:
@@ -31,14 +35,10 @@ curl -fsSL https://raw.githubusercontent.com/BeliedFought/notify-mcp/main/instal
 ```bash
 git clone https://github.com/BeliedFought/notify-mcp.git
 cd notify-mcp
-bash install.sh
+bash run/deploy/bootstrap.sh
 ```
 
-Установщик создает версию в `<каталог данных>/versions/<sha>/notify_mcp` (на Linux по умолчанию `~/.local/share/notify-mcp/versions/<sha>/notify_mcp`, базовый каталог задается `XDG_DATA_HOME`, а каталог данных переопределяется `NOTIFY_MCP_DATA_DIR`), записывает `install.json` и указатель `current`, стабильный лаунчер `<каталог данных>/bin/notify-mcp`, каталоги конфигурации и копию навыка. Для удобства можно добавить каталог лаунчера в `PATH`:
-
-```bash
-export PATH="${NOTIFY_MCP_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/notify-mcp}/bin:$PATH"
-```
+Установщик создает версию в `<каталог данных>/versions/<sha>` (в каталоге версии лежат плоский пакет `src/`, `main.py`, `pyproject.toml` и изолированное окружение `venv/`; на Linux каталог данных по умолчанию `~/.local/share/notify-mcp`, базовый каталог задается `XDG_DATA_HOME`, а переопределяется `NOTIFY_MCP_DATA_DIR`), записывает `state.json` в каталог состояния и указатель `current`, стабильный лаунчер `~/.local/bin/notify-mcp`, каталоги конфигурации и копию навыка. Каталог лаунчера `~/.local/bin` добавьте в `PATH`, если его там нет.
 
 Установщик также пытается зарегистрировать MCP-сервер `notify` в OpenCode (`~/.config/opencode/opencode.jsonc`), Claude (`~/.claude.json`) и Codex (`~/.codex/config.toml`). Файлы OpenCode и Claude изменяются только если это чистый JSON. JSONC с комментариями или синтаксическими ошибками не перезаписывается: установщик печатает готовый фрагмент для ручного добавления.
 
@@ -49,29 +49,31 @@ export PATH="${NOTIFY_MCP_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/notify-
 ```powershell
 git clone https://github.com/BeliedFought/notify-mcp.git
 cd notify-mcp
-powershell -ExecutionPolicy Bypass -File .\install.ps1
+powershell -ExecutionPolicy Bypass -File .\run\deploy\bootstrap.ps1
 ```
 
-Лаунчер создается в `%LOCALAPPDATA%\notify-mcp\bin\notify-mcp.cmd` вместе с `%LOCALAPPDATA%\notify-mcp\launcher.py`, навык копируется в `%USERPROFILE%\.agents\skills\notify-mcp\SKILL.md`. Регистрация клиентов выполняется так же, как на Linux, с учетом путей Windows.
+Лаунчер создается в `%USERPROFILE%\.local\bin\notify-mcp.cmd` (ASCII-обертка вызывает записанный интерпретатор Python) вместе с `%LOCALAPPDATA%\notify-mcp\launcher.py`, навык копируется в `%USERPROFILE%\.agents\skills\notify-mcp\SKILL.md`. Регистрация клиентов выполняется так же, как на Linux, с учетом путей Windows.
 
 ### Пути и переменные окружения
 
 | Назначение | Linux | Windows |
 | --- | --- | --- |
-| Конфигурация | `$XDG_CONFIG_HOME/notify-mcp` или `~/.config/notify-mcp` | `%LOCALAPPDATA%\notify-mcp\config` |
-| Состояние | `$XDG_STATE_HOME/notify-mcp` или `~/.local/state/notify-mcp` | `%LOCALAPPDATA%\notify-mcp\state` |
-| Данные установки | `$XDG_DATA_HOME/notify-mcp` или `~/.local/share/notify-mcp` | `%LOCALAPPDATA%\notify-mcp` |
+| Конфигурация (`PROJECT_ROOT`) | `$XDG_CONFIG_HOME/notify-mcp` или `~/.config/notify-mcp` | `%APPDATA%\notify-mcp` |
+| Состояние (`STATE_DIR`) | `$XDG_STATE_HOME/notify-mcp` или `~/.local/state/notify-mcp` | `%LOCALAPPDATA%\notify-mcp\state` |
+| Данные установки (`DATA_DIR`) | `$XDG_DATA_HOME/notify-mcp` или `~/.local/share/notify-mcp` | `%LOCALAPPDATA%\notify-mcp` |
+| Стабильный лаунчер | `~/.local/bin/notify-mcp` | `%USERPROFILE%\.local\bin\notify-mcp.cmd` |
 
 Пути можно переопределить переменными `NOTIFY_MCP_CONFIG_DIR`, `NOTIFY_MCP_STATE_DIR` и `NOTIFY_MCP_DATA_DIR`.
 
 В каталоге конфигурации размещаются:
 
-- `config.json` - настройки каналов, вложений, рассылок и обновлений.
+- `config/config.ini` - настройки каналов, вложений, рассылок и обновлений; шаблон `config/config.ini.example` создается при `init`. Старый `config.json` в корне каталога конфигурации еще читается для совместимости.
+- `.env` - необязательные переменные окружения без переопределения уже заданных значений.
 - `secrets/` - файлы секретов с правами `0600` на POSIX.
 - `directory/recipients/*.json`, `directory/targets/*.json`, `directory/lists/*.json` - адресная книга.
 - `templates/<id>.json` - шаблоны сообщений.
 
-В каталоге состояния размещаются `events.jsonl`, `previews/<broadcast_id>.json`, `sent/<broadcast_id>.json`, `update.json`, `update.lock` и резервные копии Firefox `firefox-backups/<profile>-places.sqlite.bak` (имя файла содержит имя каталога профиля).
+В каталоге состояния размещаются `state.json` (имя, версия, `source_commit`, хеши файлов, примененные миграции, `installed_at` и манифест навыка `skill_files`), `events.jsonl`, `previews/<broadcast_id>.json`, `sent/<broadcast_id>.json`, `update.json`, `update.lock` и резервные копии Firefox `firefox-backups/<profile>-places.sqlite.bak` (имя файла содержит имя каталога профиля).
 
 ## Первичная настройка
 
@@ -81,53 +83,53 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 notify-mcp init
 ```
 
-Команда идемпотентна: существующий `config.json` не перезаписывается. Она создает `config.json`, каталоги `directory/recipients`, `directory/targets`, `directory/lists`, `templates`, `secrets` и каталог состояния, затем печатает JSON с путями. Если лаунчер не добавлен в `PATH`, используйте полный путь к `<каталог данных>/bin/notify-mcp` (на Linux по умолчанию `~/.local/share/notify-mcp/bin/notify-mcp` с учетом `XDG_DATA_HOME` и `NOTIFY_MCP_DATA_DIR`) или `%LOCALAPPDATA%\notify-mcp\bin\notify-mcp.cmd` на Windows.
+Команда идемпотентна: существующие `config/config.ini` и `config/config.ini.example` не перезаписываются. Она создает `config/config.ini`, `config/config.ini.example`, каталоги `directory/recipients`, `directory/targets`, `directory/lists`, `templates`, `secrets` и каталог состояния, затем печатает JSON с путями. Если лаунчер не добавлен в `PATH`, используйте полный путь `~/.local/bin/notify-mcp` (на Linux) или `%USERPROFILE%\.local\bin\notify-mcp.cmd` на Windows.
 
-Конфигурация по умолчанию:
+Конфигурация по умолчанию (`config/config.ini`):
 
-```json
-{
-  "channels": {
-    "telegram": {
-      "enabled": true,
-      "token_file": "secrets/telegram-token"
-    },
-    "mail": {
-      "enabled": true,
-      "host": "smtp.yandex.ru",
-      "port": 465,
-      "security": "ssl",
-      "username": "",
-      "from": "",
-      "password_file": "secrets/yandex-password"
-    },
-    "bitrix24": {
-      "enabled": true,
-      "webhook_file": "secrets/bitrix24-webhook",
-      "rate_limit_per_sec": 1.0,
-      "upload_folder_id": ""
-    },
-    "firefox": {
-      "enabled": true,
-      "profiles_root": "",
-      "timeout_seconds": 5
-    }
-  },
-  "attachments": {
-    "allowed_roots": [],
-    "max_file_bytes": 26214400,
-    "max_total_bytes": 26214400
-  },
-  "broadcast": {
-    "rate_limit_per_sec": 1.0
-  },
-  "update": {
-    "auto": true,
-    "check_interval_hours": 6,
-    "repo_url": "https://github.com/BeliedFought/notify-mcp.git",
-    "ref": "refs/heads/main"
-  }
-}
+```ini
+[app]
+name = notify-mcp
+version = 0.1.0
+language = en
+
+[channels.telegram]
+enabled = true
+token_file = secrets/telegram-token
+
+[channels.mail]
+enabled = true
+host = smtp.yandex.ru
+port = 465
+security = ssl
+username =
+from =
+password_file = secrets/yandex-password
+
+[channels.bitrix24]
+enabled = true
+webhook_file = secrets/bitrix24-webhook
+rate_limit_per_sec = 1.0
+upload_folder_id =
+
+[channels.firefox]
+enabled = true
+profiles_root =
+timeout_seconds = 5
+
+[attachments]
+allowed_roots =
+max_file_bytes = 26214400
+max_total_bytes = 26214400
+
+[broadcast]
+rate_limit_per_sec = 1.0
+
+[update]
+auto = true
+check_interval_hours = 6
+repo_url = https://github.com/BeliedFought/notify-mcp.git
+ref = refs/heads/main
 ```
 
 Поля секций можно указывать частично: недостающие значения берутся из значений по умолчанию. Относительные пути файлов секретов считаются от каталога конфигурации. Проверка конфигурации и адресной книги:
@@ -158,7 +160,7 @@ install -m 600 /dev/null "${XDG_CONFIG_HOME:-$HOME/.config}/notify-mcp/secrets/t
 
 Создайте пароль приложения в Яндекс ID в разделе безопасности (пароли приложений для Почты). Обычный пароль аккаунта для SMTP не подходит. Запишите пароль приложения в файл `secrets/yandex-password` с правами `0600` или задайте переменную `NOTIFY_MCP_YANDEX_PASSWORD`.
 
-В `config.json` укажите `channels.mail.username` и `channels.mail.from` с полным адресом почты. По умолчанию используются `host` `smtp.yandex.ru`, `port` 465 и `security` `ssl`; допускается только значение `ssl`. Адрес получателя - `{"channel": "mail", "address": "user@example.org"}`, цель - `{"name": "Почтовый ящик", "channel": "mail", "kind": "mailbox", "address": "user@example.org"}`. Адрес должен быть без отображаемого имени, пробелов и управляющих символов. Возможности: тема, текст и вложения, без `url`. Лимит вложений - 25 МиБ на файл и суммарно.
+В `config/config.ini`, секция `[channels.mail]`, укажите `username` и `from` с полным адресом почты. По умолчанию используются `host` `smtp.yandex.ru`, `port` 465 и `security` `ssl`; допускается только значение `ssl`. Адрес получателя - `{"channel": "mail", "address": "user@example.org"}`, цель - `{"name": "Почтовый ящик", "channel": "mail", "kind": "mailbox", "address": "user@example.org"}`. Адрес должен быть без отображаемого имени, пробелов и управляющих символов. Возможности: тема, текст и вложения, без `url`. Лимит вложений - 25 МиБ на файл и суммарно.
 
 ### Bitrix24
 
@@ -290,7 +292,7 @@ Firefox должен быть закрыт во время записи в пр�
 
 Команда `notify-mcp --help` выводит список команд, а `notify-mcp <команда> --help` - параметры конкретной команды. Команды `init`, `validate`, `list-channels`, `list-directory`, `send`, `broadcast preview`, `broadcast send` и `update` печатают JSON; команда `version` печатает строку версии, а `mcp` обслуживает JSON-RPC 2.0 по stdio. Команды возвращают 0 при успехе, 1 при ошибке или неуспешной доставке, 2 при ошибке аргументов.
 
-- `init` - создать каталоги конфигурации, состояния и адресной книги, записать `config.json` при отсутствии.
+- `init` - создать каталоги конфигурации, состояния и адресной книги, записать `config/config.ini` и `config/config.ini.example` при отсутствии.
 - `validate` - проверить конфигурацию и адресную книгу.
 - `list-channels` - показать каналы, их настроенность, возможности и лимиты.
 - `list-directory` - показать получателей, цели и списки без сырых адресов.
@@ -329,7 +331,7 @@ notify-mcp version
     "servers": {
       "notify": {
         "type": "local",
-        "command": ["/home/user/.local/share/notify-mcp/bin/notify-mcp", "mcp"],
+        "command": ["/home/user/.local/bin/notify-mcp", "mcp"],
         "disabled": false
       }
     }
@@ -337,7 +339,7 @@ notify-mcp version
 }
 ```
 
-Для Claude используется файл `~/.claude.json` с записью `mcpServers.notify` вида `{"command": "/home/user/.local/share/notify-mcp/bin/notify-mcp", "args": ["mcp"]}`, для Codex - таблица `[mcp_servers.notify]` в `~/.codex/config.toml`. На Windows команда указывает на `notify-mcp.cmd`.
+Для Claude используется файл `~/.claude.json` с записью `mcpServers.notify` вида `{"command": "/home/user/.local/bin/notify-mcp", "args": ["mcp"]}`, для Codex - таблица `[mcp_servers.notify]` в `~/.codex/config.toml`. На Windows команда указывает на `notify-mcp.cmd`.
 
 Инструменты MCP:
 
@@ -351,7 +353,7 @@ notify-mcp version
 
 ## Автообновление и откат
 
-Установленная копия хранит SHA в `install.json` и указателе `current`. Проверка обновления использует `git ls-remote` для `update.repo_url` и `update.ref` (по умолчанию `https://github.com/BeliedFought/notify-mcp.git` и `refs/heads/main`). Если удаленный SHA отличается от установленного, архив скачивается с GitHub, извлекается с проверкой путей и запретом ссылок и специальных файлов, копируется в `versions/<sha>` через временный каталог, после чего выполняется smoke-проверка импорта и версии в отдельном процессе. Только после успешной проверки указатель `current` и `install.json` переключаются атомарно, навык обновляется, а старые версии, кроме текущей и предыдущей, удаляются.
+Установленная копия хранит `source_commit` в `STATE_DIR/state.json` и указатель `current`. Проверка обновления использует `git ls-remote` для `update.repo_url` и `update.ref` (по умолчанию `https://github.com/BeliedFought/notify-mcp.git` и `refs/heads/main`). Если удаленный SHA отличается от установленного, архив скачивается с GitHub, извлекается с проверкой путей и запретом ссылок и специальных файлов, копируется в `versions/<sha>` через временный каталог, после чего выполняется smoke-проверка импорта и версии в отдельном процессе на Python из окружения новой версии. Только после успешной проверки указатель `current` и `state.json` переключаются атомарно, навык обновляется с учетом манифеста файлов, а старые версии, кроме текущей и предыдущей, удаляются.
 
 Режимы:
 
@@ -359,31 +361,31 @@ notify-mcp version
 - `notify-mcp update --check` только сравнивает установленный и удаленный SHA и печатает `installed`, `remote`, `update_available`.
 - `notify-mcp update` запускает обновление вручную без учета интервала проверки.
 
-Файл блокировки `state/update.lock` предотвращает одновременные обновления; устаревшая блокировка старше 600 секунд удаляется. При любой ошибке после переключения `current` и `install.json` возвращаются к предыдущей версии, а событие `update_failed` записывается в журнал. События `update` и `update_failed` также содержат SHA и не содержат секретов. Не редактируйте вручную файлы в `versions/`, указатель `current`, лаунчер и установленный `SKILL.md`: используйте CLI и обновление.
+Файл блокировки `update.lock` в каталоге состояния предотвращает одновременные обновления; устаревшая блокировка старше 600 секунд удаляется. При любой ошибке после переключения `current` и `state.json` возвращаются к предыдущей версии, а событие `update_failed` записывается в журнал. События `update` и `update_failed` также содержат SHA и не содержат секретов. Не редактируйте вручную файлы в `versions/`, указатель `current`, лаунчер и установленный `SKILL.md`: используйте CLI и обновление. Установленный навык обновляется только если его файл не изменял пользователь; измененный файл сохраняется, а конфликт сообщается.
 
 ## Безопасность
 
 - Секреты хранятся в отдельных файлах или переменных окружения `NOTIFY_MCP_TELEGRAM_TOKEN`, `NOTIFY_MCP_YANDEX_PASSWORD` и `NOTIFY_MCP_BITRIX24_WEBHOOK`. Переменные окружения имеют приоритет над файлами.
 - На POSIX файл секрета должен быть обычным файлом без символической ссылки с правами `0600` или строже; наличие битов группы или остальных пользователей отклоняется. На Windows ограничьте доступ к файлам секретов ACL текущего пользователя.
 - Файл секрета не может быть пустым; ведущие и завершающие пробелы и переводы строк обрезаются. Ошибки называют только путь или переменную окружения и не содержат значения секрета.
-- Токены, пароли и URL вебхуков не записываются в `config.json`, журнал, вывод инструментов и ошибки. Текст ошибок санитизируется, включая URL с учетными данными и присваивания секретов.
-- Адресная книга и конфигурация локальны для каждого компьютера и не входят в поставку пакета. Не коммитьте `config.json`, `secrets/`, `directory/`, `templates/` и каталог состояния в публичные репозитории.
+- Токены, пароли и URL вебхуков не записываются в `config/config.ini`, `.env`, журнал, вывод инструментов и ошибки. Текст ошибок санитизируется, включая URL с учетными данными и присваивания секретов.
+- Адресная книга и конфигурация локальны для каждого компьютера и не входят в поставку пакета. Не коммитьте `config/config.ini`, `.env`, `secrets/`, `directory/`, `templates/` и каталог состояния в публичные репозитории.
 - Отправка по сырым адресам запрещена. Инструмент `list_directory` не раскрывает адреса и секреты, журнал не содержит содержимого вложений, а для вложений сохраняются только имя, размер и SHA-256.
 - Установщик не перезаписывает конфигурации клиентов с комментариями или синтаксическими ошибками и не изменяет чужие записи MCP-серверов.
 
 ## Навык агента
 
-Пакет содержит файл `src/notify_mcp/data/skills/notify-mcp/SKILL.md` с YAML-заголовком `name: notify-mcp` и описанием-триггером для задач отправки уведомлений, писем, сообщений Telegram и Bitrix24, закладок Firefox, рассылок и работы с адресной книгой. Установщик копирует его в `~/.agents/skills/notify-mcp/SKILL.md` (на Windows в `%USERPROFILE%\.agents\skills\notify-mcp\SKILL.md`), а обновление обновляет копию.
+Пакет содержит файл `src/data/skills/notify-mcp/SKILL.md` с YAML-заголовком `name: notify-mcp` и описанием-триггером для задач отправки уведомлений, писем, сообщений Telegram и Bitrix24, закладок Firefox, рассылок и работы с адресной книгой. Установщик копирует его в `~/.agents/skills/notify-mcp/SKILL.md` (на Windows в `%USERPROFILE%\.agents\skills\notify-mcp\SKILL.md`), а обновление обновляет копию.
 
-Навык предписывает агенту сначала вызвать `list_channels` и `list_directory`, использовать только идентификаторы адресной книги, передавать абсолютные пути вложений, для рассылок всегда делать `preview_broadcast` и запрашивать согласие перед `send_broadcast`, для Firefox указывать `url`, заголовок в `text` и закрытый профиль, а также не выводить секреты в чат и не пытаться обходить ошибки конфигурации вслепую. Вручную установленный `SKILL.md` не редактируйте: при обновлении он перезаписывается из пакета.
+Навык предписывает агенту сначала вызвать `list_channels` и `list_directory`, использовать только идентификаторы адресной книги, передавать абсолютные пути вложений, для рассылок всегда делать `preview_broadcast` и запрашивать согласие перед `send_broadcast`, для Firefox указывать `url`, заголовок в `text` и закрытый профиль, а также не выводить секреты в чат и не пытаться обходить ошибки конфигурации вслепую. Установщик записывает манифест файлов навыка в `state.json`; при обновлении неизмененные файлы пакета заменяются, а измененные пользователем файлы сохраняются с сообщением о конфликте.
 
 ## Устранение неполадок
 
 | Симптом | Возможная причина | Действие |
 | --- | --- | --- |
-| `command not found: notify-mcp` | Каталог лаунчера не добавлен в `PATH` | Вызовите `<каталог данных>/bin/notify-mcp` (на Linux по умолчанию `~/.local/share/notify-mcp/bin/notify-mcp`, с учетом `XDG_DATA_HOME` и `NOTIFY_MCP_DATA_DIR`) или `%LOCALAPPDATA%\notify-mcp\bin\notify-mcp.cmd` явно либо добавьте каталог в `PATH` |
+| `command not found: notify-mcp` | Каталог лаунчера не добавлен в `PATH` | Вызовите `~/.local/bin/notify-mcp` (на Linux) или `%USERPROFILE%\.local\bin\notify-mcp.cmd` (на Windows) явно либо добавьте `~/.local/bin` в `PATH` |
 | Канал показывает `configured: false` | Не задан секрет, канал отключен или профиль Firefox недоступен | Прочитайте поле `problem` в `list-channels` и исправьте соответствующую настройку |
-| `secret file not found` | Файл секрета отсутствует по пути из `config.json` | Создайте файл в каталоге конфигурации или задайте путь абсолютным, либо используйте переменную окружения |
+| `secret file not found` | Файл секрета отсутствует по пути из `config/config.ini` | Создайте файл в каталоге конфигурации или задайте путь абсолютным, либо используйте переменную окружения |
 | `secret file permissions must be 0600 or stricter` | У файла секрета есть права группы или остальных | Выполните `chmod 600 <path>` на POSIX или ограничьте ACL на Windows |
 | `secret file is not a regular file` | Секрет является символической ссылкой, каталогом или специальным файлом | Замените его обычным файлом |
 | `secret file is empty` | Файл секрета пуст или содержит только пробелы | Запишите значение секрета в файл или задайте переменную окружения |
@@ -406,16 +408,27 @@ notify-mcp version
 | `invalid JSON` в конфигурации, шаблоне или адресной книге | Синтаксическая ошибка в файле | Исправьте файл по номеру строки и столбца из сообщения |
 | OpenCode JSONC пропущен при установке | В файле есть комментарии или ошибка синтаксиса | Перенесите напечатанный установщиком фрагмент `mcp.servers.notify` вручную, файл не изменялся |
 | `update --check` завершается ошибкой | Нет `git`, нет сети или неверный `repo_url`/`ref` | Установите `git`, проверьте сеть и значения `update.repo_url` и `update.ref` |
-| Обновление сообщает `locked` | Другой процесс обновления уже держит `state/update.lock` | Дождитесь завершения другого обновления; устаревшая блокировка удаляется автоматически через 600 секунд |
+| Обновление сообщает `locked` | Другой процесс обновления уже держит `update.lock` в каталоге состояния | Дождитесь завершения другого обновления; устаревшая блокировка удаляется автоматически через 600 секунд |
 
 ## Разработка и проверка
 
-Запуск тестов из корня репозитория:
+Структура репозитория канонична для пакета стандартов: плоский `src/`, установка в `run/deploy/`, тесты в `test/<domain>/`, стандарты в `doc/standards/`, инструкции агента в `AGENTS.md`, активная спецификация в `doc/specs/spec_notify_mcp.md`.
+
+Запуск тестов и проверок из корня репозитория:
 
 ```bash
-python3 -m unittest discover -s tests -v
-bash -n install.sh
-PYTHONPATH=src python3 -m notify_mcp --help
+python3 -m pip install -e ".[dev]"
+python3 -m pytest test -q
+python3 -m unittest discover -s test -v
+python3 -m compileall -q src run main.py
+bash -n run/deploy/bootstrap.sh
+python3 -m src --help
+```
+
+Активация локального pre-commit хука после клонирования:
+
+```bash
+git config core.hooksPath .githooks
 ```
 
 Лицензия проекта - MIT, файл `LICENSE`.

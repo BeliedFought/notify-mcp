@@ -27,17 +27,17 @@ classifiers = [
 ]
 dependencies = []
 
+[project.optional-dependencies]
+dev = [
+    "pytest==8.3.5",
+]
+
 [project.scripts]
-notify-mcp = "notify_mcp.cli:main"
+notify-mcp = "main:main"
 
 [tool.setuptools]
-package-dir = {"" = "src"}
-
-[tool.setuptools.packages.find]
-where = ["src"]
+packages = ["src"]
+py-modules = ["main"]
 
 [tool.setuptools.package-data]
-notify_mcp = [
-    "data/skills/**",
-    "data/skills/notify-mcp/SKILL.md",
-]
+src = ["data/skills/notify-mcp/*"]

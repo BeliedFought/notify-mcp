@@ -1,0 +1,42 @@
+[app]
+name = notify-mcp
+version = 0.1.0
+language = en
+
+[channels.telegram]
+enabled = true
+token_file = secrets/telegram-token
+
+[channels.mail]
+enabled = true
+host = smtp.yandex.ru
+port = 465
+security = ssl
+username =
+from =
+password_file = secrets/yandex-password
+
+[channels.bitrix24]
+enabled = true
+webhook_file = secrets/bitrix24-webhook
+rate_limit_per_sec = 1.0
+upload_folder_id =
+
+[channels.firefox]
+enabled = true
+profiles_root =
+timeout_seconds = 5
+
+[attachments]
+allowed_roots =
+max_file_bytes = 26214400
+max_total_bytes = 26214400
+
+[broadcast]
+rate_limit_per_sec = 1.0
+
+[update]
+auto = true
+check_interval_hours = 6
+repo_url = https://github.com/BeliedFought/notify-mcp.git
+ref = refs/heads/main

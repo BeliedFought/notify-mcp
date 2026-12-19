@@ -1,0 +1,421 @@
+#!/usr/bin/env bash
+# pre-commit: integrity gate for the standards package (canon - project_standards.md, 06.01)
+# Checks:
+#   1) editing doc/standards/*.md requires updating _index_standards.md in the same commit
+#   2) single package version: headers of all doc/standards/*.md match each other
+#      and the localized standard-version line in AGENTS.md, README.md, CLAUDE.md (if present)
+#   3) mirror: CLAUDE.md = AGENTS.md except for known lines (H1 and intro),
+#      unless doc/specs/overrides.md contains its own CLAUDE.md policy
+#   4) references: contextual section references like "section NN.NN" and "(NN.NN" in staged
+#      package files point to existing package sections; bare mentions out of context
+#      are not checked (protection against false positives on examples in the text)
+#   5) gate files: doc/skills/*/scripts/preflight.py and doc/skills/*/scripts/sudo-askpass.sh
+#      must be present in every sync skill package and byte-identical to the canonical
+#      copy in doc/skills/hub-sync-skills/scripts/; when the canonical copy is absent,
+#      a package that carries one gate file must carry both, and the copies must
+#      equal each other
+#   6) agent output helper: a package whose scripts import agent_output.py or
+#      source agent_output.sh must ship that file in scripts/; every copy must
+#      be byte-identical to the canonical file in doc/standards/templates/
+#   7) run record gate: a staged cfg snapshot or a pass report is committed only
+#      together with the journal record of the same host; every staged pass
+#      report and journal passes run_check.py --staged. A repository without
+#      the run-record package degrades to a warning
+#   8) debt registry gate: a staged registry, ledger pointer, TODO, or a staged
+#      markdown file of an active path (doc/specs, doc/change_requests, data/memory,
+#      diag, override, SECURITY.md) passes debt_check.py --staged; a repository
+#      without the debt skill degrades to a warning. The debt registry belongs
+#      to this gate only, not to gate 7
+# Works for the hub and derived repos. Activation on a machine: git config core.hooksPath .githooks
+
+set -euo pipefail
+
+INDEX="doc/standards/_index_standards.md"
+FAIL=0
+
+# One interpreter for every check. On Windows `python3` may be a Microsoft Store
+# alias that exists on PATH but does not run, so probe a real interpreter once.
+PYTHON=""
+if command -v python3 >/dev/null 2>&1 && python3 -c 'import sys' >/dev/null 2>&1; then
+    PYTHON="python3"
+elif command -v python >/dev/null 2>&1 && python -c 'import sys' >/dev/null 2>&1; then
+    PYTHON="python"
+elif command -v py >/dev/null 2>&1 && py -3 -c 'import sys' >/dev/null 2>&1; then
+    PYTHON="py -3"
+fi
+
+run_python() {
+    # $PYTHON is a word list such as "py -3".
+    # shellcheck disable=SC2086
+    $PYTHON "$@"
+}
+
+staged_files() {
+    git diff --cached --name-only --diff-filter=ACMR -- "$@"
+}
+
+staged_standards_md() {
+    git diff --cached --name-only --diff-filter=ACMR -- 'doc/standards/*.md' | grep -E '^doc/standards/[^/]+\.md$' || true
+}
+
+all_standards_md() {
+    git ls-files -- 'doc/standards/*.md' | grep -E '^doc/standards/[^/]+\.md$' || true
+}
+
+# file content from the commit index (staged; for untouched files = HEAD)
+indexed() {
+    git show ":$1" 2>/dev/null || true
+}
+
+# --- 1. Standards index freshness ---
+
+# The index holds the document registry and the routing map: it changes when a
+# document appears or disappears, or when a document gains or loses a section.
+# A wording change inside an existing section leaves the index valid, so a
+# derived repo can receive a package update without rewriting the index it does
+# not own.
+index_needed() {
+    local f
+    for f in $CHANGED_STANDARDS; do
+        if ! diff -q <(git show "HEAD:$f" 2>/dev/null | grep -E '^#{1,4} [0-9]{2}\.' || true) \
+                     <(indexed "$f" | grep -E '^#{1,4} [0-9]{2}\.' || true) >/dev/null; then
+            return 0
+        fi
+        if [ "$(git show "HEAD:$f" 2>/dev/null | head -n 1)" != "$(indexed "$f" | head -n 1)" ]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+CHANGED_STANDARDS=$(staged_standards_md | grep -v -F "$INDEX" || true)
+if [ -n "$CHANGED_STANDARDS" ] && index_needed && ! staged_files "$INDEX" | grep -q .; then
+    echo "[!] Standards files changed without updating _index_standards.md" >&2
+    echo "$CHANGED_STANDARDS" | sed 's/^/      - /' >&2
+    echo "    [*] Run the index auto-update for $INDEX (section Index auto-update)" >&2
+    echo "    and add it to the commit" >&2
+    FAIL=1
+fi
+
+# --- 2. Single package version (when standards are edited in the commit) ---
+
+if staged_standards_md | grep -q .; then
+    expected=""
+    mismatch=""
+    for f in $(all_standards_md); do
+        [ -f "$f" ] || continue
+        v=$(indexed "$f" | head -n 1 | grep -oE '(Version|Версия) [0-9]+\.[0-9]+\.[0-9]+' | awk '{print $2}' || true)
+        [ -z "$v" ] && continue
+        if [ -z "$expected" ]; then
+            expected="$v"
+        elif [ "$v" != "$expected" ]; then
+            mismatch="$mismatch $f:$v"
+        fi
+    done
+    IS_HUB=0
+    if [ -f doc/skills/_index_skills_hub.md ]; then
+        IS_HUB=1
+    fi
+    for f in AGENTS.md README.md CLAUDE.md; do
+        [ -f "$f" ] || continue
+        if [ "$IS_HUB" -eq 0 ] && ! git diff --cached --name-only | grep -qx "$f"; then
+            continue
+        fi
+        v=$(indexed "$f" | grep -m1 -oE '(Standard version|Соответствует стандарту): [0-9]+\.[0-9]+\.[0-9]+' | awk -F': ' '{print $2}' || true)
+        [ -z "$v" ] && continue
+        if [ -z "$expected" ]; then
+            expected="$v"
+        elif [ "$v" != "$expected" ]; then
+            mismatch="$mismatch $f:$v"
+        fi
+    done
+    if [ -n "$mismatch" ]; then
+        echo "[!] Package versions are not in sync (base: ${expected}):${mismatch}" >&2
+        echo "    [*] Bump the version - one value in all doc/standards/*.md headers" >&2
+        echo "    and in the standard-version lines of AGENTS.md, README.md, CLAUDE.md" >&2
+        FAIL=1
+    fi
+fi
+
+# --- 3. Mirror CLAUDE.md = AGENTS.md ---
+
+if [ -f AGENTS.md ] && [ -f CLAUDE.md ]; then
+    if [ -f doc/specs/overrides.md ] && grep -q 'CLAUDE' doc/specs/overrides.md; then
+        :  # own CLAUDE.md policy - mirror not required
+    else
+        normalize() {
+            sed -e 's|^# AGENTS\.md$|# MIRROR|' \
+                -e 's|^# CLAUDE\.md$|# MIRROR|' \
+                -e 's|инструкции для AI-агентов при работе|инструкции для MIRROR при работе|' \
+                -e 's|инструкции для Claude Code при работе|инструкции для MIRROR при работе|' \
+                -e 's|instructions for AI agents|instructions for MIRROR|' \
+                -e 's|instructions for Claude Code|instructions for MIRROR|' "$1"
+        }
+        if ! diff -q <(indexed AGENTS.md | normalize /dev/stdin) <(indexed CLAUDE.md | normalize /dev/stdin) >/dev/null; then
+            echo "[!] CLAUDE.md diverges from AGENTS.md (mirror)" >&2
+            echo "    [*] Synchronize the mirror; allowed differences are only H1 and the intro line" >&2
+            FAIL=1
+        fi
+    fi
+fi
+
+# --- 4. Contextual NN.NN references in staged package files ---
+
+sections=$(for f in $(all_standards_md); do
+    [ -f "$f" ] || continue
+    indexed "$f"
+done | grep -oE '^#{1,4} [0-9]{2}\.[0-9]{2}(\.[0-9]{2})?' | grep -oE '[0-9]{2}\.[0-9]{2}(\.[0-9]{2})?' | sort -u || true)
+
+if [ -n "$sections" ]; then
+    for f in $(staged_standards_md); do
+        [ -f "$f" ] || continue
+        refs=$(indexed "$f" | grep -oE '[Рр]аздел[а-я]{0,3} [0-9]{2}\.[0-9]{2}(\.[0-9]{2})?|[Ss]ections? [0-9]{2}\.[0-9]{2}(\.[0-9]{2})?|\([0-9]{2}\.[0-9]{2}(\.[0-9]{2})?' | grep -oE '[0-9]{2}\.[0-9]{2}(\.[0-9]{2})?' | sort -u || true)
+        for r in $refs; do
+            if ! echo "$sections" | grep -qx "$r"; then
+                echo "[!] Reference to a missing section: $f -> $r" >&2
+                echo "    [*] Check the section number or update references after renumbering" >&2
+                FAIL=1
+            fi
+        done
+    done
+fi
+
+# --- 5. Uniform preflight copies across skill packages ---
+
+# preflight.py and sudo-askpass.sh ship byte-identical in the six sync skill
+# packages; the canonical copies live in doc/skills/hub-sync-skills/scripts/.
+# A missing copy breaks the import in that package, so presence is checked
+# before the comparison. The working tree is compared, not the index: a freshly
+# added copy is intent-to-add and has an empty index blob. In a derived repo the
+# canonical copy may be absent; then a package that carries one gate file must
+# carry the other one too, and the present copies must equal each other.
+
+CANONICAL_SCRIPTS="doc/skills/hub-sync-skills/scripts"
+PACKAGE_SCRIPTS=(
+    doc/skills/hub-sync-skills/scripts
+    doc/skills/hub-sync-standards/scripts
+    doc/skills/hub-sync-agents/scripts
+    doc/skills/hub-sync-indexes/scripts
+    doc/skills/hub-update/scripts
+    doc/skills/glob-update-indexes/scripts
+)
+GATE_FILES=(preflight.py sudo-askpass.sh)
+
+# Check 5a: presence. The hub requires both files in all six packages; a derived
+# repo requires the pair in every package directory that carries either file.
+check_presence() {
+    local directory other f
+    if [ -f "$CANONICAL_SCRIPTS/preflight.py" ]; then
+        for directory in "${PACKAGE_SCRIPTS[@]}"; do
+            for f in "${GATE_FILES[@]}"; do
+                if [ ! -f "$directory/$f" ]; then
+                    echo "[!] Missing gate copy: $directory/$f" >&2
+                    echo "    [*] Canonical: $CANONICAL_SCRIPTS/$f" >&2
+                    echo "    [*] $f must be present in every skill package and be byte-identical" >&2
+                    FAIL=1
+                fi
+            done
+        done
+        return 0
+    fi
+    for directory in doc/skills/*/scripts; do
+        [ -d "$directory" ] || continue
+        for f in "${GATE_FILES[@]}"; do
+            [ -f "$directory/$f" ] || continue
+            if [ "$f" = "preflight.py" ]; then
+                other="$directory/sudo-askpass.sh"
+            else
+                other="$directory/preflight.py"
+            fi
+            if [ ! -f "$other" ]; then
+                echo "[!] Missing paired gate copy: $other" >&2
+                echo "    [*] Directory $directory contains $f, so it must also contain $(basename "$other")" >&2
+                echo "    [*] No canonical copy in a derived repository; the pair is mandatory in every package" >&2
+                FAIL=1
+            fi
+        done
+    done
+}
+
+# Check 5b: byte equality against the canonical copy, or among the present copies.
+check_uniform() {
+    local name="$1"
+    local reference=""
+    local count=0
+    local f
+    if [ -f "$CANONICAL_SCRIPTS/$name" ]; then
+        reference="$CANONICAL_SCRIPTS/$name"
+    fi
+    for f in doc/skills/*/scripts/"$name"; do
+        [ -f "$f" ] || continue
+        count=$((count + 1))
+        [ -n "$reference" ] || reference="$f"
+    done
+    [ "$count" -ge 2 ] || return 0
+    for f in doc/skills/*/scripts/"$name"; do
+        [ -f "$f" ] || continue
+        if ! cmp -s "$reference" "$f"; then
+            echo "[!] Copy differs from the canonical one: $f" >&2
+            echo "    [*] Canonical: $reference" >&2
+            echo "    [*] $name must be byte-identical across all skill packages" >&2
+            FAIL=1
+        fi
+    done
+}
+
+check_presence
+check_uniform preflight.py
+check_uniform sudo-askpass.sh
+
+# --- 6. Uniform agent output helper copies ---
+
+# A package that uses the agent format imports scripts/agent_output.py or
+# sources scripts/agent_output.sh. The helper is mandatory when referenced, and
+# every copy must be byte-identical to the canonical file in
+# doc/standards/templates/. The find is limited to scripts/ so a package-level
+# tests/ directory may import the helper without shipping a copy; a test under
+# scripts/ is scanned like any other script.
+
+CANONICAL_HELPERS="doc/standards/templates"
+
+py_imports_agent_output() {
+    local file="$1"
+    if [ -n "$PYTHON" ]; then
+        run_python -c 'import ast, sys
+try:
+    tree = ast.parse(open(sys.argv[1], encoding="utf-8", errors="replace").read())
+except SyntaxError:
+    sys.exit(1)
+sys.exit(0 if any(
+    (isinstance(n, ast.Import) and any(a.name == "agent_output" for a in n.names))
+    or (isinstance(n, ast.ImportFrom) and n.module == "agent_output")
+    for n in ast.walk(tree)
+) else 1)' "$file" 2>/dev/null
+    else
+        grep -qE '^[[:space:]]*(from[[:space:]]+agent_output[[:space:]]+import|import[[:space:]]+agent_output)' "$file" 2>/dev/null
+    fi
+}
+
+check_agent_presence() {
+    local file directory root name helper
+    while IFS= read -r file; do
+        directory=${file%/*}
+        root=""
+        while [ -n "$directory" ] && [ "$directory" != "/" ]; do
+            case "$directory" in
+                */scripts) root="$directory"; break ;;
+            esac
+            directory=${directory%/*}
+        done
+        [ -n "$root" ] || continue
+        for name in agent_output.py agent_output.sh; do
+            if [ "$name" = "agent_output.py" ]; then
+                [ "${file##*.}" = "py" ] || continue
+                py_imports_agent_output "$file" || continue
+            else
+                { [ "${file##*.}" = "sh" ] || [ "${file##*.}" = "bash" ]; } || continue
+                grep -qE '^[[:space:]]*(source|\.)[[:space:]]+.*agent_output\.sh' "$file" 2>/dev/null || continue
+            fi
+            helper=""
+            directory=${file%/*}
+            while :; do
+                if [ -f "$directory/$name" ]; then
+                    helper="$directory/$name"
+                    break
+                fi
+                [ "$directory" = "$root" ] && break
+                directory=${directory%/*}
+            done
+            if [ -z "$helper" ]; then
+                echo "[!] Missing agent helper: $root/$name" >&2
+                echo "    [*] $file uses it, so the copy is mandatory" >&2
+                echo "    [*] Canonical: $CANONICAL_HELPERS/$name" >&2
+                FAIL=1
+            fi
+        done
+    done < <(find doc/skills data/skills -type f -path '*/scripts/*' \( -name '*.py' -o -name '*.sh' -o -name '*.bash' \) 2>/dev/null || true)
+}
+
+check_agent_helper() {
+    local name="$1"
+    local canonical="$CANONICAL_HELPERS/$name"
+    local f
+    while IFS= read -r f; do
+        [ -f "$f" ] || continue
+        if [ ! -f "$canonical" ]; then
+            echo "[!] Missing canonical agent helper: $canonical" >&2
+            echo "    [*] A package ships $f, so the canonical copy is required" >&2
+            FAIL=1
+            continue
+        fi
+        if ! cmp -s "$canonical" "$f"; then
+            echo "[!] Agent helper copy differs: $f" >&2
+            echo "    [*] Canonical: $canonical" >&2
+            echo "    [*] $name must be byte-identical to the canonical copy" >&2
+            FAIL=1
+        fi
+    done < <(find doc/skills data/skills -type f -path '*/scripts/*' -name "$name" 2>/dev/null || true)
+}
+
+check_agent_presence
+check_agent_helper agent_output.py
+check_agent_helper agent_output.sh
+
+# --- 7. Run record gate (canon - doc/specs/spec_run_record.md, 07.02) ---
+
+check_run_record() {
+    local checker="data/skills/run-record/scripts/run_check.py"
+    local staged output
+    staged=$(staged_files 'diag/*/cfg/*.md' 'diag/*/reports/pass-report-*.md' \
+                          'data/journals/*/runs.md' || true)
+    [ -n "$staged" ] || return 0
+    if [ ! -f "$checker" ]; then
+        echo "[!] Run record gate skipped: $checker is not present in this repository" >&2
+        return 0
+    fi
+    if [ -z "$PYTHON" ]; then
+        echo "[!] Run record gate skipped: no runnable Python interpreter (python3, python, py -3)" >&2
+        return 0
+    fi
+    if ! output=$(run_python "$checker" --staged 2>&1); then
+        echo "$output" | sed 's/^/    /' >&2
+        echo "[!] Run record gate failed: a staged snapshot or pass report needs the journal record of the same host" >&2
+        echo "    [*] Check by hand: $PYTHON $checker --staged" >&2
+        FAIL=1
+    fi
+}
+
+check_run_record
+
+# --- 8. Debt registry gate (canon - doc/standards/debt_standards.md, 07.03) [matrix: pre_commit_debt_registry] ---
+
+check_debt_registry() {
+    local checker="doc/skills/glob-debts/scripts/debt_check.py"
+    local staged output
+    # Code files, the registry, and every active path the duplicate gate scans
+    # (doc/standards/debt_standards.md, 08.05): a debt-like section in a
+    # specification, a change request, a ledger, or SECURITY.md must pass too.
+    staged=$(staged_files 'data/registries/debts.md' 'data/registries/debts-migration-*.md' \
+                          'data/memory/*.md' 'doc/specs/*.md' 'doc/change_requests/*.md' \
+                          'diag/*.md' 'override/*.md' 'SECURITY.md' \
+                          '*.py' '*.js' '*.ts' '*.sh' '*.html' || true)
+    [ -n "$staged" ] || return 0
+    if [ ! -f "$checker" ]; then
+        echo "[i] Debt registry gate skipped: $checker is not present" >&2
+        return 0
+    fi
+    if [ -z "$PYTHON" ]; then
+        echo "[i] Debt registry gate skipped: no runnable Python interpreter" >&2
+        return 0
+    fi
+    if ! output=$(run_python "$checker" --staged --format agent 2>&1); then
+        echo "$output" | sed 's/^/    /' >&2
+        echo "[!] Debt registry gate failed: a staged debt row, ledger pointer, TODO, or debt section is invalid" >&2
+        echo "    [*] Check by hand: $PYTHON $checker --staged --format report" >&2
+        FAIL=1
+    fi
+}
+
+check_debt_registry
+
+exit "$FAIL"
