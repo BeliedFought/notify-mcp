@@ -385,10 +385,14 @@ def _parse_line(line: Any) -> tuple[Any, str | None]:
         return None, f"parse error at line {exc.lineno} column {exc.colno}"
 
 
+def _binary_stream(stream: Any) -> Any:
+    return getattr(stream, "buffer", stream)
+
+
 def serve(stdin=None, stdout=None, stderr=None) -> int:
     """Serve newline-delimited JSON-RPC 2.0 messages until stdin reaches EOF."""
-    in_stream = sys.stdin if stdin is None else stdin
-    out_stream = sys.stdout if stdout is None else stdout
+    in_stream = _binary_stream(sys.stdin) if stdin is None else stdin
+    out_stream = _binary_stream(sys.stdout) if stdout is None else stdout
     _ = stderr
     for raw_line in in_stream:
         if isinstance(raw_line, bytes):

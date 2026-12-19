@@ -31,7 +31,13 @@ def _local_app_data() -> Path:
     base = _env_path("LOCALAPPDATA")
     if base is not None:
         return base
-    return _PATH_CLASS.home() / "AppData" / "Local"
+    try:
+        home = _PATH_CLASS.home()
+    except RuntimeError:
+        home = _env_path("HOME") or _env_path("USERPROFILE")
+        if home is None:
+            return _PATH_CLASS("AppData") / "Local"
+    return home / "AppData" / "Local"
 
 
 def config_dir() -> Path:

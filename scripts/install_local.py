@@ -470,6 +470,22 @@ def install(
     return summary
 
 
+def _write_stdout(text: str) -> None:
+    stream = sys.stdout
+    buffer = getattr(stream, "buffer", None)
+    if buffer is not None:
+        flush = getattr(stream, "flush", None)
+        if callable(flush):
+            flush()
+        buffer.write(text.encode("utf-8"))
+        buffer.flush()
+        return
+    stream.write(text)
+    flush = getattr(stream, "flush", None)
+    if callable(flush):
+        flush()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="install_local.py")
     parser.add_argument("--source", required=True, help="source repository root")
@@ -490,7 +506,7 @@ def main(argv: list[str] | None = None) -> int:
             home=Path(args.home) if args.home else None,
         )
     except Exception as exc:  # noqa: BLE001 - printed as JSON error
-        print(
+        _write_stdout(
             json.dumps(
                 {
                     "ok": False,
@@ -499,9 +515,10 @@ def main(argv: list[str] | None = None) -> int:
                 indent=2,
                 ensure_ascii=False,
             )
+            + "\n"
         )
         return 1
-    print(json.dumps(summary, indent=2, ensure_ascii=False))
+    _write_stdout(json.dumps(summary, indent=2, ensure_ascii=False) + "\n")
     return 0
 
 

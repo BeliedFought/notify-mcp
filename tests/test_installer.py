@@ -281,10 +281,18 @@ class InstallTest(InstallerTestBase):
         self.assertEqual(codex_doc["mcp_servers"]["notify"]["command"], str(launcher))
         self.assertEqual(codex_doc["mcp_servers"]["notify"]["args"], ["mcp"])
 
-        env = {
-            "PATH": os.environ.get("PATH", ""),
-            "HOME": str(self.home),
-        }
+        env = dict(os.environ)
+        env.update(
+            {
+                "PATH": os.environ.get("PATH", ""),
+                "HOME": str(self.home),
+                "USERPROFILE": str(self.home),
+                "LOCALAPPDATA": str(self.base / "localappdata"),
+                "NOTIFY_MCP_CONFIG_DIR": str(self.base / "launcher-config"),
+                "NOTIFY_MCP_STATE_DIR": str(self.base / "launcher-state"),
+                "NOTIFY_MCP_DATA_DIR": str(self.base / "launcher-data"),
+            }
+        )
         if os.name != "nt":
             result = subprocess.run(
                 [str(launcher), "--version"],
@@ -349,11 +357,23 @@ class InstallTest(InstallerTestBase):
             text,
             f'@echo off\r\n"C:\\Python311\\python.exe" "{launcher_py}" %*\r\n',
         )
+        env = dict(os.environ)
+        env.update(
+            {
+                "PATH": os.environ.get("PATH", ""),
+                "HOME": str(self.home),
+                "USERPROFILE": str(self.home),
+                "LOCALAPPDATA": str(self.base / "localappdata"),
+                "NOTIFY_MCP_CONFIG_DIR": str(self.config),
+                "NOTIFY_MCP_STATE_DIR": str(self.state),
+                "NOTIFY_MCP_DATA_DIR": str(self.data),
+            }
+        )
         result = subprocess.run(
             [sys.executable, str(launcher_py), "--version"],
             capture_output=True,
             text=True,
-            env={"PATH": os.environ.get("PATH", ""), "HOME": str(self.home)},
+            env=env,
             check=False,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -444,13 +464,18 @@ class InstallTest(InstallerTestBase):
     def test_install_script_cli_prints_summary_json_in_temp_home(self):
         cli_home = self.base / "cli-home"
         cli_home.mkdir()
-        env = {
-            "PATH": os.environ.get("PATH", ""),
-            "HOME": str(cli_home),
-            "NOTIFY_MCP_CONFIG_DIR": str(self.base / "cli-config"),
-            "NOTIFY_MCP_STATE_DIR": str(self.base / "cli-state"),
-            "NOTIFY_MCP_DATA_DIR": str(self.base / "cli-data"),
-        }
+        env = dict(os.environ)
+        env.update(
+            {
+                "PATH": os.environ.get("PATH", ""),
+                "HOME": str(cli_home),
+                "USERPROFILE": str(cli_home),
+                "LOCALAPPDATA": str(self.base / "localappdata"),
+                "NOTIFY_MCP_CONFIG_DIR": str(self.base / "cli-config"),
+                "NOTIFY_MCP_STATE_DIR": str(self.base / "cli-state"),
+                "NOTIFY_MCP_DATA_DIR": str(self.base / "cli-data"),
+            }
+        )
         result = subprocess.run(
             [
                 sys.executable,
@@ -479,6 +504,45 @@ class InstallTest(InstallerTestBase):
         self.assertTrue(
             (cli_home / ".agents" / "skills" / "notify-mcp" / "SKILL.md").is_file()
         )
+
+    def test_install_script_json_output_is_utf8_under_ascii_io_encoding(self):
+        cli_home = self.base / "cli-home-Владелец"
+        cli_home.mkdir()
+        env = dict(os.environ)
+        env.update(
+            {
+                "PATH": os.environ.get("PATH", ""),
+                "HOME": str(cli_home),
+                "USERPROFILE": str(cli_home),
+                "LOCALAPPDATA": str(self.base / "localappdata"),
+                "NOTIFY_MCP_CONFIG_DIR": str(self.base / "cli-config-utf8"),
+                "NOTIFY_MCP_STATE_DIR": str(self.base / "cli-state-utf8"),
+                "NOTIFY_MCP_DATA_DIR": str(self.base / "cli-data-utf8"),
+                "PYTHONIOENCODING": "ascii",
+                "PYTHONUTF8": "0",
+            }
+        )
+        result = subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "scripts" / "install_local.py"),
+                "--source",
+                str(ROOT),
+                "--sha",
+                "utf8sha123",
+                "--home",
+                str(cli_home),
+            ],
+            capture_output=True,
+            env=env,
+            check=False,
+        )
+        self.assertEqual(
+            result.returncode, 0, result.stderr.decode("utf-8", "replace")
+        )
+        summary = json.loads(result.stdout.decode("utf-8"))
+        self.assertTrue(summary["ok"])
+        self.assertEqual(summary["home"], str(cli_home))
 
 
 class InstallScriptTest(unittest.TestCase):

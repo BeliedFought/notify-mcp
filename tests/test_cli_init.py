@@ -88,7 +88,8 @@ class CliTest(unittest.TestCase):
     def test_module_entry_version(self):
         with tempfile.TemporaryDirectory() as tmp_name:
             tmp = Path(tmp_name)
-            env = self._env(tmp)
+            env = dict(os.environ)
+            env.update(self._env(tmp))
             env["PYTHONPATH"] = str(ROOT / "src")
             result = subprocess.run(
                 [sys.executable, "-m", "notify_mcp", "version"],
@@ -99,6 +100,40 @@ class CliTest(unittest.TestCase):
             )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), "notify-mcp 0.1.0 (dev)")
+
+    def test_json_output_is_utf8_under_ascii_io_encoding(self):
+        with tempfile.TemporaryDirectory() as tmp_name:
+            tmp = Path(tmp_name)
+            recipient = (
+                tmp / "config" / "directory" / "recipients" / "owner.json"
+            )
+            recipient.parent.mkdir(parents=True)
+            recipient.write_text(
+                json.dumps(
+                    {
+                        "name": "Владелец",
+                        "addresses": [{"channel": "telegram", "chat_id": "12345"}],
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            env = dict(os.environ)
+            env.update(self._env(tmp))
+            env["PYTHONPATH"] = str(ROOT / "src")
+            env["PYTHONIOENCODING"] = "ascii"
+            env["PYTHONUTF8"] = "0"
+            result = subprocess.run(
+                [sys.executable, "-m", "notify_mcp", "list-directory"],
+                capture_output=True,
+                env=env,
+                check=False,
+            )
+        self.assertEqual(
+            result.returncode, 0, result.stderr.decode("utf-8", "replace")
+        )
+        payload = json.loads(result.stdout.decode("utf-8"))
+        self.assertEqual(payload["recipients"][0]["name"], "Владелец")
 
     def test_source_tree_has_no_runtime_dependencies(self):
         import tomllib

@@ -547,6 +547,49 @@ class SubprocessTest(McpTestBase):
         self.assertNotIn("isError", responses[2]["result"])
         self.assertNotIn("isError", responses[3]["result"])
 
+    def test_subprocess_stdio_uses_utf8_under_ascii_io_encoding(self):
+        self.write_recipient(
+            "owner",
+            {
+                "name": "Владелец",
+                "addresses": [{"channel": "telegram", "chat_id": "12345"}],
+            },
+        )
+        env = self._subprocess_env()
+        env["PYTHONIOENCODING"] = "ascii"
+        env["PYTHONUTF8"] = "0"
+        env["LANG"] = "C"
+        env["LC_ALL"] = "C"
+        payload = "\n".join(
+            [
+                request("владелец", "ping"),
+                tool_call(2, "list_directory", {}),
+            ]
+        ) + "\n"
+        result = subprocess.run(
+            [sys.executable, "-m", "notify_mcp", "mcp"],
+            input=payload.encode("utf-8"),
+            capture_output=True,
+            env=env,
+            cwd=str(ROOT),
+            timeout=30,
+            check=False,
+        )
+        self.assertEqual(
+            result.returncode, 0, result.stderr.decode("utf-8", "replace")
+        )
+        responses = [
+            json.loads(line)
+            for line in result.stdout.decode("utf-8").splitlines()
+            if line.strip()
+        ]
+        self.assertEqual(len(responses), 2)
+        self.assertEqual(responses[0]["id"], "владелец")
+        self.assertEqual(responses[0]["result"], {})
+        self.assertEqual(
+            tool_text(responses[1])["recipients"][0]["name"], "Владелец"
+        )
+
     def test_subprocess_send_unknown_id_and_malformed_json(self):
         self.write_recipient(
             "owner",

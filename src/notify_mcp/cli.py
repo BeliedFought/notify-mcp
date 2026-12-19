@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import importlib
 import json
+import sys
 from typing import Any
 
 from . import __version__, config, directory, mcp_server, paths, service
@@ -54,8 +55,24 @@ def init_layout() -> dict[str, Any]:
     }
 
 
+def _write_stdout(text: str) -> None:
+    stream = sys.stdout
+    buffer = getattr(stream, "buffer", None)
+    if buffer is not None:
+        flush = getattr(stream, "flush", None)
+        if callable(flush):
+            flush()
+        buffer.write(text.encode("utf-8"))
+        buffer.flush()
+        return
+    stream.write(text)
+    flush = getattr(stream, "flush", None)
+    if callable(flush):
+        flush()
+
+
 def _print_json(payload: Any) -> None:
-    print(json.dumps(payload, indent=2, ensure_ascii=False))
+    _write_stdout(json.dumps(payload, indent=2, ensure_ascii=False) + "\n")
 
 
 def _error_payload(exc: Exception) -> dict[str, Any]:
@@ -313,7 +330,7 @@ def main(argv: list[str] | None = None) -> int:
         _print_json(summary)
         return 0
     if args.command == "version":
-        print(_version_line())
+        _write_stdout(_version_line() + "\n")
         return 0
     if args.command == "validate":
         return _cmd_validate()

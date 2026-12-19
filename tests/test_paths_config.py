@@ -76,6 +76,22 @@ class PathsTest(unittest.TestCase):
             self.assertEqual(paths.data_dir(), Path("/locals/notify-mcp"))
             self.assertEqual(paths.bin_dir(), Path("/locals/notify-mcp/bin"))
 
+    def test_windows_local_app_data_falls_back_when_home_unavailable(self):
+        with mock.patch.dict(os.environ, {"HOME": "/home/tester"}, clear=True), \
+                mock.patch.object(paths, "_is_windows", return_value=True), \
+                mock.patch.object(
+                    paths._PATH_CLASS,
+                    "home",
+                    side_effect=RuntimeError("Could not determine home directory."),
+                ):
+            self.assertEqual(
+                paths.config_dir(),
+                Path("/home/tester/AppData/Local/notify-mcp/config"),
+            )
+            self.assertEqual(
+                paths.data_dir(), Path("/home/tester/AppData/Local/notify-mcp")
+            )
+
     def test_explicit_overrides_win_on_windows(self):
         env = {
             "LOCALAPPDATA": "/locals",
