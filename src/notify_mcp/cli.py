@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import importlib
 import json
-import sys
-from pathlib import Path
 from typing import Any
 
-from . import __version__, config, paths
+from . import __version__, config, directory, mcp_server, paths, service
+from .service import ServiceError
 
 
 def _version_line() -> str:
@@ -43,12 +43,253 @@ def init_layout() -> dict[str, Any]:
     }
 
 
+def _print_json(payload: Any) -> None:
+    print(json.dumps(payload, indent=2, ensure_ascii=False))
+
+
+def _error_payload(exc: Exception) -> dict[str, Any]:
+    message = str(exc).strip() or type(exc).__name__
+    return {"ok": False, "error": mcp_server.sanitize_text(message)}
+
+
+def _parse_var(raw: str) -> tuple[str, str]:
+    if "=" not in raw:
+        raise argparse.ArgumentTypeError(f"expected KEY=VALUE, got {raw!r}")
+    key, value = raw.split("=", 1)
+    key = key.strip()
+    if not key:
+        raise argparse.ArgumentTypeError(f"expected non-empty KEY in KEY=VALUE, got {raw!r}")
+    return key, value
+
+
+def _variables_from_pairs(pairs: list[tuple[str, str]]) -> dict[str, str]:
+    variables: dict[str, str] = {}
+    for key, value in pairs:
+        variables[key] = value
+    return variables
+
+
+def _add_content_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--text", default="")
+    parser.add_argument("--subject", default="")
+    parser.add_argument("--url", default="")
+    parser.add_argument("--template", default=None)
+    parser.add_argument(
+        "--var",
+        dest="var_pairs",
+        action="append",
+        default=[],
+        type=_parse_var,
+        metavar="KEY=VALUE",
+        help="template variable, repeatable",
+    )
+    parser.add_argument(
+        "--attach",
+        dest="attachments",
+        action="append",
+        default=[],
+        metavar="PATH",
+        help="absolute attachment path, repeatable",
+    )
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="notify-mcp")
     sub = parser.add_subparsers(dest="command", required=True)
+
     sub.add_parser("init", help="create config, state and address-book layout")
+    sub.add_parser("validate", help="validate config and address book")
+    sub.add_parser("list-channels", help="print configured channel status as JSON")
+    sub.add_parser("list-directory", help="print address book summaries as JSON")
+
+    send_parser = sub.add_parser("send", help="send a direct notification")
+    send_parser.add_argument("--to", required=True)
+    _add_content_arguments(send_parser)
+    send_parser.add_argument(
+        "--channel",
+        dest="channels",
+        action="append",
+        default=[],
+        help="restrict delivery to a channel, repeatable",
+    )
+
+    broadcast_parser = sub.add_parser("broadcast", help="preview or send a broadcast")
+    broadcast_sub = broadcast_parser.add_subparsers(
+        dest="broadcast_command", required=True
+    )
+    preview_parser = broadcast_sub.add_parser(
+        "preview", help="preview a broadcast and print its broadcast_id"
+    )
+    preview_parser.add_argument("--list", dest="list_id", required=True)
+    _add_content_arguments(preview_parser)
+    send_broadcast_parser = broadcast_sub.add_parser(
+        "send", help="send a stored broadcast preview by id"
+    )
+    send_broadcast_parser.add_argument("broadcast_id", metavar="ID")
+
+    sub.add_parser("mcp", help="run the MCP stdio server")
+
+    update_parser = sub.add_parser("update", help="check for or install updates")
+    update_mode = update_parser.add_mutually_exclusive_group()
+    update_mode.add_argument("--check", action="store_true")
+    update_mode.add_argument("--auto", action="store_true")
+
     sub.add_parser("version", help="print version")
     return parser
+
+
+def _cmd_validate() -> int:
+    errors: list[str] = []
+    try:
+        config.load_config()
+    except config.ConfigError as exc:
+        errors.append(str(exc))
+    root = paths.config_dir()
+    errors.extend(directory.validate_directory(root))
+    payload = {"ok": not errors, "errors": errors}
+    _print_json(payload)
+    return 0 if not errors else 1
+
+
+def _cmd_list_channels() -> int:
+    try:
+        payload = service.list_channels_data()
+    except ServiceError as exc:
+        _print_json(_error_payload(exc))
+        return 1
+    _print_json(payload)
+    return 0
+
+
+def _cmd_list_directory() -> int:
+    try:
+        payload = service.list_directory_data()
+    except ServiceError as exc:
+        _print_json(_error_payload(exc))
+        return 1
+    _print_json(payload)
+    return 0
+
+
+def _cmd_send(args: argparse.Namespace) -> int:
+    variables = _variables_from_pairs(args.var_pairs)
+    try:
+        result = service.send_message(
+            args.to,
+            text=args.text,
+            subject=args.subject,
+            url=args.url,
+            template=args.template,
+            variables=variables,
+            channels=args.channels or None,
+            attachments=args.attachments or None,
+        )
+    except ServiceError as exc:
+        _print_json(_error_payload(exc))
+        return 1
+    _print_json(result)
+    return 0 if result.get("ok") else 1
+
+
+def _cmd_broadcast_preview(args: argparse.Namespace) -> int:
+    variables = _variables_from_pairs(args.var_pairs)
+    try:
+        result = service.preview_broadcast(
+            args.list_id,
+            text=args.text,
+            subject=args.subject,
+            url=args.url,
+            template=args.template,
+            variables=variables,
+            attachments=args.attachments or None,
+        )
+    except ServiceError as exc:
+        _print_json(_error_payload(exc))
+        return 1
+    _print_json(result)
+    return 0 if result.get("ok") else 1
+
+
+def _cmd_broadcast_send(args: argparse.Namespace) -> int:
+    try:
+        result = service.send_broadcast(args.broadcast_id)
+    except ServiceError as exc:
+        _print_json(_error_payload(exc))
+        return 1
+    _print_json(result)
+    return 0 if result.get("ok") else 1
+
+
+def _load_updater() -> Any | None:
+    try:
+        return importlib.import_module(f"{__package__}.updater")
+    except Exception:  # noqa: BLE001 - updater is optional in this build
+        return None
+
+
+def _maybe_spawn_auto_update() -> None:
+    updater = _load_updater()
+    if updater is None:
+        return
+    hook = getattr(updater, "maybe_spawn_auto_update", None)
+    if not callable(hook):
+        return
+    try:
+        hook()
+    except Exception:  # noqa: BLE001 - update hint must never break the server
+        pass
+
+
+def _cmd_mcp() -> int:
+    _maybe_spawn_auto_update()
+    return mcp_server.serve()
+
+
+def _cmd_update(args: argparse.Namespace) -> int:
+    updater = _load_updater()
+    if updater is None:
+        _print_json(
+            {
+                "ok": False,
+                "error": "self-update is not available in this installation",
+            }
+        )
+        return 1
+    if args.check:
+        check = getattr(updater, "check_update", None)
+        if not callable(check):
+            check = getattr(updater, "update_check", None)
+        if not callable(check):
+            _print_json(
+                {
+                    "ok": False,
+                    "error": "self-update check is not available in this installation",
+                }
+            )
+            return 1
+        try:
+            payload = check()
+        except Exception as exc:  # noqa: BLE001 - reported as exit 1
+            _print_json(_error_payload(exc))
+            return 1
+        _print_json(payload)
+        return 0
+    update = getattr(updater, "update", None)
+    if not callable(update):
+        _print_json(
+            {
+                "ok": False,
+                "error": "self-update is not available in this installation",
+            }
+        )
+        return 1
+    try:
+        payload = update(auto=bool(args.auto))
+    except Exception as exc:  # noqa: BLE001 - reported as exit 1
+        _print_json(_error_payload(exc))
+        return 1
+    _print_json(payload)
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -56,11 +297,29 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command == "init":
         summary = init_layout()
-        print(json.dumps(summary, indent=2, ensure_ascii=False))
+        _print_json(summary)
         return 0
     if args.command == "version":
         print(_version_line())
         return 0
+    if args.command == "validate":
+        return _cmd_validate()
+    if args.command == "list-channels":
+        return _cmd_list_channels()
+    if args.command == "list-directory":
+        return _cmd_list_directory()
+    if args.command == "send":
+        return _cmd_send(args)
+    if args.command == "broadcast":
+        if args.broadcast_command == "preview":
+            return _cmd_broadcast_preview(args)
+        if args.broadcast_command == "send":
+            return _cmd_broadcast_send(args)
+        return 2
+    if args.command == "mcp":
+        return _cmd_mcp()
+    if args.command == "update":
+        return _cmd_update(args)
     return 2
 
 
