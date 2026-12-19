@@ -54,6 +54,45 @@ class LoadTemplateTest(TemplateTestBase):
         template = load_template(self.root, "empty")
         self.assertEqual(template.subject, "")
         self.assertEqual(template.text, "")
+        self.assertEqual(template.url, "")
+
+    def test_optional_fields_default_to_empty_strings(self):
+        _write_template(self.root, "only-text.json", {"text": "Hello"})
+        only_text = load_template(self.root, "only-text")
+        self.assertEqual(only_text.subject, "")
+        self.assertEqual(only_text.text, "Hello")
+        self.assertEqual(only_text.url, "")
+        self.assertEqual(only_text, Template(id="only-text", subject="", text="Hello"))
+
+        _write_template(self.root, "only-subject.json", {"subject": "Subject"})
+        only_subject = load_template(self.root, "only-subject")
+        self.assertEqual(only_subject.subject, "Subject")
+        self.assertEqual(only_subject.text, "")
+        self.assertEqual(only_subject.url, "")
+
+        _write_template(self.root, "only-url.json", {"url": "https://example.com"})
+        only_url = load_template(self.root, "only-url")
+        self.assertEqual(only_url.subject, "")
+        self.assertEqual(only_url.text, "")
+        self.assertEqual(only_url.url, "https://example.com")
+
+        _write_template(self.root, "no-fields.json", {})
+        empty = load_template(self.root, "no-fields")
+        self.assertEqual(empty, Template(id="no-fields", subject="", text="", url=""))
+
+    def test_url_loaded_and_rendered(self):
+        _write_template(
+            self.root,
+            "link.json",
+            {
+                "subject": "Read {{ name }}",
+                "text": "Details inside",
+                "url": "https://example.com/{{ id }}",
+            },
+        )
+        template = load_template(self.root, "link")
+        self.assertEqual(template.url, "https://example.com/{{ id }}")
+        self.assertEqual(render(template.url, {"id": "owner"}), "https://example.com/owner")
 
     def test_missing_template_names_path(self):
         path = self.root / "templates" / "missing.json"
@@ -79,12 +118,12 @@ class LoadTemplateTest(TemplateTestBase):
     def test_invalid_field_shapes_rejected(self):
         cases = [
             ([], "object"),
-            ({}, "subject"),
-            ({"subject": "s"}, "text"),
-            ({"text": "t"}, "subject"),
             ({"subject": 1, "text": "t"}, "subject"),
             ({"subject": "s", "text": ["t"]}, "text"),
             ({"subject": None, "text": "t"}, "subject"),
+            ({"subject": "s", "text": "t", "url": 5}, "url"),
+            ({"subject": "s", "text": "t", "url": None}, "url"),
+            ({"subject": "s", "text": "t", "url": []}, "url"),
         ]
         for payload, fragment in cases:
             with self.subTest(payload=payload):

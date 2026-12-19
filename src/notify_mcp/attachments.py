@@ -51,14 +51,13 @@ def _within_root(real_path: str, root: str) -> bool:
     return common == normalized_root
 
 
-def _hash_file(real_path: str) -> str:
+def _hash_stream(handle) -> str:
     digest = hashlib.sha256()
-    with open(real_path, "rb") as handle:
-        while True:
-            chunk = handle.read(_CHUNK_SIZE)
-            if not chunk:
-                break
-            digest.update(chunk)
+    while True:
+        chunk = handle.read(_CHUNK_SIZE)
+        if not chunk:
+            break
+        digest.update(chunk)
     return digest.hexdigest()
 
 
@@ -74,6 +73,12 @@ def resolve_attachments(
 
     attachments: list[Attachment] = []
     seen_names: set[str] = set()
+    open_flags = (
+        os.O_RDONLY
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_NONBLOCK", 0)
+        | getattr(os, "O_BINARY", 0)
+    )
 
     for raw in paths:
         if not isinstance(raw, str) or not raw.strip():
@@ -90,29 +95,48 @@ def resolve_attachments(
             )
             continue
 
+        name = os.path.basename(real_path)
         try:
-            info = os.stat(real_path)
+            fd = os.open(real_path, open_flags)
         except FileNotFoundError:
             errors.append(f"attachment file not found: {raw}")
             continue
         except OSError as exc:
+            if os.path.islink(real_path):
+                errors.append(f"attachment is not a regular file: {raw}")
+            else:
+                errors.append(f"cannot access attachment {raw}: {type(exc).__name__}")
+            continue
+
+        try:
+            info = os.fstat(fd)
+        except OSError as exc:
+            os.close(fd)
             errors.append(f"cannot access attachment {raw}: {type(exc).__name__}")
             continue
         if not stat.S_ISREG(info.st_mode):
+            os.close(fd)
             if stat.S_ISDIR(info.st_mode):
                 errors.append(f"attachment is a directory, not a regular file: {raw}")
             else:
                 errors.append(f"attachment is not a regular file: {raw}")
             continue
-
-        name = os.path.basename(real_path)
         if name in seen_names:
+            os.close(fd)
             errors.append(f"duplicate attachment basename: {name}")
             continue
 
         try:
-            sha256 = _hash_file(real_path)
+            with os.fdopen(fd, "rb") as handle:
+                fd = -1
+                sha256 = _hash_stream(handle)
+                size = info.st_size
         except OSError as exc:
+            if fd != -1:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
             errors.append(f"cannot read attachment {raw}: {type(exc).__name__}")
             continue
         seen_names.add(name)
@@ -122,7 +146,7 @@ def resolve_attachments(
             Attachment(
                 path=real_path,
                 name=name,
-                size=info.st_size,
+                size=size,
                 sha256=sha256,
                 content_type=content_type,
             )

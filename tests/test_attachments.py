@@ -1,13 +1,16 @@
 import hashlib
 import mimetypes
 import os
+import stat
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+from notify_mcp import attachments as attachments_module
 from notify_mcp.attachments import (
     Attachment,
     AttachmentError,
@@ -202,6 +205,40 @@ class ResolveAttachmentsTest(AttachmentTestBase):
     def test_paths_must_be_list(self):
         with self.assertRaises(AttachmentError):
             resolve_attachments("not-a-list")
+
+    def test_single_descriptor_open_and_fstat_used_for_type_and_size(self):
+        path = self.write_file("single.txt", b"same descriptor")
+        real_open = os.open
+        calls = []
+
+        def spy_open(target, flags, *args, **kwargs):
+            calls.append((target, flags))
+            return real_open(target, flags, *args, **kwargs)
+
+        with mock.patch.object(attachments_module.os, "open", side_effect=spy_open) as patched_open:
+            with mock.patch.object(
+                attachments_module.os,
+                "stat",
+                side_effect=AssertionError("os.stat must not be used"),
+            ):
+                result = resolve_attachments([str(path)])
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][0], str(path.resolve()))
+        nofollow = getattr(os, "O_NOFOLLOW", 0)
+        if nofollow:
+            self.assertTrue(calls[0][1] & nofollow)
+        self.assertEqual(patched_open.call_count, 1)
+        self.assertEqual(result[0].size, len(b"same descriptor"))
+        self.assertEqual(result[0].sha256, hashlib.sha256(b"same descriptor").hexdigest())
+
+    def test_fstat_result_must_be_regular_file(self):
+        path = self.write_file("looks-regular.txt", b"data")
+        fake_info = mock.Mock(st_mode=stat.S_IFDIR | 0o755, st_size=4)
+        with mock.patch.object(attachments_module.os, "fstat", return_value=fake_info):
+            with self.assertRaises(AttachmentError) as ctx:
+                resolve_attachments([str(path)])
+        self.assertIn("directory", str(ctx.exception))
+        self.assertIn(str(path), str(ctx.exception))
 
 
 class CheckLimitsTest(unittest.TestCase):

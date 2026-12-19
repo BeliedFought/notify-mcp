@@ -20,6 +20,7 @@ class Template:
     id: str
     subject: str
     text: str
+    url: str = ""
 
 
 def _template_path(config_root: Path, template_id: str) -> Path:
@@ -29,7 +30,7 @@ def _template_path(config_root: Path, template_id: str) -> Path:
 
 
 def load_template(config_root: Path, template_id: str) -> Template:
-    """Load templates/<template_id>.json and validate its fields."""
+    """Load templates/<template_id>.json; subject, text and url default to empty."""
     path = _template_path(config_root, template_id)
     if not path.exists():
         raise TemplateError(f"template not found: {path}")
@@ -47,17 +48,18 @@ def load_template(config_root: Path, template_id: str) -> Template:
         ) from exc
     if not isinstance(raw, dict):
         raise TemplateError(f"template {path}: root must be an object")
-    if "subject" not in raw:
-        raise TemplateError(f"template {path}: subject is required")
-    subject = raw["subject"]
-    if not isinstance(subject, str):
-        raise TemplateError(f"template {path}: subject must be a string")
-    if "text" not in raw:
-        raise TemplateError(f"template {path}: text is required")
-    body = raw["text"]
-    if not isinstance(body, str):
-        raise TemplateError(f"template {path}: text must be a string")
-    return Template(id=template_id, subject=subject, text=body)
+    fields: dict[str, str] = {}
+    for field in ("subject", "text", "url"):
+        value = raw.get(field, "")
+        if not isinstance(value, str):
+            raise TemplateError(f"template {path}: {field} must be a string")
+        fields[field] = value
+    return Template(
+        id=template_id,
+        subject=fields["subject"],
+        text=fields["text"],
+        url=fields["url"],
+    )
 
 
 def list_templates(config_root: Path) -> list[str]:
