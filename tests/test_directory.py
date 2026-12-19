@@ -275,10 +275,10 @@ class RecipientValidationTest(DirectoryTestBase):
             ({"addresses": [{}]}, "addresses[0].channel"),
             ({"addresses": [{"channel": 1}]}, "addresses[0].channel"),
             ({"addresses": [{"channel": ""}]}, "addresses[0].channel"),
-            ({"addresses": [{"channel": "mail"}], "active": "yes"}, "active"),
-            ({"addresses": [{"channel": "mail"}], "name": 5}, "name"),
-            ({"addresses": [{"channel": "mail", "active": "no"}]}, "addresses[0].active"),
-            ({"addresses": [{"channel": "mail"}], "extra": 1}, "extra"),
+            ({"addresses": [{"channel": "custom"}], "active": "yes"}, "active"),
+            ({"addresses": [{"channel": "custom"}], "name": 5}, "name"),
+            ({"addresses": [{"channel": "custom", "active": "no"}]}, "addresses[0].active"),
+            ({"addresses": [{"channel": "custom"}], "extra": 1}, "extra"),
         ]
         for payload, fragment in cases:
             with self.subTest(payload=payload):

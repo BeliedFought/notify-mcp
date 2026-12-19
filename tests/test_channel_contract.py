@@ -152,7 +152,7 @@ class RegistryTest(unittest.TestCase):
         with self.assertRaises(ChannelError) as ctx:
             channels.get_channel("nope")
         self.assertIn("unknown channel", str(ctx.exception))
-        for name in ("mail", "bitrix24", "firefox"):
+        for name in ("bitrix24", "firefox"):
             with self.subTest(name=name):
                 with self.assertRaises(ChannelError) as ctx:
                     channels.get_channel(name)
@@ -197,12 +197,46 @@ class RegistryTest(unittest.TestCase):
             )
         )
 
+    def test_wrappers_delegate_to_mail(self):
+        caps = channels.channel_capabilities("mail")
+        self.assertTrue(caps.subject)
+        self.assertTrue(caps.attachments)
+        limits = channels.channel_limits("mail", self.config, self.root)
+        self.assertEqual(limits.max_file_bytes, 25 * 1024 * 1024)
+        self.assertEqual(limits.max_total_bytes, 25 * 1024 * 1024)
+        self.assertEqual(
+            channels.validate_address(
+                "mail", {"channel": "mail", "address": "owner@example.com"}
+            ),
+            [],
+        )
+        self.assertTrue(
+            channels.validate_address("mail", {"channel": "mail", "address": ""})
+        )
+        self.assertEqual(
+            channels.validate_target(
+                "mail",
+                {
+                    "channel": "mail",
+                    "kind": "mailbox",
+                    "address": "owner@example.com",
+                },
+            ),
+            [],
+        )
+        self.assertTrue(
+            channels.validate_target(
+                "mail",
+                {"channel": "mail", "kind": "chat", "address": "owner@example.com"},
+            )
+        )
+
     def test_wrappers_raise_channel_error_for_missing_adapter(self):
         for call in (
-            lambda: channels.channel_capabilities("mail"),
-            lambda: channels.channel_limits("mail", self.config, self.root),
+            lambda: channels.channel_capabilities("bitrix24"),
+            lambda: channels.channel_limits("bitrix24", self.config, self.root),
             lambda: channels.channel_configuration_problem(
-                "mail", self.config, self.root
+                "bitrix24", self.config, self.root
             ),
             lambda: channels.channel_capabilities("unknown"),
         ):
@@ -214,7 +248,7 @@ class RegistryTest(unittest.TestCase):
         # Directory loading keeps working for channels whose adapter is absent.
         self.assertEqual(
             channels.validate_address(
-                "mail", {"channel": "mail", "address": "owner@example.com"}
+                "custom", {"channel": "custom", "address": "owner@example.com"}
             ),
             [],
         )
