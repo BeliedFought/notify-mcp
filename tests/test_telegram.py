@@ -1,8 +1,10 @@
+import http.client
 import io
 import json
 import os
 import sys
 import tempfile
+import traceback
 import unittest
 import urllib.error
 import urllib.parse
@@ -124,6 +126,17 @@ class TelegramTestBase(unittest.TestCase):
             return response
 
         return respond, requests, responses
+
+
+def full_traceback_text(exc: BaseException) -> str:
+    parts = traceback.format_exception(type(exc), exc, exc.__traceback__)
+    cause = exc.__cause__
+    while cause is not None:
+        parts.extend(
+            traceback.format_exception(type(cause), cause, cause.__traceback__)
+        )
+        cause = cause.__cause__
+    return "".join(parts)
 
 
 class TelegramContractTest(TelegramTestBase):
@@ -320,6 +333,36 @@ class TelegramSendTextTest(TelegramTestBase):
                         )
                 self.assertIn("empty", str(ctx.exception))
                 urlopen.assert_not_called()
+
+    def test_padded_chat_id_is_stripped_for_request_and_label(self):
+        respond, requests, _ = self.fake_urlopen([42])
+        with mock.patch("urllib.request.urlopen", side_effect=respond):
+            result = self.channel.send(
+                {"channel": "telegram", "chat_id": " 123\t"},
+                OutboundMessage(text="hello"),
+                self.config,
+                self.root,
+            )
+        self.assertEqual(result.destination, "telegram:123")
+        request, _ = requests[0]
+        form = urllib.parse.parse_qs(request.data.decode("utf-8"))
+        self.assertEqual(form, {"chat_id": ["123"], "text": ["hello"]})
+
+    def test_padded_chat_id_is_stripped_for_attachment_request(self):
+        attachment = self.write_file("a.txt", b"a")
+        respond, requests, _ = self.fake_urlopen([9])
+        with mock.patch("urllib.request.urlopen", side_effect=respond):
+            result = self.channel.send(
+                {"channel": "telegram", "chat_id": " -100 "},
+                OutboundMessage(text="caption", attachments=[attachment]),
+                self.config,
+                self.root,
+            )
+        self.assertEqual(result.destination, "telegram:-100")
+        request, _ = requests[0]
+        content_type = parse_content_type(request.get_header("Content-type"))
+        fields = parse_multipart(request.data, content_type["boundary"])
+        self.assertEqual(fields["chat_id"]["data"], b"-100")
 
     def test_invalid_address_rejected_in_send(self):
         with mock.patch("urllib.request.urlopen") as urlopen:
@@ -520,6 +563,8 @@ class TelegramErrorSanitizationTest(TelegramTestBase):
         self.assertNotIn(self.token, message)
         self.assertIn("***", message)
         self.assertIn("Bad Request", message)
+        self.assertIsNone(ctx.exception.__cause__)
+        self.assertNotIn(self.token, full_traceback_text(ctx.exception))
 
     def test_http_error_redacts_token(self):
         def respond(request, timeout=None):
@@ -548,6 +593,8 @@ class TelegramErrorSanitizationTest(TelegramTestBase):
         self.assertNotIn(self.token, message)
         self.assertIn("***", message)
         self.assertIn("401", message)
+        self.assertIsNone(ctx.exception.__cause__)
+        self.assertNotIn(self.token, full_traceback_text(ctx.exception))
 
     def test_network_error_redacts_token(self):
         def respond(request, timeout=None):
@@ -564,10 +611,29 @@ class TelegramErrorSanitizationTest(TelegramTestBase):
         message = str(ctx.exception)
         self.assertNotIn(self.token, message)
         self.assertIn("***", message)
+        self.assertIsNone(ctx.exception.__cause__)
+        self.assertNotIn(self.token, full_traceback_text(ctx.exception))
 
-    def test_invalid_json_response_raises_channel_error(self):
+    def test_os_error_redacts_token_and_has_no_unsanitized_cause(self):
         def respond(request, timeout=None):
-            return FakeResponse(b"not json")
+            raise OSError("connection reset for " + self.token)
+
+        with mock.patch("urllib.request.urlopen", side_effect=respond):
+            with self.assertRaises(ChannelError) as ctx:
+                self.channel.send(
+                    {"channel": "telegram", "chat_id": "123"},
+                    OutboundMessage(text="hello"),
+                    self.config,
+                    self.root,
+                )
+        self.assertNotIn(self.token, str(ctx.exception))
+        self.assertIn("***", str(ctx.exception))
+        self.assertIsNone(ctx.exception.__cause__)
+        self.assertNotIn(self.token, full_traceback_text(ctx.exception))
+
+    def test_invalid_json_response_raises_channel_error_without_token_cause(self):
+        def respond(request, timeout=None):
+            return FakeResponse(b"not json " + self.token.encode("utf-8"))
 
         with mock.patch("urllib.request.urlopen", side_effect=respond):
             with self.assertRaises(ChannelError) as ctx:
@@ -578,6 +644,44 @@ class TelegramErrorSanitizationTest(TelegramTestBase):
                     self.root,
                 )
         self.assertIn("JSON", str(ctx.exception))
+        self.assertIsNone(ctx.exception.__cause__)
+        self.assertNotIn(self.token, full_traceback_text(ctx.exception))
+
+    def test_incomplete_read_raises_sanitized_channel_error(self):
+        token = self.token
+
+        class BrokenResponse:
+            def __init__(self):
+                self.closed = False
+
+            def read(self):
+                raise http.client.IncompleteRead(
+                    partial=b"partial " + token.encode("utf-8"),
+                    expected=200,
+                )
+
+            def close(self):
+                self.closed = True
+
+        response = BrokenResponse()
+
+        def respond(request, timeout=None):
+            return response
+
+        with mock.patch("urllib.request.urlopen", side_effect=respond):
+            with self.assertRaises(ChannelError) as ctx:
+                self.channel.send(
+                    {"channel": "telegram", "chat_id": "123"},
+                    OutboundMessage(text="hello"),
+                    self.config,
+                    self.root,
+                )
+        message = str(ctx.exception)
+        self.assertIn("network error", message)
+        self.assertNotIn(self.token, message)
+        self.assertIsNone(ctx.exception.__cause__)
+        self.assertNotIn(self.token, full_traceback_text(ctx.exception))
+        self.assertTrue(response.closed)
 
     def test_missing_message_id_raises_channel_error(self):
         def respond(request, timeout=None):

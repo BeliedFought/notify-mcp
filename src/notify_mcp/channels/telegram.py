@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 import urllib.error
 import urllib.parse
@@ -112,20 +113,22 @@ def _api_call(
         message = f"Telegram API HTTP error {exc.code}"
         if detail:
             message = f"{message}: {detail}"
-        raise ChannelError(_sanitize(message, token)) from exc
+        raise ChannelError(_sanitize(message, token)) from None
     except urllib.error.URLError as exc:
         raise ChannelError(
             _sanitize(f"Telegram network error: {exc.reason}", token)
-        ) from exc
-    except OSError as exc:
-        raise ChannelError(_sanitize(f"Telegram network error: {exc}", token)) from exc
-
-    try:
-        raw = response.read()
+        ) from None
     except OSError as exc:
         raise ChannelError(
             _sanitize(f"Telegram network error: {exc}", token)
-        ) from exc
+        ) from None
+
+    try:
+        raw = response.read()
+    except (OSError, http.client.HTTPException) as exc:
+        raise ChannelError(
+            _sanitize(f"Telegram network error: {exc}", token)
+        ) from None
     finally:
         close = getattr(response, "close", None)
         if callable(close):
@@ -136,16 +139,16 @@ def _api_call(
 
     try:
         payload = json.loads(raw.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+    except (UnicodeDecodeError, json.JSONDecodeError):
         raise ChannelError(
             _sanitize(
                 f"invalid JSON response from Telegram API for {method}", token
             )
-        ) from exc
+        ) from None
     try:
         return _extract_message_id(payload, method)
     except ChannelError as exc:
-        raise ChannelError(_sanitize(str(exc), token)) from exc
+        raise ChannelError(_sanitize(str(exc), token)) from None
 
 
 def _form_request(token: str, method: str, fields: dict[str, str]) -> str:
@@ -296,7 +299,7 @@ class TelegramChannel:
         except SecretError as exc:
             raise ChannelError(str(exc)) from exc
 
-        chat_id = address["chat_id"]
+        chat_id = address["chat_id"].strip()
         message_ids: list[str] = []
         caption_allowed = (
             len(attachments) == 1
