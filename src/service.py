@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from . import attachments as attachments_mod
-from . import channels, config as config_mod, directory, journal, paths, templates
+from . import channels, config as config_mod, directory, formatting, journal, paths, templates
 from .attachments import Attachment, AttachmentError, check_limits
 from .channels.base import ChannelError, DeliveryResult, OutboundMessage
 from .config import ConfigError
@@ -67,19 +67,28 @@ def resolve_content(
     config_root: Path | None = None,
     *,
     url: str = "",
+    format: str = "",
     _allow_empty: bool = False,
-) -> tuple[str, str, str, dict[str, str]]:
+) -> tuple[str, str, str, dict[str, str], str]:
     """Load optional template defaults and normalize content variables."""
     for label, value in (("text", text), ("subject", subject), ("url", url)):
         if not isinstance(value, str):
             raise ServiceError(f"{label} must be a string")
     if template is not None and not isinstance(template, str):
         raise ServiceError("template must be a string")
+    if format is not None and not isinstance(format, str):
+        raise ServiceError("format must be a string")
     variables_merged = _normalize_variables(variables)
 
     text_template = text
     subject_template = subject
     url_template = url
+    format_value = ""
+    if format is not None and format.strip():
+        try:
+            format_value = formatting.normalize_format(format)
+        except formatting.FormatError as exc:
+            raise ServiceError(str(exc)) from None
 
     if template:
         root = Path(config_root) if config_root is not None else paths.config_dir()
@@ -93,6 +102,8 @@ def resolve_content(
             subject_template = loaded.subject
         if not url_template:
             url_template = loaded.url
+        if not format_value:
+            format_value = loaded.format
 
     if (
         not _allow_empty
@@ -102,7 +113,13 @@ def resolve_content(
     ):
         raise ServiceError("at least one of text, template or url is required")
 
-    return text_template, subject_template, url_template, variables_merged
+    return (
+        text_template,
+        subject_template,
+        url_template,
+        variables_merged,
+        format_value or "plain",
+    )
 
 
 def _configuration_problem(channel: str, config: dict[str, Any], root: Path) -> str | None:
@@ -242,6 +259,7 @@ def _content_problems(
     attachments: list[Attachment],
     config: dict[str, Any],
     root: Path,
+    format_kind: str = "plain",
 ) -> list[str]:
     del subject  # Non-empty subject on a channel without subject support is not blocking.
     problems: list[str] = []
@@ -253,6 +271,10 @@ def _content_problems(
     has_url = bool(url.strip())
     has_text = bool(text.strip())
 
+    if not formatting.supports_format(capabilities.formatting, format_kind):
+        problems.append(
+            f"channel {channel} does not support format {format_kind}"
+        )
     if has_url and not capabilities.url:
         problems.append(f"channel {channel} does not support url")
     if config_mod.channel_type(channel) == "firefox":
@@ -342,6 +364,7 @@ def _deliver(
     text: str,
     subject: str,
     url: str,
+    format_kind: str,
     attachments: list[Attachment],
     config: dict[str, Any],
     root: Path,
@@ -353,6 +376,7 @@ def _deliver(
             subject=subject,
             url=url,
             attachments=list(attachments),
+            format=format_kind,
         )
         raw = adapter.send(destination["address"], message, config, root)
         return _delivery_to_dict(raw, destination)
@@ -480,6 +504,7 @@ def send_message(
     variables: dict[str, Any] | None = None,
     channels: list[str] | None = None,
     attachments: list[str] | None = None,
+    format: str = "",
     config_root: Path | None = None,
     state_dir: Path | None = None,
 ) -> dict[str, Any]:
@@ -504,16 +529,21 @@ def send_message(
 
     selected_channels = _channel_selection(channels)
     resolved_attachments = _resolve_attachments(attachments, config, root)
-    text_template, subject_template, url_template, variables_merged = (
-        resolve_content(
-            text,
-            subject,
-            template,
-            variables,
-            root,
-            url=url,
-            _allow_empty=bool(resolved_attachments),
-        )
+    (
+        text_template,
+        subject_template,
+        url_template,
+        variables_merged,
+        format_kind,
+    ) = resolve_content(
+        text,
+        subject,
+        template,
+        variables,
+        root,
+        url=url,
+        format=format,
+        _allow_empty=bool(resolved_attachments),
     )
 
     destinations: list[dict[str, Any]] = []
@@ -592,6 +622,7 @@ def send_message(
             resolved_attachments,
             config,
             root,
+            format_kind,
         ):
             problems.append(f"{label}: {content_problem}")
 
@@ -606,6 +637,7 @@ def send_message(
             rendered_text,
             rendered_subject,
             rendered_url,
+            format_kind,
             resolved_attachments,
             config,
             root,
@@ -653,6 +685,7 @@ def preview_broadcast(
     template: str | None = None,
     variables: dict[str, Any] | None = None,
     attachments: list[str] | None = None,
+    format: str = "",
     config_root: Path | None = None,
     state_dir: Path | None = None,
 ) -> dict[str, Any]:
@@ -672,16 +705,21 @@ def preview_broadcast(
         )
 
     resolved_attachments = _resolve_attachments(attachments, config, root)
-    text_template, subject_template, url_template, variables_merged = (
-        resolve_content(
-            text,
-            subject,
-            template,
-            variables,
-            root,
-            url=url,
-            _allow_empty=bool(resolved_attachments),
-        )
+    (
+        text_template,
+        subject_template,
+        url_template,
+        variables_merged,
+        format_kind,
+    ) = resolve_content(
+        text,
+        subject,
+        template,
+        variables,
+        root,
+        url=url,
+        format=format,
+        _allow_empty=bool(resolved_attachments),
     )
 
     destinations: list[dict[str, Any]] = []
@@ -811,6 +849,7 @@ def preview_broadcast(
             resolved_attachments,
             config,
             root,
+            format_kind,
         ):
             errors.append(f"{label}: {content_problem}")
 
@@ -825,6 +864,7 @@ def preview_broadcast(
         "subject_template": subject_template,
         "url_template": url_template,
         "variables": variables_merged,
+        "format": format_kind,
         "attachments": [
             {"name": item.name, "size": item.size, "sha256": item.sha256}
             for item in resolved_attachments
@@ -872,6 +912,7 @@ def preview_broadcast(
         "subject_template": subject_template,
         "url_template": url_template,
         "variables": variables_merged,
+        "format": format_kind,
         "template": template,
         "attachments": _attachments_out(resolved_attachments),
         "destinations": destinations,
@@ -980,6 +1021,13 @@ def send_broadcast(
     if not isinstance(stored_variables, dict):
         raise ServiceError("broadcast preview variables are corrupt")
     variables = _normalize_variables(stored_variables)
+    stored_format = preview.get("format", "plain")
+    if not isinstance(stored_format, str):
+        raise ServiceError("broadcast preview format is corrupt")
+    try:
+        format_kind = formatting.normalize_format(stored_format)
+    except formatting.FormatError as exc:
+        raise ServiceError(f"broadcast preview format is corrupt: {exc}") from None
 
     stored_attachments = preview.get("attachments") or []
     if not isinstance(stored_attachments, list):
@@ -1056,6 +1104,7 @@ def send_broadcast(
             rendered_text,
             rendered_subject,
             rendered_url,
+            format_kind,
             resolved_attachments,
             config,
             root,

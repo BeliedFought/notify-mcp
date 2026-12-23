@@ -94,6 +94,19 @@ class LoadTemplateTest(TemplateTestBase):
         self.assertEqual(template.url, "https://example.com/{{ id }}")
         self.assertEqual(render(template.url, {"id": "owner"}), "https://example.com/owner")
 
+    def test_format_loaded_and_validated(self):
+        _write_template(
+            self.root,
+            "rich.json",
+            {"text": "**Hi**", "format": "Markdown"},
+        )
+        template = load_template(self.root, "rich")
+        self.assertEqual(template.format, "markdown")
+        _write_template(self.root, "bad-format.json", {"text": "x", "format": "rtf"})
+        with self.assertRaises(TemplateError) as ctx:
+            load_template(self.root, "bad-format")
+        self.assertIn("format", str(ctx.exception))
+
     def test_missing_template_names_path(self):
         path = self.root / "templates" / "missing.json"
         with self.assertRaises(TemplateError) as ctx:

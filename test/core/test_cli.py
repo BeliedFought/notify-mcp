@@ -235,6 +235,7 @@ class CliCommandTest(unittest.TestCase):
             variables={"a": "1", "b": "x=y"},
             channels=["mail-01", "telegram-01"],
             attachments=["/tmp/one.txt"],
+            format="",
         )
 
         with mock.patch.object(
@@ -259,6 +260,7 @@ class CliCommandTest(unittest.TestCase):
             variables={},
             channels=None,
             attachments=None,
+            format="",
         )
 
         with mock.patch.object(
@@ -319,6 +321,7 @@ class CliCommandTest(unittest.TestCase):
             template="tpl",
             variables={"n": "1"},
             attachments=["/tmp/file.txt"],
+            format="",
         )
 
         with mock.patch.object(

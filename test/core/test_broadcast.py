@@ -121,7 +121,7 @@ class FakeAdapter:
 
 def default_capabilities(name):
     if name == "mail-01":
-        return Capabilities(subject=True, attachments=True, formatting="plain")
+        return Capabilities(subject=True, attachments=True, formatting="plain,markdown,html")
     if name in ("telegram-01", "bitrix24-01"):
         return Capabilities(subject=False, attachments=True, formatting="plain")
     return Capabilities(
@@ -288,6 +288,24 @@ class PreviewExpansionTest(BroadcastTestBase):
             sorted(dest["channel"] for dest in defaulted["destinations"]),
             ["mail-01", "telegram-01"],
         )
+
+    def test_broadcast_preserves_format_with_template(self):
+        self.write_template("rich", {"text": "**Hello {{ name }}**", "format": "markdown"})
+        self.write_list("mailonly", {"members": {"owner": {"channels": ["mail-01"]}}})
+        preview = self.preview("mailonly", template="rich")
+        self.assertTrue(preview["ok"])
+        self.assertTrue(preview["samples"][0]["text"].startswith("**Hello"))
+        result = self.send(preview["broadcast_id"])
+        self.assertTrue(result["ok"])
+        message = self.adapters["mail-01"].sent[-1]["message"]
+        self.assertEqual(message.format, "markdown")
+        self.assertEqual(message.text, "**Hello Owner**")
+
+    def test_broadcast_format_unsupported_by_selected_channel(self):
+        self.write_list("telegramonly", {"members": {"owner": {"channels": ["telegram-01"]}}})
+        preview = self.preview("telegramonly", text="<b>hi</b>", format="html")
+        self.assertFalse(preview["ok"])
+        self.assertTrue(any("does not support format html" in item for item in preview["errors"]))
 
     def test_unconfigured_channel_skipped(self):
         self.adapters["telegram-01"].problem = "token missing"

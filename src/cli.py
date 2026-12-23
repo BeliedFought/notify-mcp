@@ -110,6 +110,12 @@ def _add_content_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--text", default="")
     parser.add_argument("--subject", default="")
     parser.add_argument("--url", default="")
+    parser.add_argument(
+        "--format",
+        choices=("plain", "markdown", "html"),
+        default="",
+        help="content format (mail supports plain, markdown, html)",
+    )
     parser.add_argument("--template", default=None)
     parser.add_argument(
         "--var",
@@ -254,6 +260,7 @@ def _cmd_send(args: argparse.Namespace) -> int:
             variables=variables,
             channels=args.channels or None,
             attachments=args.attachments or None,
+            format=args.format,
         )
     except ServiceError as exc:
         _print_json(_error_payload(exc))
@@ -273,6 +280,7 @@ def _cmd_broadcast_preview(args: argparse.Namespace) -> int:
             template=args.template,
             variables=variables,
             attachments=args.attachments or None,
+            format=args.format,
         )
     except ServiceError as exc:
         _print_json(_error_payload(exc))

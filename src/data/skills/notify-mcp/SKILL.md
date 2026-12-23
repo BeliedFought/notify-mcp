@@ -21,8 +21,10 @@ recipient addresses in tool arguments are rejected.
    invent ids or pass raw email addresses, Telegram chat ids, Bitrix24 dialog
    ids or webhook URLs in tool calls.
 3. Use `send` for one recipient or target id. Pass `text`, `subject`, `url`,
-   `template`, `variables`, `channels` and `attachments` only with values
-   supported by the selected channel.
+   `format`, `template`, `variables`, `channels` and `attachments` only with
+   values supported by the selected channel. `format` is `plain` (default),
+   `markdown` or `html`; check `capabilities.formatting` from
+   `list_channels` (mail supports all three and sends plain plus HTML parts).
 4. For a mailing, always call `preview_broadcast` first. Review destinations,
    counts, skipped entries and errors. Call `send_broadcast` with the returned
    `broadcast_id` only after the preview is valid and the user agrees. Retrying

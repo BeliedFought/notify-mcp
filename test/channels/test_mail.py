@@ -133,7 +133,7 @@ class MailContractTest(MailTestBase):
             Capabilities(
                 subject=True,
                 attachments=True,
-                formatting="plain",
+                formatting="plain,markdown,html",
                 url=False,
             ),
         )
@@ -355,9 +355,16 @@ class MailSendTest(MailTestBase):
         self.assertEqual(message["From"], "owner@yandex.ru")
         self.assertEqual(message["To"], "owner@yandex.ru")
         self.assertEqual(decoded_header(message["Subject"]), "Отчет по проекту")
-        self.assertEqual(message.get_content_type(), "text/plain")
-        self.assertEqual(message.get_content_charset(), "utf-8")
-        self.assertEqual(message.get_content(), "hello world\n")
+        self.assertEqual(message.get_content_type(), "multipart/alternative")
+        plain = message.get_body(preferencelist=("plain",))
+        html_part = message.get_body(preferencelist=("html",))
+        self.assertIsNotNone(plain)
+        self.assertIsNotNone(html_part)
+        self.assertEqual(plain.get_content_charset(), "utf-8")
+        self.assertEqual(html_part.get_content_charset(), "utf-8")
+        self.assertEqual(plain.get_content(), "hello world\n")
+        self.assertIn("hello world", html_part.get_content())
+        self.assertIn("<!DOCTYPE html>", html_part.get_content())
         self.assertEqual(list(message.iter_attachments()), [])
 
     def test_send_omits_subject_header_when_empty(self):
@@ -406,6 +413,47 @@ class MailSendTest(MailTestBase):
         self.assertEqual(
             binary_part.get_payload(decode=True), b"\x00\x01\x02binary"
         )
+
+    def test_send_markdown_creates_plain_and_html_parts(self):
+        _, smtp = self.send_with_fake(
+            OutboundMessage(
+                text="# Заголовок\n\n**жирный** и `код`",
+                subject="Markdown",
+                format="markdown",
+            )
+        )
+        message, _, _ = smtp.sent[0]
+        plain = message.get_body(preferencelist=("plain",))
+        html_part = message.get_body(preferencelist=("html",))
+        self.assertEqual(plain.get_content(), "# Заголовок\n\n**жирный** и `код`\n")
+        html_text = html_part.get_content()
+        self.assertIn("<h1>Заголовок</h1>", html_text)
+        self.assertIn("<strong>жирный</strong>", html_text)
+        self.assertIn("<code>код</code>", html_text)
+
+    def test_send_html_has_plain_fallback_and_keeps_markup(self):
+        _, smtp = self.send_with_fake(
+            OutboundMessage(
+                text="<h2>Привет</h2><p>Мир &amp; жара</p>",
+                format="html",
+            )
+        )
+        message, _, _ = smtp.sent[0]
+        html_part = message.get_body(preferencelist=("html",))
+        plain = message.get_body(preferencelist=("plain",))
+        self.assertIn("<h2>Привет</h2>", html_part.get_content())
+        self.assertIn("Привет", plain.get_content())
+        self.assertIn("Мир & жара", plain.get_content())
+        self.assertNotIn("<h2>", plain.get_content())
+
+    def test_send_plain_escapes_html(self):
+        _, smtp = self.send_with_fake(
+            OutboundMessage(text="<b>not markup</b>")
+        )
+        message, _, _ = smtp.sent[0]
+        html_part = message.get_body(preferencelist=("html",))
+        self.assertIn("&lt;b&gt;not markup&lt;/b&gt;", html_part.get_content())
+        self.assertNotIn("<b>not markup</b>", html_part.get_content())
 
     def test_attachment_content_type_split(self):
         path = self.root / "doc.pdf"

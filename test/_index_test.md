@@ -23,6 +23,7 @@ Tagging this file or changing code in a covered area means: pick the suites from
 | `core/test_cli_init.py` | `init` layout/config creation and version output | Changes to `src/cli.py`, `src/config.py`, `src/paths.py` |
 | `core/test_directory.py` | Address book parsing, validation and cross-references | Changes to `src/directory.py`, address-book schema |
 | `core/test_journal.py` | JSONL event journal append and read | Changes to `src/journal.py` |
+| `core/test_formatting.py` | Plain, Markdown and HTML rendering for channel content | Changes to `src/formatting.py`, mail HTML multipart output |
 | `core/test_mcp_server.py` | MCP stdio JSON-RPC handshake, tools, schemas, errors and UTF-8 | Changes to `src/mcp_server.py`, tool contract |
 | `core/test_paths_config.py` | Variant C paths, `config.ini` parsing, legacy JSON fallback and secret resolution | Changes to `src/paths.py`, `src/config.py`, secret handling |
 | `core/test_secret_setup.py` | Numbered channel schema, counters, secret provisioning CLI/API and setup wizard | Changes to `src/config.py`, `src/secret_store.py`, `src/setup_wizard.py` |

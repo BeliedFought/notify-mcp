@@ -27,6 +27,10 @@ _CONTENT_PROPERTIES = {
     "text": dict(_STRING),
     "subject": dict(_STRING),
     "url": dict(_STRING),
+    "format": {
+        "type": "string",
+        "description": "Content format: plain (default), markdown or html where the channel supports it",
+    },
     "template": dict(_STRING),
     "variables": dict(_STRING_MAP),
     "attachments": {
@@ -67,6 +71,10 @@ _TOOL_DEFINITIONS: list[dict[str, Any]] = [
             "text": dict(_STRING),
             "subject": dict(_STRING),
             "url": dict(_STRING),
+            "format": {
+                "type": "string",
+                "description": "Content format: plain (default), markdown or html where the channel supports it",
+            },
             "template": dict(_STRING),
             "variables": dict(_STRING_MAP),
             "channels": dict(_STRING_ARRAY),
@@ -95,6 +103,10 @@ _TOOL_DEFINITIONS: list[dict[str, Any]] = [
             "text": dict(_STRING),
             "subject": dict(_STRING),
             "url": dict(_STRING),
+            "format": {
+                "type": "string",
+                "description": "Content format: plain (default), markdown or html where the channel supports it",
+            },
             "template": dict(_STRING),
             "variables": dict(_STRING_MAP),
             "attachments": {
@@ -261,6 +273,7 @@ def _call_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
             variables=args.get("variables"),
             channels=args.get("channels"),
             attachments=args.get("attachments"),
+            format=args.get("format", ""),
         ),
         "preview_broadcast": lambda args: service.preview_broadcast(
             args["list"],
@@ -270,6 +283,7 @@ def _call_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
             template=args.get("template"),
             variables=args.get("variables"),
             attachments=args.get("attachments"),
+            format=args.get("format", ""),
         ),
         "send_broadcast": lambda args: service.send_broadcast(args["broadcast_id"]),
     }

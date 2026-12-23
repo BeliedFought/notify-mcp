@@ -32,6 +32,7 @@ class OutboundMessage:
     subject: str = ""
     url: str = ""
     attachments: list[Attachment] = field(default_factory=list)
+    format: str = "plain"
 
 
 @dataclass

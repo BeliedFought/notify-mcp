@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from ..config import SecretError, resolve_secret
+from ..formatting import FormatError, normalize_format, render_mail_bodies
 from .base import (
     Capabilities,
     ChannelError,
@@ -163,7 +164,7 @@ class MailChannel:
         return Capabilities(
             subject=True,
             attachments=True,
-            formatting="plain",
+            formatting="plain,markdown,html",
             url=False,
         )
 
@@ -253,12 +254,19 @@ class MailChannel:
         except SecretError as exc:
             raise ChannelError(str(exc)) from exc
 
+        try:
+            format_kind = normalize_format(message.format)
+        except FormatError as exc:
+            raise ChannelError(str(exc)) from None
+        plain_body, html_body = render_mail_bodies(text, format_kind)
+
         email_message = EmailMessage()
         email_message["From"] = from_addr
         email_message["To"] = to_addr
         if subject:
             email_message["Subject"] = subject
-        email_message.set_content(text, subtype="plain", charset="utf-8")
+        email_message.set_content(plain_body, subtype="plain", charset="utf-8")
+        email_message.add_alternative(html_body, subtype="html", charset="utf-8")
 
         for attachment in message.attachments or []:
             try:

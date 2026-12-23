@@ -141,6 +141,7 @@ class ProtocolTest(McpTestBase):
                 "text",
                 "subject",
                 "url",
+                "format",
                 "template",
                 "variables",
                 "channels",
@@ -170,7 +171,7 @@ class ProtocolTest(McpTestBase):
         preview_schema = by_name["preview_broadcast"]["inputSchema"]
         self.assertEqual(
             set(preview_schema["properties"]),
-            {"list", "text", "subject", "url", "template", "variables", "attachments"},
+            {"list", "text", "subject", "url", "format", "template", "variables", "attachments"},
         )
         self.assertEqual(preview_schema["required"], ["list"])
         self.assertEqual(preview_schema["properties"]["list"]["type"], "string")
@@ -444,6 +445,7 @@ class ToolsTest(McpTestBase):
             template="welcome",
             variables={"n": "1"},
             attachments=["/tmp/file.txt"],
+            format="",
         )
         send_broadcast.assert_called_once_with("abc")
         self.assertEqual(tool_text(responses[0])["broadcast_id"], "abc")
@@ -483,6 +485,7 @@ class ToolsTest(McpTestBase):
             variables={"k": "v"},
             channels=["mail-01", "telegram-01"],
             attachments=["/tmp/one.txt"],
+            format="",
         )
         self.assertTrue(tool_text(responses[0])["ok"])
 

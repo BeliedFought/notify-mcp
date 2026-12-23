@@ -115,7 +115,7 @@ class FakeAdapter:
 
 def default_capabilities(name):
     if name == "mail-01":
-        return Capabilities(subject=True, attachments=True, formatting="plain")
+        return Capabilities(subject=True, attachments=True, formatting="plain,markdown,html")
     if name in ("telegram-01", "bitrix24-01"):
         return Capabilities(subject=False, attachments=True, formatting="plain")
     return Capabilities(
@@ -282,16 +282,76 @@ class ListingTest(ServiceSendTestBase):
         self.assertNotIn("-100999", serialized)
 
 
+class FormattingTest(ServiceSendTestBase):
+    def test_mail_receives_requested_format(self):
+        self.owner_recipient()
+        result = send_message(
+            "owner",
+            text="# Заголовок\n\n**жирный**",
+            format="markdown",
+            channels=["mail-01"],
+            config_root=self.root,
+            state_dir=self.state,
+        )
+        self.assertTrue(result["ok"])
+        message = self.adapters["mail-01"].sent[-1]["message"]
+        self.assertEqual(message.format, "markdown")
+        self.assertIn("# Заголовок", message.text)
+
+    def test_unsupported_format_rejected_before_delivery(self):
+        self.owner_recipient()
+        with self.assertRaises(ServiceError) as ctx:
+            send_message(
+                "owner",
+                text="<b>hi</b>",
+                format="html",
+                config_root=self.root,
+                state_dir=self.state,
+            )
+        self.assertIn("does not support format html", str(ctx.exception))
+        self.assertEqual(self.adapters["mail-01"].sent, [])
+        self.assertEqual(self.adapters["telegram-01"].sent, [])
+
+    def test_template_format_is_inherited_and_overridden(self):
+        self.write_template(
+            "rich",
+            {"text": "**Hi {{ name }}**", "format": "markdown"},
+        )
+        self.owner_recipient()
+        result = send_message(
+            "owner",
+            template="rich",
+            channels=["mail-01"],
+            config_root=self.root,
+            state_dir=self.state,
+        )
+        self.assertTrue(result["ok"])
+        self.assertEqual(self.adapters["mail-01"].sent[-1]["message"].format, "markdown")
+        result = send_message(
+            "owner",
+            template="rich",
+            format="plain",
+            channels=["mail-01"],
+            config_root=self.root,
+            state_dir=self.state,
+        )
+        self.assertTrue(result["ok"])
+        self.assertEqual(self.adapters["mail-01"].sent[-1]["message"].format, "plain")
+
+
 class ResolveContentTest(ServiceSendTestBase):
     def test_requires_text_template_or_url(self):
         with self.assertRaises(ServiceError):
             resolve_content("", "", None, None, self.root)
         with self.assertRaises(ServiceError):
             resolve_content("   ", "", None, None, self.root)
-        text, subject, url, variables = resolve_content(
+        text, subject, url, variables, format_kind = resolve_content(
             "", "", None, None, self.root, url="https://example.com"
         )
-        self.assertEqual((text, subject, url, variables), ("", "", "https://example.com", {}))
+        self.assertEqual(
+            (text, subject, url, variables, format_kind),
+            ("", "", "https://example.com", {}, "plain"),
+        )
 
     def test_template_defaults_and_explicit_overrides(self):
         self.write_template(
@@ -302,27 +362,30 @@ class ResolveContentTest(ServiceSendTestBase):
                 "url": "https://example.com/{{ id }}",
             },
         )
-        text, subject, url, variables = resolve_content(
+        text, subject, url, variables, format_kind = resolve_content(
             "", "", "welcome", {"note": 7}, self.root
         )
         self.assertEqual(text, "Hi {{ name }} {{ note }}")
         self.assertEqual(subject, "S {{ note }}")
         self.assertEqual(url, "https://example.com/{{ id }}")
         self.assertEqual(variables, {"note": "7"})
+        self.assertEqual(format_kind, "plain")
 
-        text, subject, url, variables = resolve_content(
-            "Custom", "Subj", "welcome", None, self.root, url="https://x"
+        text, subject, url, variables, format_kind = resolve_content(
+            "Custom", "Subj", "welcome", None, self.root,
+            url="https://x", format="markdown",
         )
         self.assertEqual(text, "Custom")
         self.assertEqual(subject, "Subj")
         self.assertEqual(url, "https://x")
+        self.assertEqual(format_kind, "markdown")
 
     def test_variables_validation_and_string_conversion(self):
         with self.assertRaises(ServiceError):
             resolve_content("hi", "", None, ["bad"], self.root)
         with self.assertRaises(ServiceError):
             resolve_content("hi", "", None, {1: "x"}, self.root)
-        _, _, _, merged = resolve_content(
+        _, _, _, merged, _ = resolve_content(
             "hi", "", None, {"a": 1, "b": True, "c": 2.5}, self.root
         )
         self.assertEqual(merged, {"a": "1", "b": "True", "c": "2.5"})
@@ -332,6 +395,8 @@ class ResolveContentTest(ServiceSendTestBase):
             resolve_content("hi", None, None, None, self.root)
         with self.assertRaises(ServiceError):
             resolve_content("hi", "", "missing", None, self.root)
+        with self.assertRaises(ServiceError):
+            resolve_content("hi", "", None, None, self.root, format="rtf")
 
 
 class SendMessageTest(ServiceSendTestBase):

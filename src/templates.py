@@ -7,6 +7,8 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from .formatting import FormatError, normalize_format
+
 ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 _TOKEN_PATTERN = re.compile(r"\{\{\s*([^{}]*?)\s*\}\}")
 
@@ -21,6 +23,7 @@ class Template:
     subject: str
     text: str
     url: str = ""
+    format: str = "plain"
 
 
 def _template_path(config_root: Path, template_id: str) -> Path:
@@ -54,11 +57,19 @@ def load_template(config_root: Path, template_id: str) -> Template:
         if not isinstance(value, str):
             raise TemplateError(f"template {path}: {field} must be a string")
         fields[field] = value
+    raw_format = raw.get("format", "plain")
+    if not isinstance(raw_format, str):
+        raise TemplateError(f"template {path}: format must be a string")
+    try:
+        fields["format"] = normalize_format(raw_format)
+    except FormatError as exc:
+        raise TemplateError(f"template {path}: {exc}") from None
     return Template(
         id=template_id,
         subject=fields["subject"],
         text=fields["text"],
         url=fields["url"],
+        format=fields["format"],
     )
 
 
