@@ -28,16 +28,19 @@ REQUEST_TIMEOUT = 30
 VALID_TARGET_KINDS = ("channel", "chat")
 
 
-def _settings(config: dict[str, Any]) -> dict[str, Any] | None:
+def _settings(config: dict[str, Any], channel_id: str | None = None) -> dict[str, Any] | None:
     if not isinstance(config, dict):
         return None
     channels = config.get("channels")
     if not isinstance(channels, dict):
         return None
-    settings = channels.get("telegram")
-    if not isinstance(settings, dict):
-        return None
-    return settings
+    if channel_id is not None:
+        settings = channels.get(channel_id)
+        return settings if isinstance(settings, dict) else None
+    for cid in sorted(channels):
+        if isinstance(cid, str) and cid.startswith("telegram-") and isinstance(channels[cid], dict):
+            return channels[cid]
+    return None
 
 
 def _sanitize(text: str, token: str) -> str:
@@ -216,6 +219,18 @@ def _send_document(
 class TelegramChannel:
     name = "telegram"
 
+    def __init__(self, channel_id: str | None = None) -> None:
+        self.channel_id = channel_id or "telegram-01"
+        self.name = self.channel_id
+
+    def _label(self) -> str:
+        return f"channels.{self.channel_id or 'telegram'}"
+
+    def _env_var(self) -> str:
+        if not self.channel_id:
+            return "NOTIFY_MCP_TELEGRAM_TOKEN"
+        return "NOTIFY_MCP_" + self.channel_id.upper().replace("-", "_") + "_TOKEN"
+
     def capabilities(self) -> Capabilities:
         return Capabilities(
             subject=False,
@@ -233,9 +248,9 @@ class TelegramChannel:
     def configuration_problem(
         self, config: dict[str, Any], config_root: Path
     ) -> str | None:
-        settings = _settings(config)
+        settings = _settings(config, self.channel_id)
         if settings is None:
-            return "channels.telegram must be an object"
+            return f"{self._label()} must be an object"
         if settings.get("enabled") is False:
             return "telegram channel is disabled"
         try:
@@ -243,7 +258,7 @@ class TelegramChannel:
                 settings,
                 "token_file",
                 Path(config_root),
-                env_var="NOTIFY_MCP_TELEGRAM_TOKEN",
+                env_var=self._env_var(),
             )
         except SecretError as exc:
             return str(exc)
@@ -284,9 +299,9 @@ class TelegramChannel:
         if not attachments and not text.strip():
             raise ChannelError("message text is empty and there are no attachments")
 
-        settings = _settings(config)
+        settings = _settings(config, self.channel_id)
         if settings is None:
-            raise ChannelError("channels.telegram must be an object")
+            raise ChannelError(f"{self._label()} must be an object")
         if settings.get("enabled") is False:
             raise ChannelError("telegram channel is disabled")
         try:
@@ -294,7 +309,7 @@ class TelegramChannel:
                 settings,
                 "token_file",
                 Path(config_root),
-                env_var="NOTIFY_MCP_TELEGRAM_TOKEN",
+                env_var=self._env_var(),
             )
         except SecretError as exc:
             raise ChannelError(str(exc)) from exc
@@ -319,9 +334,10 @@ class TelegramChannel:
                     {"chat_id": chat_id, "text": text},
                 )
             )
+        channel_name = self.channel_id or "telegram"
         return DeliveryResult(
-            channel="telegram",
-            destination=f"telegram:{chat_id}",
+            channel=channel_name,
+            destination=f"{channel_name}:{chat_id}",
             status="ok",
             detail="",
             message_ids=message_ids,

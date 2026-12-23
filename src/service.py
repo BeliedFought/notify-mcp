@@ -12,7 +12,6 @@ from typing import Any
 from . import attachments as attachments_mod
 from . import channels, config as config_mod, directory, journal, paths, templates
 from .attachments import Attachment, AttachmentError, check_limits
-from .channels import CHANNEL_NAMES
 from .channels.base import ChannelError, DeliveryResult, OutboundMessage
 from .config import ConfigError
 from .directory import DirectoryError
@@ -122,7 +121,7 @@ def _channel_selection(channels_arg: Any) -> list[str] | None:
     for item in channels_arg:
         if not isinstance(item, str) or not item.strip():
             raise ServiceError("channel names must be non-empty strings")
-        if item not in CHANNEL_NAMES:
+        if config_mod.channel_type(item) is None:
             raise ServiceError(f"unknown channel: {item}")
         if item not in selected:
             selected.append(item)
@@ -150,24 +149,25 @@ def _destination_key(channel: str, address: dict[str, Any]) -> str:
 
 
 def _destination_label(channel: str, address: dict[str, Any]) -> str:
-    if channel == "telegram":
+    kind = config_mod.channel_type(channel)
+    if kind == "telegram":
         chat_id = address.get("chat_id", "")
-        return f"telegram:{str(chat_id).strip()}"
-    if channel == "mail":
-        return f"mail:{address.get('address', '')}"
-    if channel == "bitrix24":
+        return f"{channel}:{str(chat_id).strip()}"
+    if kind == "mail":
+        return f"{channel}:{address.get('address', '')}"
+    if kind == "bitrix24":
         if "user_id" in address:
-            return f"bitrix24:user:{str(address.get('user_id', '')).strip()}"
+            return f"{channel}:user:{str(address.get('user_id', '')).strip()}"
         return (
-            f"bitrix24:{address.get('kind', '')}:"
+            f"{channel}:{address.get('kind', '')}:"
             f"{str(address.get('dialog_id', '')).strip()}"
         )
-    if channel == "firefox":
+    if kind == "firefox":
         profile = address.get("profile") or "default"
         root_name = address.get("root") or "other"
         folder_path = address.get("folder_path") or []
         joined = "/".join(str(item) for item in folder_path)
-        return f"firefox:{profile}:{root_name}:/{joined}"
+        return f"{channel}:{profile}:{root_name}:/{joined}"
     return f"{channel}:{_canonical_json(_canonical_address(address))}"
 
 
@@ -255,7 +255,7 @@ def _content_problems(
 
     if has_url and not capabilities.url:
         problems.append(f"channel {channel} does not support url")
-    if channel == "firefox":
+    if config_mod.channel_type(channel) == "firefox":
         if not has_url:
             problems.append("firefox channel requires a non-empty url")
         if not has_text:
@@ -400,7 +400,7 @@ def list_channels_data(config_root: Path | None = None) -> dict[str, Any]:
     """Return built-in channels with configured state, capabilities and limits."""
     config, root = _load_config(config_root)
     items: list[dict[str, Any]] = []
-    for name in CHANNEL_NAMES:
+    for name in sorted(config.get("channels", {})):
         adapter = channels.get_channel(name)
         problem = adapter.configuration_problem(config, root)
         capabilities = adapter.capabilities()
@@ -408,6 +408,7 @@ def list_channels_data(config_root: Path | None = None) -> dict[str, Any]:
         items.append(
             {
                 "name": name,
+                "type": config_mod.channel_type(name),
                 "configured": problem is None,
                 "problem": problem,
                 "capabilities": asdict(capabilities),

@@ -36,16 +36,19 @@ _throttle_lock = threading.Lock()
 _last_call_at: float | None = None
 
 
-def _settings(config: dict[str, Any]) -> dict[str, Any] | None:
+def _settings(config: dict[str, Any], channel_id: str | None = None) -> dict[str, Any] | None:
     if not isinstance(config, dict):
         return None
     channels = config.get("channels")
     if not isinstance(channels, dict):
         return None
-    settings = channels.get("bitrix24")
-    if not isinstance(settings, dict):
-        return None
-    return settings
+    if channel_id is not None:
+        settings = channels.get(channel_id)
+        return settings if isinstance(settings, dict) else None
+    for cid in sorted(channels):
+        if isinstance(cid, str) and cid.startswith("bitrix24-") and isinstance(channels[cid], dict):
+            return channels[cid]
+    return None
 
 
 def _has_control_or_space(value: str) -> bool:
@@ -84,14 +87,14 @@ def _sanitize(text: str, webhook: str) -> str:
     return result
 
 
-def _webhook_problem(webhook: str) -> str | None:
+def _webhook_problem(webhook: str, label: str = "channels.bitrix24") -> str | None:
     if _has_control_or_space(webhook):
         return (
-            "channels.bitrix24 webhook URL must not contain whitespace "
+            f"{label} webhook URL must not contain whitespace "
             "or control characters"
         )
     if not webhook.startswith("https://") or len(webhook) <= len("https://"):
-        return "channels.bitrix24 webhook URL must start with https://"
+        return f"{label} webhook URL must start with https://"
     return None
 
 
@@ -247,6 +250,18 @@ def _response_message_id(response: Any, method: str) -> str:
 class Bitrix24Channel:
     name = "bitrix24"
 
+    def __init__(self, channel_id: str | None = None) -> None:
+        self.channel_id = channel_id or "bitrix24-01"
+        self.name = self.channel_id
+
+    def _label(self) -> str:
+        return f"channels.{self.channel_id or 'bitrix24'}"
+
+    def _env_var(self) -> str:
+        if not self.channel_id:
+            return WEBHOOK_ENV_VAR
+        return "NOTIFY_MCP_" + self.channel_id.upper().replace("-", "_") + "_WEBHOOK"
+
     def capabilities(self) -> Capabilities:
         return Capabilities(
             subject=False,
@@ -264,9 +279,9 @@ class Bitrix24Channel:
     def configuration_problem(
         self, config: dict[str, Any], config_root: Path
     ) -> str | None:
-        settings = _settings(config)
+        settings = _settings(config, self.channel_id)
         if settings is None:
-            return "channels.bitrix24 must be an object"
+            return f"{self._label()} must be an object"
         if settings.get("enabled") is False:
             return "bitrix24 channel is disabled"
         try:
@@ -274,11 +289,11 @@ class Bitrix24Channel:
                 settings,
                 "webhook_file",
                 Path(config_root),
-                env_var=WEBHOOK_ENV_VAR,
+                env_var=self._env_var(),
             )
         except SecretError as exc:
             return str(exc)
-        return _webhook_problem(webhook)
+        return _webhook_problem(webhook, self._label())
 
     def validate_address(self, address: dict[str, Any]) -> list[str]:
         if not isinstance(address, dict):
@@ -309,14 +324,14 @@ class Bitrix24Channel:
                 raise ChannelError("; ".join(problems))
             kind = address["kind"]
             dialog_id = address["dialog_id"].strip()
-            return dialog_id, f"bitrix24:{kind}:{dialog_id}"
+            return dialog_id, f"{self.channel_id}:{kind}:{dialog_id}"
         problems = self.validate_address(address)
         if problems:
             raise ChannelError("; ".join(problems))
         user_id = address["user_id"].strip()
-        return user_id, f"bitrix24:user:{user_id}"
+        return user_id, f"{self.channel_id}:user:{user_id}"
 
-    def _rate_limit(self, settings: dict[str, Any]) -> float:
+    def _rate_limit(self, settings: dict[str, Any], label: str | None = None) -> float:
         value = settings.get("rate_limit_per_sec", DEFAULT_RATE_LIMIT_PER_SEC)
         if (
             isinstance(value, bool)
@@ -325,7 +340,7 @@ class Bitrix24Channel:
             or value <= 0
         ):
             raise ChannelError(
-                "channels.bitrix24.rate_limit_per_sec must be a positive number"
+                f"{label or self._label()}.rate_limit_per_sec must be a positive number"
             )
         return float(value)
 
@@ -350,9 +365,9 @@ class Bitrix24Channel:
     ) -> DeliveryResult:
         dialog_id, destination = self._resolve_destination(address)
 
-        settings = _settings(config)
+        settings = _settings(config, self.channel_id)
         if settings is None:
-            raise ChannelError("channels.bitrix24 must be an object")
+            raise ChannelError(f"{self._label()} must be an object")
         if settings.get("enabled") is False:
             raise ChannelError("bitrix24 channel is disabled")
         try:
@@ -360,14 +375,14 @@ class Bitrix24Channel:
                 settings,
                 "webhook_file",
                 Path(config_root),
-                env_var=WEBHOOK_ENV_VAR,
+                env_var=self._env_var(),
             )
         except SecretError as exc:
             raise ChannelError(str(exc)) from exc
-        problem = _webhook_problem(webhook)
+        problem = _webhook_problem(webhook, self._label())
         if problem is not None:
             raise ChannelError(problem)
-        rate_limit = self._rate_limit(settings)
+        rate_limit = self._rate_limit(settings, self._label())
 
         text = message.text if isinstance(message.text, str) else ""
         attachments = list(message.attachments or [])
@@ -376,7 +391,7 @@ class Bitrix24Channel:
             raw_folder = settings.get("upload_folder_id")
             if not isinstance(raw_folder, str) or not raw_folder.strip():
                 raise ChannelError(
-                    "channels.bitrix24.upload_folder_id is required for attachments"
+                    f"{self._label()}.upload_folder_id is required for attachments"
                 )
             upload_folder_id = raw_folder.strip()
 
@@ -427,7 +442,7 @@ class Bitrix24Channel:
         )
         message_id = _response_message_id(response, "im.message.add")
         return DeliveryResult(
-            channel="bitrix24",
+            channel=self.channel_id or "bitrix24",
             destination=destination,
             status="ok",
             detail="",

@@ -146,14 +146,14 @@ class FirefoxTestBase(unittest.TestCase):
             os.environ,
             {
                 "NOTIFY_MCP_STATE_DIR": str(self.state),
-                "NOTIFY_MCP_FIREFOX_PROFILES_ROOT": "",
+                "NOTIFY_MCP_FIREFOX_01_PROFILES_ROOT": "",
             },
         )
         env_patch.start()
         self.addCleanup(env_patch.stop)
         self.config = {
             "channels": {
-                "firefox": {
+                "firefox-01": {
                     "enabled": True,
                     "profiles_root": str(self.root),
                     "timeout_seconds": 5,
@@ -166,8 +166,8 @@ class FirefoxTestBase(unittest.TestCase):
         (self.root / "profiles.ini").write_text(text, encoding="utf-8")
 
     def config_with(self, **overrides) -> dict:
-        settings = {**self.config["channels"]["firefox"], **overrides}
-        return {"channels": {"firefox": settings}}
+        settings = {**self.config["channels"]["firefox-01"], **overrides}
+        return {"channels": {"firefox-01": settings}}
 
     def send(
         self,
@@ -176,7 +176,7 @@ class FirefoxTestBase(unittest.TestCase):
         config: dict | None = None,
     ) -> DeliveryResult:
         return self.channel.send(
-            target or {"channel": "firefox", "kind": "folder"},
+            target or {"channel": "firefox-01", "kind": "folder"},
             message or OutboundMessage(text="Example", url="https://example.com/"),
             self.config if config is None else config,
             self.tmp,
@@ -185,8 +185,8 @@ class FirefoxTestBase(unittest.TestCase):
 
 class FirefoxContractTest(FirefoxTestBase):
     def test_name_and_registry(self):
-        self.assertEqual(self.channel.name, "firefox")
-        self.assertEqual(channels.get_channel("firefox").name, "firefox")
+        self.assertEqual(self.channel.name, "firefox-01")
+        self.assertEqual(channels.get_channel("firefox-01").name, "firefox-01")
 
     def test_capabilities(self):
         self.assertEqual(
@@ -207,7 +207,7 @@ class FirefoxContractTest(FirefoxTestBase):
 
     def test_validate_address_always_targets_only(self):
         for value in (
-            {"channel": "firefox", "address": "x"},
+            {"channel": "firefox-01", "address": "x"},
             {},
             None,
             "nope",
@@ -220,15 +220,15 @@ class FirefoxContractTest(FirefoxTestBase):
 
     def test_validate_target_accepts_valid_targets(self):
         targets = [
-            {"channel": "firefox", "kind": "folder"},
-            {"channel": "firefox", "kind": "folder", "profile": "dev"},
-            {"channel": "firefox", "kind": "folder", "profile": ""},
-            {"channel": "firefox", "kind": "folder", "root": "other"},
-            {"channel": "firefox", "kind": "folder", "root": "menu"},
-            {"channel": "firefox", "kind": "folder", "root": "toolbar"},
-            {"channel": "firefox", "kind": "folder", "root": "mobile"},
+            {"channel": "firefox-01", "kind": "folder"},
+            {"channel": "firefox-01", "kind": "folder", "profile": "dev"},
+            {"channel": "firefox-01", "kind": "folder", "profile": ""},
+            {"channel": "firefox-01", "kind": "folder", "root": "other"},
+            {"channel": "firefox-01", "kind": "folder", "root": "menu"},
+            {"channel": "firefox-01", "kind": "folder", "root": "toolbar"},
+            {"channel": "firefox-01", "kind": "folder", "root": "mobile"},
             {
-                "channel": "firefox",
+                "channel": "firefox-01",
                 "kind": "folder",
                 "folder_path": ["Dev", "Dev", "Tools 2026"],
             },
@@ -242,20 +242,20 @@ class FirefoxContractTest(FirefoxTestBase):
             ("nope", "object"),
             ({}, "channel"),
             ({"kind": "folder"}, "channel"),
-            ({"channel": "telegram", "kind": "folder"}, "channel"),
-            ({"channel": "firefox"}, "kind"),
-            ({"channel": "firefox", "kind": "chat"}, "kind"),
-            ({"channel": "firefox", "kind": "folder", "profile": 1}, "profile"),
-            ({"channel": "firefox", "kind": "folder", "root": "bookmarks"}, "root"),
-            ({"channel": "firefox", "kind": "folder", "root": 1}, "root"),
-            ({"channel": "firefox", "kind": "folder", "folder_path": "Dev"}, "folder_path"),
-            ({"channel": "firefox", "kind": "folder", "folder_path": [""]}, "folder_path"),
-            ({"channel": "firefox", "kind": "folder", "folder_path": ["   "]}, "folder_path"),
-            ({"channel": "firefox", "kind": "folder", "folder_path": [1]}, "folder_path"),
-            ({"channel": "firefox", "kind": "folder", "folder_path": ["a/b"]}, "folder_path"),
-            ({"channel": "firefox", "kind": "folder", "folder_path": ["a\\b"]}, "folder_path"),
-            ({"channel": "firefox", "kind": "folder", "folder_path": ["a\nb"]}, "folder_path"),
-            ({"channel": "firefox", "kind": "folder", "folder_path": ["a\x00b"]}, "folder_path"),
+            ({"channel": "telegram-01", "kind": "folder"}, "channel"),
+            ({"channel": "firefox-01"}, "kind"),
+            ({"channel": "firefox-01", "kind": "chat"}, "kind"),
+            ({"channel": "firefox-01", "kind": "folder", "profile": 1}, "profile"),
+            ({"channel": "firefox-01", "kind": "folder", "root": "bookmarks"}, "root"),
+            ({"channel": "firefox-01", "kind": "folder", "root": 1}, "root"),
+            ({"channel": "firefox-01", "kind": "folder", "folder_path": "Dev"}, "folder_path"),
+            ({"channel": "firefox-01", "kind": "folder", "folder_path": [""]}, "folder_path"),
+            ({"channel": "firefox-01", "kind": "folder", "folder_path": ["   "]}, "folder_path"),
+            ({"channel": "firefox-01", "kind": "folder", "folder_path": [1]}, "folder_path"),
+            ({"channel": "firefox-01", "kind": "folder", "folder_path": ["a/b"]}, "folder_path"),
+            ({"channel": "firefox-01", "kind": "folder", "folder_path": ["a\\b"]}, "folder_path"),
+            ({"channel": "firefox-01", "kind": "folder", "folder_path": ["a\nb"]}, "folder_path"),
+            ({"channel": "firefox-01", "kind": "folder", "folder_path": ["a\x00b"]}, "folder_path"),
         ]
         for target, fragment in cases:
             with self.subTest(target=target):
@@ -279,7 +279,7 @@ class FirefoxContractTest(FirefoxTestBase):
         for config in (
             {},
             {"channels": {}},
-            {"channels": {"firefox": "nope"}},
+            {"channels": {"firefox-01": "nope"}},
         ):
             with self.subTest(config=config):
                 self.assertIsNotNone(
@@ -302,7 +302,7 @@ class FirefoxContractTest(FirefoxTestBase):
         empty_root.mkdir()
         with mock.patch.dict(
             os.environ,
-            {"NOTIFY_MCP_FIREFOX_PROFILES_ROOT": str(empty_root)},
+            {"NOTIFY_MCP_FIREFOX_01_PROFILES_ROOT": str(empty_root)},
         ):
             self.assertIsNone(
                 self.channel.configuration_problem(self.config, self.tmp)
@@ -314,7 +314,7 @@ class FirefoxContractTest(FirefoxTestBase):
             self.channel.configuration_problem(config, self.tmp)
         )
         with mock.patch.dict(
-            os.environ, {"NOTIFY_MCP_FIREFOX_PROFILES_ROOT": str(self.root)}
+            os.environ, {"NOTIFY_MCP_FIREFOX_01_PROFILES_ROOT": str(self.root)}
         ):
             self.assertIsNone(
                 self.channel.configuration_problem(config, self.tmp)
@@ -330,7 +330,7 @@ class FirefoxContractTest(FirefoxTestBase):
         fake_home = str(self.tmp / "home")
         posix_os = types.SimpleNamespace(name="posix", environ=os.environ)
         with mock.patch.dict(
-            os.environ, {"HOME": fake_home, "NOTIFY_MCP_FIREFOX_PROFILES_ROOT": ""}
+            os.environ, {"HOME": fake_home, "NOTIFY_MCP_FIREFOX_01_PROFILES_ROOT": ""}
         ), mock.patch.object(firefox, "os", posix_os), mock.patch.object(
             firefox, "sys", types.SimpleNamespace(platform="linux")
         ), mock.patch.object(
@@ -342,7 +342,7 @@ class FirefoxContractTest(FirefoxTestBase):
                 str(Path(fake_home) / ".mozilla" / "firefox"), problem
             )
         with mock.patch.dict(
-            os.environ, {"HOME": fake_home, "NOTIFY_MCP_FIREFOX_PROFILES_ROOT": ""}
+            os.environ, {"HOME": fake_home, "NOTIFY_MCP_FIREFOX_01_PROFILES_ROOT": ""}
         ), mock.patch.object(firefox, "os", posix_os), mock.patch.object(
             firefox, "sys", types.SimpleNamespace(platform="darwin")
         ), mock.patch.object(
@@ -365,7 +365,7 @@ class FirefoxContractTest(FirefoxTestBase):
             os.environ,
             {
                 "APPDATA": appdata,
-                "NOTIFY_MCP_FIREFOX_PROFILES_ROOT": "",
+                "NOTIFY_MCP_FIREFOX_01_PROFILES_ROOT": "",
             },
         ), mock.patch.object(firefox, "os", windows_os), mock.patch.object(
             firefox, "sys", types.SimpleNamespace(platform="win32")
@@ -385,7 +385,7 @@ class FirefoxContractTest(FirefoxTestBase):
             with self.subTest(os_name=os_name):
                 with mock.patch.dict(
                     os.environ,
-                    {"NOTIFY_MCP_FIREFOX_PROFILES_ROOT": ""},
+                    {"NOTIFY_MCP_FIREFOX_01_PROFILES_ROOT": ""},
                     clear=True,
                 ):
                     fake_os = types.SimpleNamespace(
@@ -949,7 +949,7 @@ class AddBookmarkTest(FirefoxTestBase):
 class FirefoxSendTest(FirefoxTestBase):
     def test_send_adds_bookmark_and_returns_result(self):
         target = {
-            "channel": "firefox",
+            "channel": "firefox-01",
             "kind": "folder",
             "profile": "dev",
             "root": "toolbar",
@@ -962,8 +962,8 @@ class FirefoxSendTest(FirefoxTestBase):
             ),
         )
         self.assertIsInstance(result, DeliveryResult)
-        self.assertEqual(result.channel, "firefox")
-        self.assertEqual(result.destination, "firefox:dev:toolbar:/Dev/Tools")
+        self.assertEqual(result.channel, "firefox-01")
+        self.assertEqual(result.destination, "firefox-01:dev:toolbar:/Dev/Tools")
         self.assertEqual(result.status, "ok")
         self.assertEqual(result.detail, "bookmark added")
         self.assertEqual(result.message_ids, [])
@@ -984,17 +984,17 @@ class FirefoxSendTest(FirefoxTestBase):
     def test_send_default_profile_label_and_duplicate_skip(self):
         message = OutboundMessage(text="Example", url="https://example.com/")
         first = self.send(message=message)
-        self.assertEqual(first.destination, "firefox:default:other:/")
+        self.assertEqual(first.destination, "firefox-01:default:other:/")
         self.assertEqual(first.status, "ok")
         second = self.send(message=message)
         self.assertEqual(second.status, "skipped")
         self.assertEqual(second.detail, "bookmark already exists")
-        self.assertEqual(second.destination, "firefox:default:other:/")
+        self.assertEqual(second.destination, "firefox-01:default:other:/")
 
     def test_send_uses_env_profiles_root_override(self):
         env_config = self.config_with(profiles_root=str(self.tmp / "missing"))
         with mock.patch.dict(
-            os.environ, {"NOTIFY_MCP_FIREFOX_PROFILES_ROOT": str(self.root)}
+            os.environ, {"NOTIFY_MCP_FIREFOX_01_PROFILES_ROOT": str(self.root)}
         ):
             result = self.send(config=env_config)
         self.assertEqual(result.status, "ok")
@@ -1002,7 +1002,7 @@ class FirefoxSendTest(FirefoxTestBase):
     def test_send_refuses_locked_profile(self):
         (self.dev_dir / "lock").write_text("", encoding="utf-8")
         before = table_count(self.dev_dir / "places.sqlite", "moz_bookmarks")
-        target = {"channel": "firefox", "kind": "folder", "profile": "dev"}
+        target = {"channel": "firefox-01", "kind": "folder", "profile": "dev"}
         with self.assertRaises(ChannelError) as ctx:
             self.send(target=target)
         self.assertIn("lock", str(ctx.exception))
@@ -1013,7 +1013,7 @@ class FirefoxSendTest(FirefoxTestBase):
 
     def test_send_refuses_parent_lock(self):
         (self.dev_dir / "parent.lock").write_text("", encoding="utf-8")
-        target = {"channel": "firefox", "kind": "folder", "profile": "dev"}
+        target = {"channel": "firefox-01", "kind": "folder", "profile": "dev"}
         with self.assertRaises(ChannelError) as ctx:
             self.send(target=target)
         self.assertIn("parent.lock", str(ctx.exception))
@@ -1022,9 +1022,9 @@ class FirefoxSendTest(FirefoxTestBase):
         before = table_count(self.default_dir / "places.sqlite", "moz_bookmarks")
         for target in (
             {"kind": "folder"},
-            {"channel": "firefox", "kind": "chat"},
-            {"channel": "firefox", "kind": "folder", "root": "bad"},
-            {"channel": "firefox", "kind": "folder", "folder_path": ["a/b"]},
+            {"channel": "firefox-01", "kind": "chat"},
+            {"channel": "firefox-01", "kind": "folder", "root": "bad"},
+            {"channel": "firefox-01", "kind": "folder", "folder_path": ["a/b"]},
         ):
             with self.subTest(target=target):
                 with self.assertRaises(ChannelError):
@@ -1081,7 +1081,7 @@ class FirefoxSendTest(FirefoxTestBase):
 
     def test_send_rejects_missing_profile(self):
         target = {
-            "channel": "firefox",
+            "channel": "firefox-01",
             "kind": "folder",
             "profile": "unknown",
         }
@@ -1115,8 +1115,9 @@ class FirefoxSendTest(FirefoxTestBase):
 class DefaultFirefoxConfigTest(unittest.TestCase):
     def test_default_config_contains_firefox(self):
         defaults = config_module.default_config()
+        self.assertEqual(defaults["channels"], {})
         self.assertEqual(
-            defaults["channels"]["firefox"],
+            config_module.default_channel_config("firefox", "firefox-01"),
             {
                 "enabled": True,
                 "profiles_root": "",
@@ -1126,17 +1127,17 @@ class DefaultFirefoxConfigTest(unittest.TestCase):
 
     def test_load_config_validates_firefox_settings(self):
         cases = [
-            ({"enabled": "yes"}, "channels.firefox.enabled"),
-            ({"profiles_root": 1}, "channels.firefox.profiles_root"),
-            ({"timeout_seconds": 0}, "channels.firefox.timeout_seconds"),
-            ({"timeout_seconds": "5"}, "channels.firefox.timeout_seconds"),
+            ({"enabled": "yes"}, "channels.firefox-01.enabled"),
+            ({"profiles_root": 1}, "channels.firefox-01.profiles_root"),
+            ({"timeout_seconds": 0}, "channels.firefox-01.timeout_seconds"),
+            ({"timeout_seconds": "5"}, "channels.firefox-01.timeout_seconds"),
         ]
         for settings, expected in cases:
             with self.subTest(settings=settings):
                 with tempfile.TemporaryDirectory() as tmp:
                     root = Path(tmp)
                     (root / "config.json").write_text(
-                        json.dumps({"channels": {"firefox": settings}}),
+                        json.dumps({"channels": {"firefox-01": settings}}),
                         encoding="utf-8",
                     )
                     with self.assertRaises(config_module.ConfigError) as ctx:

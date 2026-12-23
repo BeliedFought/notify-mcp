@@ -93,7 +93,7 @@ class TelegramTestBase(unittest.TestCase):
             os.chmod(self.token_file, 0o600)
         self.config = {
             "channels": {
-                "telegram": {
+                "telegram-01": {
                     "enabled": True,
                     "token_file": "secrets/telegram-token",
                 }
@@ -164,12 +164,12 @@ class TelegramContractTest(TelegramTestBase):
     def test_validate_address(self):
         self.assertEqual(
             self.channel.validate_address(
-                {"channel": "telegram", "chat_id": "123", "active": True}
+                {"channel": "telegram-01", "chat_id": "123", "active": True}
             ),
             [],
         )
         self.assertEqual(
-            self.channel.validate_address({"channel": "telegram", "chat_id": "-100"}),
+            self.channel.validate_address({"channel": "telegram-01", "chat_id": "-100"}),
             [],
         )
         for bad in (
@@ -195,7 +195,7 @@ class TelegramContractTest(TelegramTestBase):
             with self.subTest(kind=kind):
                 self.assertEqual(
                     self.channel.validate_target(
-                        {"channel": "telegram", "kind": kind, "chat_id": "-100"}
+                        {"channel": "telegram-01", "kind": kind, "chat_id": "-100"}
                     ),
                     [],
                 )
@@ -226,7 +226,7 @@ class TelegramContractTest(TelegramTestBase):
     def test_configuration_problem_missing_secret(self):
         config = {
             "channels": {
-                "telegram": {
+                "telegram-01": {
                     "enabled": True,
                     "token_file": "secrets/missing",
                 }
@@ -255,14 +255,14 @@ class TelegramContractTest(TelegramTestBase):
     def test_configuration_problem_env_token_override(self):
         config = {
             "channels": {
-                "telegram": {
+                "telegram-01": {
                     "enabled": True,
                     "token_file": "secrets/missing",
                 }
             }
         }
         with mock.patch.dict(
-            os.environ, {"NOTIFY_MCP_TELEGRAM_TOKEN": "env-token"}
+            os.environ, {"NOTIFY_MCP_TELEGRAM_01_TOKEN": "env-token"}
         ):
             self.assertIsNone(
                 self.channel.configuration_problem(config, self.root)
@@ -275,14 +275,14 @@ class TelegramContractTest(TelegramTestBase):
         )
         self.assertIsNotNone(
             self.channel.configuration_problem(
-                {"channels": {"telegram": "nope"}}, self.root
+                {"channels": {"telegram-01": "nope"}}, self.root
             )
         )
 
     def test_configuration_problem_disabled_channel(self):
         config = {
             "channels": {
-                "telegram": {
+                "telegram-01": {
                     "enabled": False,
                     "token_file": "secrets/telegram-token",
                 }
@@ -297,14 +297,14 @@ class TelegramSendTextTest(TelegramTestBase):
         respond, requests, responses = self.fake_urlopen([42])
         with mock.patch("urllib.request.urlopen", side_effect=respond):
             result = self.channel.send(
-                {"channel": "telegram", "chat_id": "123", "active": True},
+                {"channel": "telegram-01", "chat_id": "123", "active": True},
                 OutboundMessage(text="hello world"),
                 self.config,
                 self.root,
             )
         self.assertIsInstance(result, DeliveryResult)
-        self.assertEqual(result.channel, "telegram")
-        self.assertEqual(result.destination, "telegram:123")
+        self.assertEqual(result.channel, "telegram-01")
+        self.assertEqual(result.destination, "telegram-01:123")
         self.assertEqual(result.status, "ok")
         self.assertEqual(result.message_ids, ["42"])
         self.assertEqual(len(requests), 1)
@@ -326,7 +326,7 @@ class TelegramSendTextTest(TelegramTestBase):
                 with mock.patch("urllib.request.urlopen") as urlopen:
                     with self.assertRaises(ChannelError) as ctx:
                         self.channel.send(
-                            {"channel": "telegram", "chat_id": "123"},
+                            {"channel": "telegram-01", "chat_id": "123"},
                             OutboundMessage(text=text),
                             self.config,
                             self.root,
@@ -338,12 +338,12 @@ class TelegramSendTextTest(TelegramTestBase):
         respond, requests, _ = self.fake_urlopen([42])
         with mock.patch("urllib.request.urlopen", side_effect=respond):
             result = self.channel.send(
-                {"channel": "telegram", "chat_id": " 123\t"},
+                {"channel": "telegram-01", "chat_id": " 123\t"},
                 OutboundMessage(text="hello"),
                 self.config,
                 self.root,
             )
-        self.assertEqual(result.destination, "telegram:123")
+        self.assertEqual(result.destination, "telegram-01:123")
         request, _ = requests[0]
         form = urllib.parse.parse_qs(request.data.decode("utf-8"))
         self.assertEqual(form, {"chat_id": ["123"], "text": ["hello"]})
@@ -353,12 +353,12 @@ class TelegramSendTextTest(TelegramTestBase):
         respond, requests, _ = self.fake_urlopen([9])
         with mock.patch("urllib.request.urlopen", side_effect=respond):
             result = self.channel.send(
-                {"channel": "telegram", "chat_id": " -100 "},
+                {"channel": "telegram-01", "chat_id": " -100 "},
                 OutboundMessage(text="caption", attachments=[attachment]),
                 self.config,
                 self.root,
             )
-        self.assertEqual(result.destination, "telegram:-100")
+        self.assertEqual(result.destination, "telegram-01:-100")
         request, _ = requests[0]
         content_type = parse_content_type(request.get_header("Content-type"))
         fields = parse_multipart(request.data, content_type["boundary"])
@@ -368,7 +368,7 @@ class TelegramSendTextTest(TelegramTestBase):
         with mock.patch("urllib.request.urlopen") as urlopen:
             with self.assertRaises(ChannelError) as ctx:
                 self.channel.send(
-                    {"channel": "telegram", "chat_id": ""},
+                    {"channel": "telegram-01", "chat_id": ""},
                     OutboundMessage(text="hello"),
                     self.config,
                     self.root,
@@ -379,7 +379,7 @@ class TelegramSendTextTest(TelegramTestBase):
     def test_missing_secret_raises_channel_error(self):
         config = {
             "channels": {
-                "telegram": {
+                "telegram-01": {
                     "enabled": True,
                     "token_file": "secrets/missing",
                 }
@@ -388,7 +388,7 @@ class TelegramSendTextTest(TelegramTestBase):
         with mock.patch("urllib.request.urlopen") as urlopen:
             with self.assertRaises(ChannelError) as ctx:
                 self.channel.send(
-                    {"channel": "telegram", "chat_id": "123"},
+                    {"channel": "telegram-01", "chat_id": "123"},
                     OutboundMessage(text="hello"),
                     config,
                     self.root,
@@ -405,13 +405,13 @@ class TelegramAttachmentsTest(TelegramTestBase):
         respond, requests, _ = self.fake_urlopen([7])
         with mock.patch("urllib.request.urlopen", side_effect=respond):
             result = self.channel.send(
-                {"channel": "telegram", "chat_id": "-100"},
+                {"channel": "telegram-01", "chat_id": "-100"},
                 OutboundMessage(text=text, attachments=[attachment]),
                 self.config,
                 self.root,
             )
         self.assertEqual(result.status, "ok")
-        self.assertEqual(result.destination, "telegram:-100")
+        self.assertEqual(result.destination, "telegram-01:-100")
         self.assertEqual(result.message_ids, ["7"])
         self.assertEqual(len(requests), 1)
         request, timeout = requests[0]
@@ -436,7 +436,7 @@ class TelegramAttachmentsTest(TelegramTestBase):
         respond, requests, _ = self.fake_urlopen([10, 11])
         with mock.patch("urllib.request.urlopen", side_effect=respond):
             result = self.channel.send(
-                {"channel": "telegram", "chat_id": "123"},
+                {"channel": "telegram-01", "chat_id": "123"},
                 OutboundMessage(text=text, attachments=[attachment]),
                 self.config,
                 self.root,
@@ -459,7 +459,7 @@ class TelegramAttachmentsTest(TelegramTestBase):
         respond, requests, _ = self.fake_urlopen([5])
         with mock.patch("urllib.request.urlopen", side_effect=respond):
             result = self.channel.send(
-                {"channel": "telegram", "chat_id": "123"},
+                {"channel": "telegram-01", "chat_id": "123"},
                 OutboundMessage(text="", attachments=[attachment]),
                 self.config,
                 self.root,
@@ -478,7 +478,7 @@ class TelegramAttachmentsTest(TelegramTestBase):
         respond, requests, _ = self.fake_urlopen([20, 21, 22])
         with mock.patch("urllib.request.urlopen", side_effect=respond):
             result = self.channel.send(
-                {"channel": "telegram", "chat_id": "-100"},
+                {"channel": "telegram-01", "chat_id": "-100"},
                 OutboundMessage(
                     text="short text",
                     attachments=[first, second],
@@ -510,7 +510,7 @@ class TelegramAttachmentsTest(TelegramTestBase):
         respond, requests, _ = self.fake_urlopen([1, 2])
         with mock.patch("urllib.request.urlopen", side_effect=respond):
             result = self.channel.send(
-                {"channel": "telegram", "chat_id": "123"},
+                {"channel": "telegram-01", "chat_id": "123"},
                 OutboundMessage(text="", attachments=[first, second]),
                 self.config,
                 self.root,
@@ -531,7 +531,7 @@ class TelegramAttachmentsTest(TelegramTestBase):
         with mock.patch("urllib.request.urlopen") as urlopen:
             with self.assertRaises(ChannelError) as ctx:
                 self.channel.send(
-                    {"channel": "telegram", "chat_id": "123"},
+                    {"channel": "telegram-01", "chat_id": "123"},
                     OutboundMessage(text="hello", attachments=[attachment]),
                     self.config,
                     self.root,
@@ -554,7 +554,7 @@ class TelegramErrorSanitizationTest(TelegramTestBase):
         with mock.patch("urllib.request.urlopen", side_effect=respond):
             with self.assertRaises(ChannelError) as ctx:
                 self.channel.send(
-                    {"channel": "telegram", "chat_id": "123"},
+                    {"channel": "telegram-01", "chat_id": "123"},
                     OutboundMessage(text="hello"),
                     self.config,
                     self.root,
@@ -584,7 +584,7 @@ class TelegramErrorSanitizationTest(TelegramTestBase):
         with mock.patch("urllib.request.urlopen", side_effect=respond):
             with self.assertRaises(ChannelError) as ctx:
                 self.channel.send(
-                    {"channel": "telegram", "chat_id": "123"},
+                    {"channel": "telegram-01", "chat_id": "123"},
                     OutboundMessage(text="hello"),
                     self.config,
                     self.root,
@@ -603,7 +603,7 @@ class TelegramErrorSanitizationTest(TelegramTestBase):
         with mock.patch("urllib.request.urlopen", side_effect=respond):
             with self.assertRaises(ChannelError) as ctx:
                 self.channel.send(
-                    {"channel": "telegram", "chat_id": "123"},
+                    {"channel": "telegram-01", "chat_id": "123"},
                     OutboundMessage(text="hello"),
                     self.config,
                     self.root,
@@ -621,7 +621,7 @@ class TelegramErrorSanitizationTest(TelegramTestBase):
         with mock.patch("urllib.request.urlopen", side_effect=respond):
             with self.assertRaises(ChannelError) as ctx:
                 self.channel.send(
-                    {"channel": "telegram", "chat_id": "123"},
+                    {"channel": "telegram-01", "chat_id": "123"},
                     OutboundMessage(text="hello"),
                     self.config,
                     self.root,
@@ -638,7 +638,7 @@ class TelegramErrorSanitizationTest(TelegramTestBase):
         with mock.patch("urllib.request.urlopen", side_effect=respond):
             with self.assertRaises(ChannelError) as ctx:
                 self.channel.send(
-                    {"channel": "telegram", "chat_id": "123"},
+                    {"channel": "telegram-01", "chat_id": "123"},
                     OutboundMessage(text="hello"),
                     self.config,
                     self.root,
@@ -671,7 +671,7 @@ class TelegramErrorSanitizationTest(TelegramTestBase):
         with mock.patch("urllib.request.urlopen", side_effect=respond):
             with self.assertRaises(ChannelError) as ctx:
                 self.channel.send(
-                    {"channel": "telegram", "chat_id": "123"},
+                    {"channel": "telegram-01", "chat_id": "123"},
                     OutboundMessage(text="hello"),
                     self.config,
                     self.root,
@@ -690,7 +690,7 @@ class TelegramErrorSanitizationTest(TelegramTestBase):
         with mock.patch("urllib.request.urlopen", side_effect=respond):
             with self.assertRaises(ChannelError) as ctx:
                 self.channel.send(
-                    {"channel": "telegram", "chat_id": "123"},
+                    {"channel": "telegram-01", "chat_id": "123"},
                     OutboundMessage(text="hello"),
                     self.config,
                     self.root,

@@ -7,6 +7,7 @@ import copy
 import json
 import math
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -78,34 +79,75 @@ if CONFIG_PATH.is_file():
         pass
 
 
+CHANNEL_TYPES = ("mail", "telegram", "bitrix24", "firefox")
+MAX_CHANNELS_PER_TYPE = 99
+CHANNEL_ID_PATTERN = re.compile(r"^(mail|telegram|bitrix24|firefox)-(0[1-9]|[1-9][0-9])$")
+
+
+def channel_type(channel_id: Any) -> str | None:
+    """Return the channel type of a numbered id, or None when invalid."""
+    if not isinstance(channel_id, str):
+        return None
+    match = CHANNEL_ID_PATTERN.match(channel_id)
+    return match.group(1) if match else None
+
+
+def channel_number(channel_id: str) -> int:
+    return int(channel_id.rsplit("-", 1)[1])
+
+
+def channel_id(kind: str, number: int) -> str:
+    if kind not in CHANNEL_TYPES:
+        raise ConfigError(f"unknown channel type: {kind}")
+    if not 1 <= number <= MAX_CHANNELS_PER_TYPE:
+        raise ConfigError(
+            f"channel number for {kind} must be between 1 and {MAX_CHANNELS_PER_TYPE}"
+        )
+    return f"{kind}-{number:02d}"
+
+
+def default_channel_config(kind: str, channel: str | None = None) -> dict[str, Any]:
+    """Built-in fields of one numbered channel instance."""
+    suffix = channel or f"{kind}-01"
+    if kind == "mail":
+        return {
+            "enabled": True,
+            "host": "smtp.yandex.ru",
+            "port": 465,
+            "security": "ssl",
+            "username": "",
+            "from": "",
+            "password_file": f"secrets/{suffix}-password",
+        }
+    if kind == "telegram":
+        return {
+            "enabled": True,
+            "token_file": f"secrets/{suffix}-token",
+        }
+    if kind == "bitrix24":
+        return {
+            "enabled": True,
+            "webhook_file": f"secrets/{suffix}-webhook",
+            "rate_limit_per_sec": 1.0,
+            "upload_folder_id": "",
+        }
+    if kind == "firefox":
+        return {
+            "enabled": True,
+            "profiles_root": "",
+            "timeout_seconds": 5,
+        }
+    raise ConfigError(f"unknown channel type: {kind}")
+
+
+def default_counters() -> dict[str, int]:
+    return {kind: 0 for kind in CHANNEL_TYPES}
+
+
 def default_config() -> dict[str, Any]:
     return {
-        "channels": {
-            "telegram": {
-                "enabled": True,
-                "token_file": "secrets/telegram-token",
-            },
-            "mail": {
-                "enabled": True,
-                "host": "smtp.yandex.ru",
-                "port": 465,
-                "security": "ssl",
-                "username": "",
-                "from": "",
-                "password_file": "secrets/yandex-password",
-            },
-            "bitrix24": {
-                "enabled": True,
-                "webhook_file": "secrets/bitrix24-webhook",
-                "rate_limit_per_sec": 1.0,
-                "upload_folder_id": "",
-            },
-            "firefox": {
-                "enabled": True,
-                "profiles_root": "",
-                "timeout_seconds": 5,
-            },
-        },
+        "channels": {},
+        "counters": default_counters(),
         "attachments": {
             "allowed_roots": [],
             "max_file_bytes": 26214400,
@@ -123,45 +165,65 @@ def default_config() -> dict[str, Any]:
     }
 
 
+def _render_value(value: Any) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, list):
+        return ", ".join(str(item) for item in value)
+    return str(value)
+
+
+def config_ini_text(cfg: dict[str, Any]) -> str:
+    """Render config.ini for the numbered channel schema."""
+    lines = [
+        "[app]",
+        f"name = {APP_NAME_FALLBACK}",
+        "version = 0.1.0",
+        "language = en",
+        "",
+        "[counters]",
+    ]
+    counters = cfg.get("counters") or default_counters()
+    for kind in CHANNEL_TYPES:
+        lines.append(f"{kind} = {counters.get(kind, 0)}")
+    for channel in sorted((cfg.get("channels") or {}).keys()):
+        settings = cfg["channels"][channel]
+        lines += ["", f"[channels.{channel}]"]
+        for key, value in settings.items():
+            lines.append(f"{key} = {_render_value(value)}")
+    attachments = cfg.get("attachments") or {}
+    lines += [
+        "",
+        "[attachments]",
+        f"allowed_roots = {_render_value(attachments.get('allowed_roots', []))}",
+        f"max_file_bytes = {attachments.get('max_file_bytes', 26214400)}",
+        f"max_total_bytes = {attachments.get('max_total_bytes', 26214400)}",
+        "",
+        "[broadcast]",
+        f"rate_limit_per_sec = {(cfg.get('broadcast') or {}).get('rate_limit_per_sec', 1.0)}",
+    ]
+    update = cfg.get("update") or {}
+    lines += [
+        "",
+        "[update]",
+        f"auto = {_render_value(update.get('auto', True))}",
+        f"check_interval_hours = {update.get('check_interval_hours', 6)}",
+        f"repo_url = {update.get('repo_url', 'https://github.com/BeliedFought/notify-mcp.git')}",
+        f"ref = {update.get('ref', 'refs/heads/master')}",
+        "",
+    ]
+    return "\n".join(lines)
+
+
 def default_config_ini_text() -> str:
-    """Render the canonical config/config.ini example from defaults."""
-    return (
-        "[app]\n"
-        f"name = {APP_NAME_FALLBACK}\n"
-        'version = 0.1.0\n'
-        "language = en\n\n"
-        "[channels.telegram]\n"
-        "enabled = true\n"
-        "token_file = secrets/telegram-token\n\n"
-        "[channels.mail]\n"
-        "enabled = true\n"
-        "host = smtp.yandex.ru\n"
-        "port = 465\n"
-        "security = ssl\n"
-        "username =\n"
-        "from =\n"
-        "password_file = secrets/yandex-password\n\n"
-        "[channels.bitrix24]\n"
-        "enabled = true\n"
-        "webhook_file = secrets/bitrix24-webhook\n"
-        "rate_limit_per_sec = 1.0\n"
-        "upload_folder_id =\n\n"
-        "[channels.firefox]\n"
-        "enabled = true\n"
-        "profiles_root =\n"
-        "timeout_seconds = 5\n\n"
-        "[attachments]\n"
-        "allowed_roots =\n"
-        "max_file_bytes = 26214400\n"
-        "max_total_bytes = 26214400\n\n"
-        "[broadcast]\n"
-        "rate_limit_per_sec = 1.0\n\n"
-        "[update]\n"
-        "auto = true\n"
-        "check_interval_hours = 6\n"
-        "repo_url = https://github.com/BeliedFought/notify-mcp.git\n"
-        "ref = refs/heads/master\n"
-    )
+    """Render the canonical clean config/config.ini template."""
+    return config_ini_text(default_config())
+
+
+def write_config(config_root: Path, cfg: dict[str, Any]) -> Path:
+    """Atomically write the canonical config.ini with mode 0600."""
+    target = Path(config_root) / "config" / "config.ini"
+    return paths.ensure_private_file(target, config_ini_text(cfg))
 
 
 def _is_int(value: Any) -> bool:
@@ -203,37 +265,44 @@ def _require_rate(value: Any, field: str) -> None:
 
 
 def _validate_channels(channels: dict[str, Any]) -> None:
-    telegram = channels.get("telegram")
-    if not isinstance(telegram, dict):
-        raise ConfigError("channels.telegram must be an object")
-    _require_bool(telegram.get("enabled"), "channels.telegram.enabled")
-    _require_str(telegram.get("token_file"), "channels.telegram.token_file")
+    if not isinstance(channels, dict):
+        raise ConfigError("channels must be an object")
+    for cid, settings in channels.items():
+        kind = channel_type(cid)
+        if kind is None:
+            raise ConfigError(
+                f"channels.{cid}: invalid channel id; expected <type>-NN "
+                f"(types: {', '.join(CHANNEL_TYPES)}; NN 01..{MAX_CHANNELS_PER_TYPE})"
+            )
+        label = f"channels.{cid}"
+        if not isinstance(settings, dict):
+            raise ConfigError(f"{label} must be an object")
+        _require_bool(settings.get("enabled"), f"{label}.enabled")
+        if kind == "mail":
+            _require_str(settings.get("host"), f"{label}.host")
+            _require_int(settings.get("port"), f"{label}.port", minimum=1, maximum=65535)
+            _require_str(settings.get("security"), f"{label}.security")
+            _require_str(settings.get("username"), f"{label}.username")
+            _require_str(settings.get("from"), f"{label}.from")
+            _require_str(settings.get("password_file"), f"{label}.password_file")
+        elif kind == "telegram":
+            _require_str(settings.get("token_file"), f"{label}.token_file")
+        elif kind == "bitrix24":
+            _require_str(settings.get("webhook_file"), f"{label}.webhook_file")
+            _require_rate(settings.get("rate_limit_per_sec"), f"{label}.rate_limit_per_sec")
+            _require_str(settings.get("upload_folder_id"), f"{label}.upload_folder_id")
+        elif kind == "firefox":
+            _require_str(settings.get("profiles_root"), f"{label}.profiles_root")
+            _require_rate(settings.get("timeout_seconds"), f"{label}.timeout_seconds")
 
-    mail = channels.get("mail")
-    if not isinstance(mail, dict):
-        raise ConfigError("channels.mail must be an object")
-    _require_bool(mail.get("enabled"), "channels.mail.enabled")
-    _require_str(mail.get("host"), "channels.mail.host")
-    _require_int(mail.get("port"), "channels.mail.port", minimum=1, maximum=65535)
-    _require_str(mail.get("security"), "channels.mail.security")
-    _require_str(mail.get("username"), "channels.mail.username")
-    _require_str(mail.get("from"), "channels.mail.from")
-    _require_str(mail.get("password_file"), "channels.mail.password_file")
 
-    bitrix = channels.get("bitrix24")
-    if not isinstance(bitrix, dict):
-        raise ConfigError("channels.bitrix24 must be an object")
-    _require_bool(bitrix.get("enabled"), "channels.bitrix24.enabled")
-    _require_str(bitrix.get("webhook_file"), "channels.bitrix24.webhook_file")
-    _require_rate(bitrix.get("rate_limit_per_sec"), "channels.bitrix24.rate_limit_per_sec")
-    _require_str(bitrix.get("upload_folder_id"), "channels.bitrix24.upload_folder_id")
-
-    firefox = channels.get("firefox")
-    if not isinstance(firefox, dict):
-        raise ConfigError("channels.firefox must be an object")
-    _require_bool(firefox.get("enabled"), "channels.firefox.enabled")
-    _require_str(firefox.get("profiles_root"), "channels.firefox.profiles_root")
-    _require_rate(firefox.get("timeout_seconds"), "channels.firefox.timeout_seconds")
+def _validate_counters(counters: dict[str, Any]) -> None:
+    if not isinstance(counters, dict):
+        raise ConfigError("counters must be an object")
+    for key, value in counters.items():
+        if key not in CHANNEL_TYPES:
+            raise ConfigError(f"counters.{key}: unknown channel type")
+        _require_int(value, f"counters.{key}", minimum=0, maximum=MAX_CHANNELS_PER_TYPE)
 
 
 def _merge_section(defaults: dict[str, Any], override: Any, field: str) -> dict[str, Any]:
@@ -305,21 +374,34 @@ def _load_ini(config_file: Path) -> dict[str, Any]:
 
     result = copy.deepcopy(default_config())
     channels = result["channels"]
+    known_sections = {"app", "counters", "attachments", "broadcast", "update"}
     for section in parser.sections():
-        if section.startswith("channels."):
-            name = section.split(".", 1)[1].strip()
-            if not name:
-                continue
-            values = parser[section]
-            if name in channels:
-                defaults = channels[name]
-                for key in defaults:
-                    if key in values:
-                        defaults[key] = _convert_option(
-                            defaults[key], values[key], f"channels.{name}.{key}"
-                        )
-            else:
-                channels[name] = {key: value.strip() for key, value in values.items()}
+        if section in known_sections:
+            continue
+        if not section.startswith("channels."):
+            raise ConfigError(f"unknown config section: [{section}]")
+        cid = section.split(".", 1)[1].strip()
+        kind = channel_type(cid)
+        if kind is None:
+            raise ConfigError(
+                f"channels.{cid}: invalid channel id; expected <type>-NN "
+                f"(types: {', '.join(CHANNEL_TYPES)}; NN 01..{MAX_CHANNELS_PER_TYPE})"
+            )
+        defaults = default_channel_config(kind, cid)
+        values = parser[section]
+        for key in values:
+            if key not in defaults:
+                raise ConfigError(f"channels.{cid}.{key}: unknown field")
+            defaults[key] = _convert_option(
+                defaults[key], values[key], f"channels.{cid}.{key}"
+            )
+        channels[cid] = defaults
+
+    if parser.has_section("counters"):
+        for key, raw in parser["counters"].items():
+            if key not in CHANNEL_TYPES:
+                raise ConfigError(f"counters.{key}: unknown channel type")
+            result["counters"][key] = _parse_int(raw, f"counters.{key}")
 
     section_map = {
         "attachments": result["attachments"],
@@ -330,13 +412,15 @@ def _load_ini(config_file: Path) -> dict[str, Any]:
         if not parser.has_section(section):
             continue
         values = parser[section]
-        for key in target:
-            if key in values:
-                target[key] = _convert_option(
-                    target[key], values[key], f"{section}.{key}"
-                )
+        for key in values:
+            if key not in target:
+                raise ConfigError(f"{section}.{key}: unknown field")
+            target[key] = _convert_option(
+                target[key], values[key], f"{section}.{key}"
+            )
 
     _validate_channels(result["channels"])
+    _validate_counters(result["counters"])
     attachments = result["attachments"]
     roots = attachments.get("allowed_roots")
     if not isinstance(roots, list) or any(not isinstance(item, str) for item in roots):
@@ -374,18 +458,39 @@ def _load_legacy_json(config_file: Path) -> dict[str, Any]:
         channels_raw = raw["channels"]
         if not isinstance(channels_raw, dict):
             raise ConfigError("channels must be an object")
-        channels = copy.deepcopy(defaults["channels"])
+        channels: dict[str, Any] = {}
         for name, value in channels_raw.items():
+            kind = channel_type(name)
+            if kind is None:
+                raise ConfigError(
+                    f"channels.{name}: invalid channel id; expected <type>-NN "
+                    f"(types: {', '.join(CHANNEL_TYPES)}; NN 01..{MAX_CHANNELS_PER_TYPE})"
+                )
             if not isinstance(value, dict):
                 raise ConfigError(f"channels.{name} must be an object")
-            if name in channels:
-                channels[name].update(copy.deepcopy(value))
-            else:
-                channels[name] = copy.deepcopy(value)
+            merged = default_channel_config(kind, name)
+            for key, item in value.items():
+                if key not in merged:
+                    raise ConfigError(f"channels.{name}.{key}: unknown field")
+                merged[key] = copy.deepcopy(item)
+            channels[name] = merged
         result["channels"] = channels
     else:
         result["channels"] = copy.deepcopy(defaults["channels"])
+    if "counters" in raw:
+        counters_raw = raw["counters"]
+        if not isinstance(counters_raw, dict):
+            raise ConfigError("counters must be an object")
+        counters = default_counters()
+        for key, value in counters_raw.items():
+            if key not in CHANNEL_TYPES:
+                raise ConfigError(f"counters.{key}: unknown channel type")
+            counters[key] = value
+        result["counters"] = counters
+    else:
+        result["counters"] = default_counters()
     _validate_channels(result["channels"])
+    _validate_counters(result["counters"])
 
     if "attachments" in raw:
         attachments = _merge_section(

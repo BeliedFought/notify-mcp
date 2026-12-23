@@ -62,7 +62,7 @@ Sources: `README.md`, `pyproject.toml`, `.github/workflows/tests.yml`; the repos
 - Check bootstrap syntax on POSIX: `bash -n run/deploy/bootstrap.sh`
 - Install from a checkout on Linux: `bash run/deploy/bootstrap.sh`; on Windows: `powershell -ExecutionPolicy Bypass -File .\run\deploy\bootstrap.ps1`
 - Local installer invocation: `python3 run/deploy/install.py --source <repo-root> --sha <commit-sha>`
-- Installed CLI: `notify-mcp init|validate|list-channels|list-directory|send|broadcast|mcp|update|version`; update check `notify-mcp update --check`; MCP client command is `<launcher> mcp`
+- Installed CLI: `notify-mcp init|setup|secret|validate|list-channels|list-directory|send|broadcast|mcp|update|version`; update check `notify-mcp update --check`; MCP client command is `<launcher> mcp`
 - Activate pre-commit after cloning (before the first commit, on every machine): `git config core.hooksPath .githooks`
 - Sync `doc/standards/` and `.githooks/pre-commit` only from the `project-standards` hub with `hub-sync-standards`; never edit `doc/standards/` here
 <!-- END generated-commands -->

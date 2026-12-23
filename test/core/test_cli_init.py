@@ -34,7 +34,9 @@ class CliTest(unittest.TestCase):
             self.assertEqual(rc, 0)
             config_root = tmp / "config"
             ini = (config_root / "config" / "config.ini").read_text(encoding="utf-8")
-            self.assertIn("[channels.telegram]", ini)
+            self.assertIn("[counters]", ini)
+            self.assertIn("mail = 0", ini)
+            self.assertNotIn("[channels.", ini)
             self.assertEqual(config.load_config(config_root), config.default_config())
             for sub in ("directory/recipients", "directory/targets", "directory/lists",
                         "templates", "secrets"):
@@ -49,7 +51,7 @@ class CliTest(unittest.TestCase):
             tmp = Path(tmp_name)
             config_root = tmp / "config"
             config_root.mkdir(parents=True)
-            existing = b'[channels.telegram]\nenabled = false\n'
+            existing = b'[channels.telegram-01]\nenabled = false\n'
             (config_root / "config").mkdir(parents=True)
             (config_root / "config" / "config.ini").write_bytes(existing)
             with mock.patch.dict(os.environ, self._env(tmp), clear=True):
@@ -112,7 +114,7 @@ class CliTest(unittest.TestCase):
                 json.dumps(
                     {
                         "name": "Владелец",
-                        "addresses": [{"channel": "telegram", "chat_id": "12345"}],
+                        "addresses": [{"channel": "telegram-01", "chat_id": "12345"}],
                     },
                     ensure_ascii=False,
                 ),

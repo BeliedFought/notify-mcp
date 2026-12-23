@@ -42,16 +42,19 @@ GUID_LENGTH = 12
 REQUIRED_TABLES = ("moz_bookmarks", "moz_places")
 
 
-def _settings(config: dict[str, Any]) -> dict[str, Any] | None:
+def _settings(config: dict[str, Any], channel_id: str | None = None) -> dict[str, Any] | None:
     if not isinstance(config, dict):
         return None
     channels = config.get("channels")
     if not isinstance(channels, dict):
         return None
-    settings = channels.get("firefox")
-    if not isinstance(settings, dict):
-        return None
-    return settings
+    if channel_id is not None:
+        settings = channels.get(channel_id)
+        return settings if isinstance(settings, dict) else None
+    for cid in sorted(channels):
+        if isinstance(cid, str) and cid.startswith("firefox-") and isinstance(channels[cid], dict):
+            return channels[cid]
+    return None
 
 
 def generate_guid() -> str:
@@ -131,18 +134,24 @@ def _home_dir() -> Path:
         return Path(".")
 
 
-def profiles_root(config: dict[str, Any], config_root: Path) -> Path:
-    settings = _settings(config)
+def profiles_root(
+    config: dict[str, Any], config_root: Path, channel_id: str | None = None
+) -> Path:
+    settings = _settings(config, channel_id)
     if settings is None:
-        raise ChannelError("channels.firefox must be an object")
-    env_value = os.environ.get(PROFILES_ROOT_ENV_VAR, "")
+        raise ChannelError(f"channels.{channel_id or 'firefox'} must be an object")
+    env_name = (
+        "NOTIFY_MCP_" + channel_id.upper().replace("-", "_") + "_PROFILES_ROOT"
+        if channel_id else PROFILES_ROOT_ENV_VAR
+    )
+    env_value = os.environ.get(env_name, "")
     if env_value.strip():
         return _safe_expanduser(Path(env_value.strip()))
     raw = settings.get("profiles_root", "")
     if raw is None:
         raw = ""
     if not isinstance(raw, str):
-        raise ChannelError("channels.firefox.profiles_root must be a string")
+        raise ChannelError(f"channels.{channel_id or 'firefox'}.profiles_root must be a string")
     if raw.strip():
         candidate = _safe_expanduser(Path(raw.strip()))
         if not candidate.is_absolute():
@@ -160,7 +169,7 @@ def profiles_root(config: dict[str, Any], config_root: Path) -> Path:
     return _home_dir() / ".mozilla" / "firefox"
 
 
-def _timeout_seconds(settings: dict[str, Any]) -> float:
+def _timeout_seconds(settings: dict[str, Any], label: str = "channels.firefox") -> float:
     value = settings.get("timeout_seconds", DEFAULT_TIMEOUT_SECONDS)
     if (
         isinstance(value, bool)
@@ -169,7 +178,7 @@ def _timeout_seconds(settings: dict[str, Any]) -> float:
         or value <= 0
     ):
         raise ChannelError(
-            "channels.firefox.timeout_seconds must be a positive number"
+            f"{label}.timeout_seconds must be a positive number"
         )
     return float(value)
 
@@ -549,6 +558,13 @@ def add_bookmark(
 class FirefoxChannel:
     name = "firefox"
 
+    def __init__(self, channel_id: str | None = None) -> None:
+        self.channel_id = channel_id or "firefox-01"
+        self.name = self.channel_id
+
+    def _label(self) -> str:
+        return f"channels.{self.channel_id or 'firefox'}"
+
     def capabilities(self) -> Capabilities:
         return Capabilities(
             subject=False,
@@ -563,13 +579,13 @@ class FirefoxChannel:
     def configuration_problem(
         self, config: dict[str, Any], config_root: Path
     ) -> str | None:
-        settings = _settings(config)
+        settings = _settings(config, self.channel_id)
         if settings is None:
-            return "channels.firefox must be an object"
+            return f"{self._label()} must be an object"
         if settings.get("enabled") is False:
             return "firefox channel is disabled"
         try:
-            root = profiles_root(config, config_root)
+            root = profiles_root(config, config_root, self.channel_id)
         except ChannelError as exc:
             return str(exc)
         if not root.is_dir():
@@ -583,8 +599,9 @@ class FirefoxChannel:
         if not isinstance(target, dict):
             return ["target must be an object"]
         errors: list[str] = []
-        if target.get("channel") != "firefox":
-            errors.append("channel must be 'firefox'")
+        from ..config import channel_type as _channel_type
+        if _channel_type(target.get("channel")) != "firefox":
+            errors.append("channel must reference a firefox-NN channel")
         if target.get("kind") != "folder":
             errors.append("kind must be 'folder'")
         if "profile" in target and not isinstance(target.get("profile"), str):
@@ -610,9 +627,9 @@ class FirefoxChannel:
         if target_errors:
             raise ChannelError("; ".join(target_errors))
 
-        settings = _settings(config)
+        settings = _settings(config, self.channel_id)
         if settings is None:
-            raise ChannelError("channels.firefox must be an object")
+            raise ChannelError(f"{self._label()} must be an object")
         if settings.get("enabled") is False:
             raise ChannelError("firefox channel is disabled")
         if message.attachments:
@@ -627,9 +644,9 @@ class FirefoxChannel:
         title = _normalize_title(
             message.text if isinstance(message.text, str) else ""
         )
-        timeout = _timeout_seconds(settings)
+        timeout = _timeout_seconds(settings, self._label())
 
-        root = profiles_root(config, config_root)
+        root = profiles_root(config, config_root, self.channel_id)
         if not root.is_dir():
             raise ChannelError(f"Firefox profiles root is not a directory: {root}")
         profile_name = address.get("profile", "")
@@ -659,10 +676,10 @@ class FirefoxChannel:
         )
         profile_label = profile_name or "default"
         destination = (
-            f"firefox:{profile_label}:{root_name}:/{'/'.join(folder_path)}"
+            f"{self.channel_id}:{profile_label}:{root_name}:/{'/'.join(folder_path)}"
         )
         return DeliveryResult(
-            channel="firefox",
+            channel=self.channel_id or "firefox",
             destination=destination,
             status=status,
             detail=detail,

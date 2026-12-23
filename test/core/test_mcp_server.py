@@ -275,15 +275,7 @@ class ToolsTest(McpTestBase):
         self.assertEqual(rc, 0)
         self.assertEqual(len(responses), 2)
         channels_payload = tool_text(responses[0])
-        self.assertEqual(
-            [item["name"] for item in channels_payload["channels"]],
-            ["telegram", "mail", "bitrix24", "firefox"],
-        )
-        for item in channels_payload["channels"]:
-            self.assertIn("configured", item)
-            self.assertIn("problem", item)
-            self.assertIn("capabilities", item)
-            self.assertIn("limits", item)
+        self.assertEqual(channels_payload["channels"], [])
         directory_payload = tool_text(responses[1])
         self.assertEqual(
             directory_payload, {"recipients": [], "targets": [], "lists": []}
@@ -318,7 +310,7 @@ class ToolsTest(McpTestBase):
                 tool_call(1, "send", {"text": "hi"}),
                 tool_call(2, "send", {"to": 123, "text": "hi"}),
                 tool_call(3, "send", {"to": "owner", "variables": {"a": 1}}),
-                tool_call(4, "send", {"to": "owner", "channels": "mail"}),
+                tool_call(4, "send", {"to": "owner", "channels": "mail-01"}),
                 tool_call(5, "send", {"to": "owner", "attachments": [12]}),
                 tool_call(6, "preview_broadcast", {"text": "hi"}),
                 tool_call(7, "send_broadcast", {}),
@@ -344,7 +336,7 @@ class ToolsTest(McpTestBase):
             "owner",
             {
                 "name": "Owner",
-                "addresses": [{"channel": "telegram", "chat_id": "12345"}],
+                "addresses": [{"channel": "telegram-01", "chat_id": "12345"}],
             },
         )
         rc, responses, _, _ = self.run_lines(
@@ -365,7 +357,7 @@ class ToolsTest(McpTestBase):
         self.write_recipient(
             "owner",
             {
-                "addresses": [{"channel": "telegram", "chat_id": "12345"}],
+                "addresses": [{"channel": "telegram-01", "chat_id": "12345"}],
             },
         )
         rc, responses, _, _ = self.run_lines(
@@ -475,7 +467,7 @@ class ToolsTest(McpTestBase):
                             "url": "https://example.com",
                             "template": "tpl",
                             "variables": {"k": "v"},
-                            "channels": ["mail", "telegram"],
+                            "channels": ["mail-01", "telegram-01"],
                             "attachments": ["/tmp/one.txt"],
                         },
                     )
@@ -489,7 +481,7 @@ class ToolsTest(McpTestBase):
             url="https://example.com",
             template="tpl",
             variables={"k": "v"},
-            channels=["mail", "telegram"],
+            channels=["mail-01", "telegram-01"],
             attachments=["/tmp/one.txt"],
         )
         self.assertTrue(tool_text(responses[0])["ok"])
@@ -541,7 +533,7 @@ class SubprocessTest(McpTestBase):
         names = [tool["name"] for tool in responses[1]["result"]["tools"]]
         self.assertIn("send", names)
         channels_payload = tool_text(responses[2])
-        self.assertEqual(len(channels_payload["channels"]), 4)
+        self.assertEqual(channels_payload["channels"], [])
         self.assertEqual(
             tool_text(responses[3]),
             {"recipients": [], "targets": [], "lists": []},
@@ -554,7 +546,7 @@ class SubprocessTest(McpTestBase):
             "owner",
             {
                 "name": "Владелец",
-                "addresses": [{"channel": "telegram", "chat_id": "12345"}],
+                "addresses": [{"channel": "telegram-01", "chat_id": "12345"}],
             },
         )
         env = self._subprocess_env()
@@ -597,7 +589,7 @@ class SubprocessTest(McpTestBase):
             "owner",
             {
                 "name": "Owner",
-                "addresses": [{"channel": "telegram", "chat_id": "12345"}],
+                "addresses": [{"channel": "telegram-01", "chat_id": "12345"}],
             },
         )
         responses, _ = self._run_server(

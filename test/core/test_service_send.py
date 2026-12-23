@@ -88,20 +88,20 @@ class FakeAdapter:
         )
         if self.on_send is not None:
             return self.on_send(address, message, config, config_root)
-        if self.name == "telegram":
-            destination = f"telegram:{str(address.get('chat_id', '')).strip()}"
-        elif self.name == "mail":
-            destination = f"mail:{address.get('address', '')}"
-        elif self.name == "bitrix24":
+        if self.name == "telegram-01":
+            destination = f"telegram-01:{str(address.get('chat_id', '')).strip()}"
+        elif self.name == "mail-01":
+            destination = f"mail-01:{address.get('address', '')}"
+        elif self.name == "bitrix24-01":
             if "user_id" in address:
-                destination = f"bitrix24:user:{address['user_id']}"
+                destination = f"bitrix24-01:user:{address['user_id']}"
             else:
                 destination = (
-                    f"bitrix24:{address.get('kind', '')}:"
+                    f"bitrix24-01:{address.get('kind', '')}:"
                     f"{address.get('dialog_id', '')}"
                 )
-        elif self.name == "firefox":
-            destination = "firefox:default:other:/"
+        elif self.name == "firefox-01":
+            destination = "firefox-01:default:other:/"
         else:
             destination = self.name
         return DeliveryResult(
@@ -114,9 +114,9 @@ class FakeAdapter:
 
 
 def default_capabilities(name):
-    if name == "mail":
+    if name == "mail-01":
         return Capabilities(subject=True, attachments=True, formatting="plain")
-    if name in ("telegram", "bitrix24"):
+    if name in ("telegram-01", "bitrix24-01"):
         return Capabilities(subject=False, attachments=True, formatting="plain")
     return Capabilities(
         subject=False, attachments=False, formatting="plain", url=True
@@ -133,7 +133,7 @@ class ServiceSendTestBase(unittest.TestCase):
         self.adapters = {}
         big = Limits(1000 * 1000 * 1000, 1000 * 1000 * 1000)
         for name in channels.CHANNEL_NAMES:
-            limits = Limits(0, 0) if name == "firefox" else big
+            limits = Limits(0, 0) if name == "firefox-01" else big
             self.adapters[name] = FakeAdapter(
                 name, default_capabilities(name), limits
             )
@@ -187,8 +187,8 @@ class ServiceSendTestBase(unittest.TestCase):
             {
                 "name": "Owner",
                 "addresses": [
-                    {"channel": "mail", "address": "owner@example.com"},
-                    {"channel": "telegram", "chat_id": "12345"},
+                    {"channel": "mail-01", "address": "owner@example.com"},
+                    {"channel": "telegram-01", "chat_id": "12345"},
                 ],
             },
         )
@@ -196,20 +196,26 @@ class ServiceSendTestBase(unittest.TestCase):
 
 class ListingTest(ServiceSendTestBase):
     def test_list_channels_data_shape_and_problem(self):
-        self.adapters["telegram"].problem = "secret file not found"
-        self.adapters["mail"].limits_obj = Limits(10, 20)
+        self.write_config({"channels": {
+            "telegram-01": {"enabled": True},
+            "mail-01": {"enabled": True},
+            "bitrix24-01": {"enabled": True},
+            "firefox-01": {"enabled": True},
+        }})
+        self.adapters["telegram-01"].problem = "secret file not found"
+        self.adapters["mail-01"].limits_obj = Limits(10, 20)
         data = list_channels_data(config_root=self.root)
         self.assertEqual(
             [item["name"] for item in data["channels"]],
-            list(channels.CHANNEL_NAMES),
+            sorted(channels.CHANNEL_NAMES),
         )
         by_name = {item["name"]: item for item in data["channels"]}
-        self.assertFalse(by_name["telegram"]["configured"])
-        self.assertEqual(by_name["telegram"]["problem"], "secret file not found")
-        self.assertTrue(by_name["mail"]["configured"])
-        self.assertIsNone(by_name["mail"]["problem"])
+        self.assertFalse(by_name["telegram-01"]["configured"])
+        self.assertEqual(by_name["telegram-01"]["problem"], "secret file not found")
+        self.assertTrue(by_name["mail-01"]["configured"])
+        self.assertIsNone(by_name["mail-01"]["problem"])
         self.assertEqual(
-            by_name["firefox"]["capabilities"],
+            by_name["firefox-01"]["capabilities"],
             {
                 "subject": False,
                 "attachments": False,
@@ -218,7 +224,7 @@ class ListingTest(ServiceSendTestBase):
             },
         )
         self.assertEqual(
-            by_name["mail"]["limits"], {"max_file_bytes": 10, "max_total_bytes": 20}
+            by_name["mail-01"]["limits"], {"max_file_bytes": 10, "max_total_bytes": 20}
         )
 
     def test_list_directory_data_summaries_hide_raw_addresses(self):
@@ -227,7 +233,7 @@ class ListingTest(ServiceSendTestBase):
             "news",
             {
                 "name": "News",
-                "channel": "telegram",
+                "channel": "telegram-01",
                 "kind": "channel",
                 "chat_id": "-100999",
             },
@@ -237,9 +243,9 @@ class ListingTest(ServiceSendTestBase):
             "clients",
             {
                 "name": "Clients",
-                "channels": ["mail"],
+                "channels": ["mail-01"],
                 "targets": ["news"],
-                "members": {"owner": {"channels": ["mail"]}},
+                "members": {"owner": {"channels": ["mail-01"]}},
             },
         )
         data = list_directory_data(config_root=self.root)
@@ -250,14 +256,14 @@ class ListingTest(ServiceSendTestBase):
                     "id": "owner",
                     "name": "Owner",
                     "active": True,
-                    "channels": ["mail", "telegram"],
+                    "channels": ["mail-01", "telegram-01"],
                     "addresses": 2,
                 }
             ],
         )
         self.assertEqual(
             data["targets"],
-            [{"id": "news", "name": "News", "channel": "telegram", "kind": "channel"}],
+            [{"id": "news", "name": "News", "channel": "telegram-01", "kind": "channel"}],
         )
         self.assertEqual(
             data["lists"],
@@ -265,7 +271,7 @@ class ListingTest(ServiceSendTestBase):
                 {
                     "id": "clients",
                     "name": "Clients",
-                    "channels": ["mail"],
+                    "channels": ["mail-01"],
                     "members": 1,
                     "targets": 1,
                 }
@@ -336,8 +342,8 @@ class SendMessageTest(ServiceSendTestBase):
         )
         self.assertTrue(result["ok"])
         self.assertEqual(len(result["results"]), 2)
-        self.assertEqual(len(self.adapters["mail"].sent), 1)
-        self.assertEqual(len(self.adapters["telegram"].sent), 1)
+        self.assertEqual(len(self.adapters["mail-01"].sent), 1)
+        self.assertEqual(len(self.adapters["telegram-01"].sent), 1)
         self.assertEqual(result["attachments"], [])
         for item in result["results"]:
             self.assertEqual(
@@ -347,17 +353,17 @@ class SendMessageTest(ServiceSendTestBase):
         result = send_message(
             "owner",
             text="hello",
-            channels=["mail"],
+            channels=["mail-01"],
             config_root=self.root,
             state_dir=self.state,
         )
         self.assertTrue(result["ok"])
-        self.assertEqual(len(self.adapters["mail"].sent), 2)
-        self.assertEqual(len(self.adapters["telegram"].sent), 1)
+        self.assertEqual(len(self.adapters["mail-01"].sent), 2)
+        self.assertEqual(len(self.adapters["telegram-01"].sent), 1)
         self.assertEqual(len(result["results"]), 1)
-        self.assertEqual(result["results"][0]["channel"], "mail")
+        self.assertEqual(result["results"][0]["channel"], "mail-01")
         self.assertEqual(
-            self.adapters["mail"].sent[-1]["config_root"], self.root
+            self.adapters["mail-01"].sent[-1]["config_root"], self.root
         )
 
     def test_duplicate_addresses_deliver_once(self):
@@ -366,8 +372,8 @@ class SendMessageTest(ServiceSendTestBase):
             {
                 "name": "Owner",
                 "addresses": [
-                    {"channel": "mail", "address": "owner@example.com"},
-                    {"channel": "mail", "address": "owner@example.com"},
+                    {"channel": "mail-01", "address": "owner@example.com"},
+                    {"channel": "mail-01", "address": "owner@example.com"},
                 ],
             },
         )
@@ -376,7 +382,7 @@ class SendMessageTest(ServiceSendTestBase):
         )
         self.assertTrue(result["ok"])
         self.assertEqual(len(result["results"]), 1)
-        self.assertEqual(len(self.adapters["mail"].sent), 1)
+        self.assertEqual(len(self.adapters["mail-01"].sent), 1)
 
     def test_inactive_and_unconfigured_addresses_skipped(self):
         self.write_recipient(
@@ -384,43 +390,43 @@ class SendMessageTest(ServiceSendTestBase):
             {
                 "addresses": [
                     {
-                        "channel": "mail",
+                        "channel": "mail-01",
                         "address": "owner@example.com",
                         "active": False,
                     },
-                    {"channel": "telegram", "chat_id": "1"},
-                    {"channel": "bitrix24", "user_id": "42"},
+                    {"channel": "telegram-01", "chat_id": "1"},
+                    {"channel": "bitrix24-01", "user_id": "42"},
                 ],
             },
         )
-        self.adapters["bitrix24"].problem = "webhook missing"
+        self.adapters["bitrix24-01"].problem = "webhook missing"
         result = send_message(
             "owner", text="hello", config_root=self.root, state_dir=self.state
         )
         self.assertTrue(result["ok"])
-        self.assertEqual([item["channel"] for item in result["results"]], ["telegram"])
-        self.assertEqual(self.adapters["telegram"].sent[0]["address"]["chat_id"], "1")
-        self.assertEqual(self.adapters["mail"].sent, [])
-        self.assertEqual(self.adapters["bitrix24"].sent, [])
+        self.assertEqual([item["channel"] for item in result["results"]], ["telegram-01"])
+        self.assertEqual(self.adapters["telegram-01"].sent[0]["address"]["chat_id"], "1")
+        self.assertEqual(self.adapters["mail-01"].sent, [])
+        self.assertEqual(self.adapters["bitrix24-01"].sent, [])
 
     def test_no_configured_destinations_and_inactive_recipient_rejected(self):
         self.write_recipient(
             "owner",
-            {"addresses": [{"channel": "mail", "address": "owner@example.com"}]},
+            {"addresses": [{"channel": "mail-01", "address": "owner@example.com"}]},
         )
-        self.adapters["mail"].problem = "disabled"
+        self.adapters["mail-01"].problem = "disabled"
         with self.assertRaises(ServiceError) as ctx:
             send_message(
                 "owner", text="hello", config_root=self.root, state_dir=self.state
             )
         self.assertIn("no active configured destinations", str(ctx.exception))
-        self.assertEqual(self.adapters["mail"].sent, [])
+        self.assertEqual(self.adapters["mail-01"].sent, [])
 
         self.write_recipient(
             "muted",
             {
                 "active": False,
-                "addresses": [{"channel": "mail", "address": "m@example.com"}],
+                "addresses": [{"channel": "mail-01", "address": "m@example.com"}],
             },
         )
         with self.assertRaises(ServiceError) as ctx:
@@ -428,7 +434,7 @@ class SendMessageTest(ServiceSendTestBase):
                 "muted", text="hello", config_root=self.root, state_dir=self.state
             )
         self.assertIn("inactive", str(ctx.exception))
-        self.assertEqual(self.adapters["mail"].sent, [])
+        self.assertEqual(self.adapters["mail-01"].sent, [])
 
     def test_channel_selection_validation(self):
         self.owner_recipient()
@@ -448,15 +454,15 @@ class SendMessageTest(ServiceSendTestBase):
                 config_root=self.root,
                 state_dir=self.state,
             )
-        self.assertEqual(self.adapters["mail"].sent, [])
-        self.assertEqual(self.adapters["telegram"].sent, [])
+        self.assertEqual(self.adapters["mail-01"].sent, [])
+        self.assertEqual(self.adapters["telegram-01"].sent, [])
 
     def test_target_sends_once_to_raw_target(self):
         self.write_target(
             "news",
             {
                 "name": "News",
-                "channel": "telegram",
+                "channel": "telegram-01",
                 "kind": "channel",
                 "chat_id": "-100",
             },
@@ -465,19 +471,19 @@ class SendMessageTest(ServiceSendTestBase):
             "news", text="hello", config_root=self.root, state_dir=self.state
         )
         self.assertTrue(result["ok"])
-        self.assertEqual(len(self.adapters["telegram"].sent), 1)
-        address = self.adapters["telegram"].sent[0]["address"]
+        self.assertEqual(len(self.adapters["telegram-01"].sent), 1)
+        address = self.adapters["telegram-01"].sent[0]["address"]
         self.assertEqual(address["chat_id"], "-100")
         self.assertEqual(address["kind"], "channel")
         with self.assertRaises(ServiceError):
             send_message(
                 "news",
                 text="hello",
-                channels=["mail"],
+                channels=["mail-01"],
                 config_root=self.root,
                 state_dir=self.state,
             )
-        self.assertEqual(len(self.adapters["telegram"].sent), 1)
+        self.assertEqual(len(self.adapters["telegram-01"].sent), 1)
 
     def test_raw_address_and_unknown_id_rejected(self):
         self.owner_recipient()
@@ -489,8 +495,8 @@ class SendMessageTest(ServiceSendTestBase):
             message = str(ctx.exception)
             self.assertIn("unknown recipient or target id", message)
             self.assertIn("owner", message)
-        self.assertEqual(self.adapters["mail"].sent, [])
-        self.assertEqual(self.adapters["telegram"].sent, [])
+        self.assertEqual(self.adapters["mail-01"].sent, [])
+        self.assertEqual(self.adapters["telegram-01"].sent, [])
 
     def test_template_builtins_and_overrides_per_destination(self):
         self.owner_recipient()
@@ -506,8 +512,8 @@ class SendMessageTest(ServiceSendTestBase):
             state_dir=self.state,
         )
         self.assertTrue(result["ok"])
-        mail_message = self.adapters["mail"].sent[0]["message"]
-        telegram_message = self.adapters["telegram"].sent[0]["message"]
+        mail_message = self.adapters["mail-01"].sent[0]["message"]
+        telegram_message = self.adapters["telegram-01"].sent[0]["message"]
         self.assertEqual(mail_message.text, "Hi Owner (owner) 7")
         self.assertEqual(mail_message.subject, "Subject 7")
         self.assertEqual(telegram_message.text, "Hi Owner (owner) 7")
@@ -519,11 +525,11 @@ class SendMessageTest(ServiceSendTestBase):
             subject="Override {{ note }}",
             template="welcome",
             variables={"note": "x"},
-            channels=["mail"],
+            channels=["mail-01"],
             config_root=self.root,
             state_dir=self.state,
         )
-        override_message = self.adapters["mail"].sent[1]["message"]
+        override_message = self.adapters["mail-01"].sent[1]["message"]
         self.assertEqual(override_message.text, "Custom owner")
         self.assertEqual(override_message.subject, "Override x")
 
@@ -531,7 +537,7 @@ class SendMessageTest(ServiceSendTestBase):
         self.write_target(
             "bookmarks",
             {
-                "channel": "firefox",
+                "channel": "firefox-01",
                 "kind": "folder",
                 "profile": "default-release",
                 "root": "toolbar",
@@ -549,11 +555,11 @@ class SendMessageTest(ServiceSendTestBase):
             state_dir=self.state,
         )
         self.assertTrue(result["ok"])
-        message = self.adapters["firefox"].sent[0]["message"]
+        message = self.adapters["firefox-01"].sent[0]["message"]
         self.assertEqual(message.text, "Read bookmarks")
         self.assertEqual(message.url, "https://example.com/bookmarks")
         self.assertEqual(
-            result["results"][0]["channel"], "firefox"
+            result["results"][0]["channel"], "firefox-01"
         )
 
     def test_url_on_channel_without_url_capability_blocks(self):
@@ -567,13 +573,13 @@ class SendMessageTest(ServiceSendTestBase):
                 state_dir=self.state,
             )
         self.assertIn("does not support url", str(ctx.exception))
-        self.assertEqual(self.adapters["mail"].sent, [])
-        self.assertEqual(self.adapters["telegram"].sent, [])
+        self.assertEqual(self.adapters["mail-01"].sent, [])
+        self.assertEqual(self.adapters["telegram-01"].sent, [])
 
     def test_firefox_requires_url_and_title(self):
         self.write_target(
             "bookmarks",
-            {"channel": "firefox", "kind": "folder"},
+            {"channel": "firefox-01", "kind": "folder"},
         )
         with self.assertRaises(ServiceError) as ctx:
             send_message(
@@ -591,7 +597,7 @@ class SendMessageTest(ServiceSendTestBase):
                 state_dir=self.state,
             )
         self.assertIn("requires a non-empty title", str(ctx.exception))
-        self.assertEqual(self.adapters["firefox"].sent, [])
+        self.assertEqual(self.adapters["firefox-01"].sent, [])
 
     def test_empty_text_without_attachments_or_url_blocks(self):
         self.owner_recipient()
@@ -599,8 +605,8 @@ class SendMessageTest(ServiceSendTestBase):
             send_message(
                 "owner", text="", config_root=self.root, state_dir=self.state
             )
-        self.assertEqual(self.adapters["mail"].sent, [])
-        self.assertEqual(self.adapters["telegram"].sent, [])
+        self.assertEqual(self.adapters["mail-01"].sent, [])
+        self.assertEqual(self.adapters["telegram-01"].sent, [])
 
     def test_attachments_only_message_allowed(self):
         self.owner_recipient()
@@ -608,13 +614,13 @@ class SendMessageTest(ServiceSendTestBase):
         result = send_message(
             "owner",
             text="",
-            channels=["mail"],
+            channels=["mail-01"],
             attachments=[str(attachment)],
             config_root=self.root,
             state_dir=self.state,
         )
         self.assertTrue(result["ok"])
-        message = self.adapters["mail"].sent[0]["message"]
+        message = self.adapters["mail-01"].sent[0]["message"]
         self.assertEqual(message.text, "")
         self.assertEqual(len(message.attachments), 1)
         self.assertEqual(message.attachments[0].name, "file.txt")
@@ -626,7 +632,7 @@ class SendMessageTest(ServiceSendTestBase):
 
     def test_all_destinations_validated_before_first_send(self):
         self.owner_recipient()
-        self.adapters["telegram"].capabilities_obj = Capabilities(
+        self.adapters["telegram-01"].capabilities_obj = Capabilities(
             subject=False, attachments=False, formatting="plain"
         )
         attachment = self.write_attachment()
@@ -639,10 +645,10 @@ class SendMessageTest(ServiceSendTestBase):
                 state_dir=self.state,
             )
         message = str(ctx.exception)
-        self.assertIn("telegram", message)
+        self.assertIn("telegram-01", message)
         self.assertIn("attachments", message)
-        self.assertEqual(self.adapters["mail"].sent, [])
-        self.assertEqual(self.adapters["telegram"].sent, [])
+        self.assertEqual(self.adapters["mail-01"].sent, [])
+        self.assertEqual(self.adapters["telegram-01"].sent, [])
 
     def test_attachment_limits_use_smaller_of_adapter_and_config(self):
         self.owner_recipient()
@@ -652,27 +658,27 @@ class SendMessageTest(ServiceSendTestBase):
             send_message(
                 "owner",
                 text="hi",
-                channels=["mail"],
+                channels=["mail-01"],
                 attachments=[str(attachment)],
                 config_root=self.root,
                 state_dir=self.state,
             )
         self.assertIn("exceeds per-file limit of 5", str(ctx.exception))
-        self.assertEqual(self.adapters["mail"].sent, [])
+        self.assertEqual(self.adapters["mail-01"].sent, [])
 
         self.write_config({"attachments": {"max_file_bytes": 100}})
-        self.adapters["mail"].limits_obj = Limits(3, 100)
+        self.adapters["mail-01"].limits_obj = Limits(3, 100)
         with self.assertRaises(ServiceError) as ctx:
             send_message(
                 "owner",
                 text="hi",
-                channels=["mail"],
+                channels=["mail-01"],
                 attachments=[str(attachment)],
                 config_root=self.root,
                 state_dir=self.state,
             )
         self.assertIn("exceeds per-file limit of 3", str(ctx.exception))
-        self.assertEqual(self.adapters["mail"].sent, [])
+        self.assertEqual(self.adapters["mail-01"].sent, [])
 
     def test_attachment_allowed_roots_enforced(self):
         self.owner_recipient()
@@ -684,13 +690,13 @@ class SendMessageTest(ServiceSendTestBase):
             send_message(
                 "owner",
                 text="hi",
-                channels=["mail"],
+                channels=["mail-01"],
                 attachments=[str(attachment)],
                 config_root=self.root,
                 state_dir=self.state,
             )
         self.assertIn("outside allowed roots", str(ctx.exception))
-        self.assertEqual(self.adapters["mail"].sent, [])
+        self.assertEqual(self.adapters["mail-01"].sent, [])
 
     def test_subject_mismatch_not_blocking(self):
         self.owner_recipient()
@@ -698,12 +704,12 @@ class SendMessageTest(ServiceSendTestBase):
             "owner",
             text="hello",
             subject="Subject",
-            channels=["telegram"],
+            channels=["telegram-01"],
             config_root=self.root,
             state_dir=self.state,
         )
         self.assertTrue(result["ok"])
-        self.assertEqual(self.adapters["telegram"].sent[0]["message"].subject, "Subject")
+        self.assertEqual(self.adapters["telegram-01"].sent[0]["message"].subject, "Subject")
 
     def test_adapter_failure_sanitized_and_journal_has_no_content(self):
         self.owner_recipient()
@@ -712,12 +718,12 @@ class SendMessageTest(ServiceSendTestBase):
         def fail(address, message, config, config_root):
             raise RuntimeError("SECRET_BODY_TOKEN")
 
-        self.adapters["mail"].on_send = fail
+        self.adapters["mail-01"].on_send = fail
         result = send_message(
             "owner",
             text="BODY_SECRET_TOKEN",
             subject="SUBJECT_SECRET_TOKEN",
-            channels=["mail"],
+            channels=["mail-01"],
             attachments=[str(attachment)],
             config_root=self.root,
             state_dir=self.state,
@@ -743,7 +749,7 @@ class SendMessageTest(ServiceSendTestBase):
             self.assertNotIn(forbidden, raw_journal)
         destination_event = events[0]
         self.assertEqual(destination_event["id"], "owner")
-        self.assertEqual(destination_event["channel"], "mail")
+        self.assertEqual(destination_event["channel"], "mail-01")
         self.assertEqual(destination_event["status"], "failed")
         self.assertEqual(destination_event["to"], "owner")
         self.assertEqual(
@@ -758,11 +764,11 @@ class SendMessageTest(ServiceSendTestBase):
         def fail(address, message, config, config_root):
             raise ChannelError("smtp error ***")
 
-        self.adapters["mail"].on_send = fail
+        self.adapters["mail-01"].on_send = fail
         result = send_message(
             "owner",
             text="hello",
-            channels=["mail"],
+            channels=["mail-01"],
             config_root=self.root,
             state_dir=self.state,
         )
@@ -772,7 +778,7 @@ class SendMessageTest(ServiceSendTestBase):
         result = send_message(
             "owner",
             text="hello",
-            channels=["telegram"],
+            channels=["telegram-01"],
             config_root=self.root,
             state_dir=self.state,
         )

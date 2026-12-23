@@ -1,4 +1,4 @@
-"""Channel registry with lazy adapter loading."""
+"""Channel registry with lazy adapter loading for numbered channel instances."""
 
 from __future__ import annotations
 
@@ -6,9 +6,8 @@ import importlib
 from pathlib import Path
 from typing import Any
 
+from ..config import CHANNEL_TYPES, channel_type
 from .base import Capabilities, ChannelError, Limits
-
-CHANNEL_NAMES = ("telegram", "mail", "bitrix24", "firefox")
 
 _ADAPTER_TARGETS = {
     "telegram": (".telegram", "TelegramChannel"),
@@ -16,45 +15,44 @@ _ADAPTER_TARGETS = {
     "bitrix24": (".bitrix24", "Bitrix24Channel"),
     "firefox": (".firefox", "FirefoxChannel"),
 }
+# Canonical first instance id of every channel type.
+CHANNEL_NAMES = ("telegram-01", "mail-01", "bitrix24-01", "firefox-01")
 
 
-def get_channel(name: str) -> Any:
-    """Return the adapter instance for name, or raise ChannelError."""
-    if name not in CHANNEL_NAMES:
-        raise ChannelError(f"unknown channel: {name}")
-    module_name, class_name = _ADAPTER_TARGETS[name]
+def get_channel(channel_id: str) -> Any:
+    """Return the adapter instance bound to channel_id, or raise ChannelError."""
+    kind = channel_type(channel_id)
+    if kind is None or kind not in CHANNEL_TYPES:
+        raise ChannelError(f"unknown channel: {channel_id}")
+    module_name, class_name = _ADAPTER_TARGETS[kind]
     full_name = f"{__name__}{module_name}"
     try:
         module = importlib.import_module(module_name, __name__)
     except ModuleNotFoundError as exc:
         if exc.name == full_name:
-            raise ChannelError(f"channel not implemented: {name}") from exc
+            raise ChannelError(f"channel not implemented: {channel_id}") from exc
         raise
     adapter_class = getattr(module, class_name, None)
     if adapter_class is None:
-        raise ChannelError(f"channel not implemented: {name}")
-    return adapter_class()
+        raise ChannelError(f"channel not implemented: {channel_id}")
+    return adapter_class(channel_id)
 
 
 def validate_address(channel: str, address: dict[str, Any]) -> list[str]:
-    """Validate an address through its adapter when the adapter is available.
-
-    Unknown or not-yet-implemented channels have no schema to check here, so
-    the address book keeps loading while later adapters are still absent.
-    """
+    """Validate an address through its channel adapter."""
     try:
         adapter = get_channel(channel)
     except ChannelError:
-        return []
+        return [f"unknown channel: {channel}"]
     return adapter.validate_address(address)
 
 
 def validate_target(channel: str, target: dict[str, Any]) -> list[str]:
-    """Validate a target through its adapter when the adapter is available."""
+    """Validate a target through its channel adapter."""
     try:
         adapter = get_channel(channel)
     except ChannelError:
-        return []
+        return [f"unknown channel: {channel}"]
     return adapter.validate_target(target)
 
 

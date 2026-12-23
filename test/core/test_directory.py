@@ -62,7 +62,7 @@ class EmptyAndDefaultsTest(DirectoryTestBase):
     def test_missing_kind_directories_yield_empty_book(self):
         (self.root / "directory" / "recipients").mkdir(parents=True)
         self.write_recipient("owner.json", {
-            "addresses": [{"channel": "mail", "address": "owner@example.com"}],
+            "addresses": [{"channel": "mail-01", "address": "owner@example.com"}],
         })
         book = load_directory(self.root)
         self.assertEqual(sorted(book.recipients), ["owner"])
@@ -72,26 +72,26 @@ class EmptyAndDefaultsTest(DirectoryTestBase):
     def test_valid_book_and_defaults(self):
         self.write_recipient("owner.json", {
             "addresses": [
-                {"channel": "mail", "address": "owner@example.com"},
-                {"channel": "telegram", "chat_id": "123", "active": False},
+                {"channel": "mail-01", "address": "owner@example.com"},
+                {"channel": "telegram-01", "chat_id": "123", "active": False},
             ],
         })
         self.write_target("news.json", {
-            "channel": "telegram",
+            "channel": "telegram-01",
             "kind": "channel",
             "chat_id": "-100",
         })
         self.write_list("clients.json", {
             "targets": ["news"],
             "members": {
-                "owner": {"channels": ["mail"]},
+                "owner": {"channels": ["mail-01"]},
                 "quiet": {},
             },
         })
         self.write_recipient("quiet.json", {
             "name": "Quiet",
             "active": False,
-            "addresses": [{"channel": "mail", "address": "q@example.com"}],
+            "addresses": [{"channel": "mail-01", "address": "q@example.com"}],
         })
 
         book = load_directory(self.root)
@@ -101,8 +101,8 @@ class EmptyAndDefaultsTest(DirectoryTestBase):
         self.assertEqual(owner.name, "owner")
         self.assertTrue(owner.active)
         self.assertEqual(owner.addresses, [
-            {"channel": "mail", "address": "owner@example.com", "active": True},
-            {"channel": "telegram", "chat_id": "123", "active": False},
+            {"channel": "mail-01", "address": "owner@example.com", "active": True},
+            {"channel": "telegram-01", "chat_id": "123", "active": False},
         ])
 
         quiet = book.recipients["quiet"]
@@ -113,10 +113,10 @@ class EmptyAndDefaultsTest(DirectoryTestBase):
         self.assertIsInstance(target, TargetEntity)
         self.assertEqual(target.id, "news")
         self.assertEqual(target.name, "news")
-        self.assertEqual(target.channel, "telegram")
+        self.assertEqual(target.channel, "telegram-01")
         self.assertEqual(target.kind, "channel")
         self.assertEqual(target.raw, {
-            "channel": "telegram",
+            "channel": "telegram-01",
             "kind": "channel",
             "chat_id": "-100",
         })
@@ -128,30 +128,30 @@ class EmptyAndDefaultsTest(DirectoryTestBase):
         self.assertEqual(listing.channels, [])
         self.assertEqual(listing.targets, ["news"])
         self.assertEqual(listing.members, {
-            "owner": {"channels": ["mail"], "active": True},
+            "owner": {"channels": ["mail-01"], "active": True},
             "quiet": {"channels": [], "active": True},
         })
 
     def test_explicit_names_are_preserved(self):
         self.write_target("news.json", {
             "name": "News",
-            "channel": "telegram",
+            "channel": "telegram-01",
             "kind": "channel",
             "chat_id": "-100",
         })
         self.write_list("everyone.json", {
             "name": "Everyone",
-            "channels": ["mail", "telegram"],
+            "channels": ["mail-01", "telegram-01"],
             "targets": ["news"],
             "members": {"owner": {"active": False}},
         })
         self.write_recipient("owner.json", {
-            "addresses": [{"channel": "mail", "address": "o@example.com"}],
+            "addresses": [{"channel": "mail-01", "address": "o@example.com"}],
         })
         book = load_directory(self.root)
         self.assertEqual(book.targets["news"].name, "News")
         self.assertEqual(book.lists["everyone"].name, "Everyone")
-        self.assertEqual(book.lists["everyone"].channels, ["mail", "telegram"])
+        self.assertEqual(book.lists["everyone"].channels, ["mail-01", "telegram-01"])
         self.assertEqual(
             book.lists["everyone"].members["owner"],
             {"channels": [], "active": False},
@@ -175,7 +175,7 @@ class IdTest(DirectoryTestBase):
 
     def test_bad_filename_id_rejected(self):
         path = self.write_recipient("Owner.json", {
-            "addresses": [{"channel": "mail", "address": "o@example.com"}],
+            "addresses": [{"channel": "mail-01", "address": "o@example.com"}],
         })
         errors = validate_directory(self.root)
         self.assertEqual(len(errors), 1)
@@ -187,7 +187,7 @@ class IdTest(DirectoryTestBase):
 
     def test_bad_filename_id_for_target_and_list(self):
         t = self.write_target("Bad Target.json", {
-            "channel": "telegram", "kind": "chat", "chat_id": "1",
+            "channel": "telegram-01", "kind": "chat", "chat_id": "1",
         })
         l = self.write_list("-list.json", {"members": {}})
         errors = validate_directory(self.root)
@@ -197,10 +197,10 @@ class IdTest(DirectoryTestBase):
 
     def test_cross_kind_duplicate_id_rejected(self):
         r = self.write_recipient("same.json", {
-            "addresses": [{"channel": "mail", "address": "o@example.com"}],
+            "addresses": [{"channel": "mail-01", "address": "o@example.com"}],
         })
         t = self.write_target("same.json", {
-            "channel": "telegram", "kind": "chat", "chat_id": "1",
+            "channel": "telegram-01", "kind": "chat", "chat_id": "1",
         })
         l = self.write_list("same.json", {"members": {}})
         errors = validate_directory(self.root)
@@ -215,10 +215,10 @@ class IdTest(DirectoryTestBase):
 
     def test_duplicate_recipient_and_target_ids_only(self):
         r = self.write_recipient("dup.json", {
-            "addresses": [{"channel": "mail", "address": "o@example.com"}],
+            "addresses": [{"channel": "mail-01", "address": "o@example.com"}],
         })
         t = self.write_target("dup.json", {
-            "channel": "telegram", "kind": "chat", "chat_id": "1",
+            "channel": "telegram-01", "kind": "chat", "chat_id": "1",
         })
         errors = validate_directory(self.root)
         self.assertEqual(len(errors), 1)
@@ -226,7 +226,7 @@ class IdTest(DirectoryTestBase):
         self.assertIn(str(t), errors[0])
 
     def test_errors_are_sorted(self):
-        self.write_target("zzz.json", {"channel": "telegram"})
+        self.write_target("zzz.json", {"channel": "telegram-01"})
         self.write_target("aaa.json", {"kind": "chat"})
         errors = validate_directory(self.root)
         self.assertGreaterEqual(len(errors), 2)
@@ -275,10 +275,10 @@ class RecipientValidationTest(DirectoryTestBase):
             ({"addresses": [{}]}, "addresses[0].channel"),
             ({"addresses": [{"channel": 1}]}, "addresses[0].channel"),
             ({"addresses": [{"channel": ""}]}, "addresses[0].channel"),
-            ({"addresses": [{"channel": "custom"}], "active": "yes"}, "active"),
-            ({"addresses": [{"channel": "custom"}], "name": 5}, "name"),
-            ({"addresses": [{"channel": "custom", "active": "no"}]}, "addresses[0].active"),
-            ({"addresses": [{"channel": "custom"}], "extra": 1}, "extra"),
+            ({"addresses": [{"channel": "mail-01", "address": "owner@example.com"}], "active": "yes"}, "active"),
+            ({"addresses": [{"channel": "mail-01", "address": "owner@example.com"}], "name": 5}, "name"),
+            ({"addresses": [{"channel": "mail-01", "address": "owner@example.com", "active": "no"}]}, "addresses[0].active"),
+            ({"addresses": [{"channel": "mail-01", "address": "owner@example.com"}], "extra": 1}, "extra"),
         ]
         for payload, fragment in cases:
             with self.subTest(payload=payload):
@@ -288,26 +288,35 @@ class RecipientValidationTest(DirectoryTestBase):
                     self.root = Path(self._tmp.name)
                     self.assert_recipient_error(payload, fragment)
 
-    def test_arbitrary_address_keys_allowed_without_adapter(self):
+    def test_arbitrary_address_keys_allowed_on_known_channel(self):
         self.write_recipient("owner.json", {
-            "addresses": [{"channel": "custom", "foo": "bar", "nested": {"a": 1}}],
+            "addresses": [{
+                "channel": "mail-01",
+                "address": "owner@example.com",
+                "foo": "bar",
+                "nested": {"a": 1},
+            }],
         })
         book = load_directory(self.root)
-        self.assertEqual(book.recipients["owner"].addresses, [
-            {"channel": "custom", "foo": "bar", "nested": {"a": 1}, "active": True},
-        ])
+        self.assertEqual(book.recipients["owner"].addresses, [{
+            "channel": "mail-01",
+            "address": "owner@example.com",
+            "foo": "bar",
+            "nested": {"a": 1},
+            "active": True,
+        }])
 
 
 class TargetValidationTest(DirectoryTestBase):
     def test_target_field_errors(self):
         cases = [
             ({}, "channel"),
-            ({"channel": "telegram"}, "kind"),
+            ({"channel": "telegram-01"}, "kind"),
             ({"kind": "channel"}, "channel"),
             ({"channel": 1, "kind": "channel"}, "channel"),
-            ({"channel": "telegram", "kind": 2}, "kind"),
+            ({"channel": "telegram-01", "kind": 2}, "kind"),
             ({"channel": "", "kind": "channel"}, "channel"),
-            ({"channel": "telegram", "kind": "channel", "name": 3}, "name"),
+            ({"channel": "telegram-01", "kind": "channel", "name": 3}, "name"),
         ]
         for payload, fragment in cases:
             with self.subTest(payload=payload):
@@ -324,14 +333,14 @@ class TargetValidationTest(DirectoryTestBase):
     def test_target_keeps_arbitrary_keys_in_raw(self):
         payload = {
             "name": "News",
-            "channel": "telegram",
+            "channel": "telegram-01",
             "kind": "channel",
             "chat_id": "-100",
             "custom": [1, 2],
         }
         self.write_target("news.json", payload)
         target = load_directory(self.root).targets["news"]
-        self.assertEqual(target.channel, "telegram")
+        self.assertEqual(target.channel, "telegram-01")
         self.assertEqual(target.kind, "channel")
         self.assertEqual(target.name, "News")
         self.assertEqual(target.raw, payload)
@@ -341,10 +350,10 @@ class ListValidationTest(DirectoryTestBase):
     def setUp(self):
         super().setUp()
         self.write_recipient("owner.json", {
-            "addresses": [{"channel": "mail", "address": "o@example.com"}],
+            "addresses": [{"channel": "mail-01", "address": "o@example.com"}],
         })
         self.write_target("news.json", {
-            "channel": "telegram", "kind": "channel", "chat_id": "-100",
+            "channel": "telegram-01", "kind": "channel", "chat_id": "-100",
         })
 
     def write_new_list(self, payload):
@@ -360,7 +369,7 @@ class ListValidationTest(DirectoryTestBase):
 
     def test_list_field_errors(self):
         cases = [
-            ({"channels": "mail"}, "channels"),
+            ({"channels": "mail-01"}, "channels"),
             ({"channels": [1]}, "channels"),
             ({"channels": [""]}, "channels"),
             ({"targets": "news"}, "targets"),
@@ -372,7 +381,7 @@ class ListValidationTest(DirectoryTestBase):
             ({"members": {"missing": {}}}, "missing"),
             ({"members": {"Bad": {}}}, "Bad"),
             ({"members": {"owner": []}}, "members.owner"),
-            ({"members": {"owner": {"channels": "mail"}}}, "members.owner.channels"),
+            ({"members": {"owner": {"channels": "mail-01"}}}, "members.owner.channels"),
             ({"members": {"owner": {"channels": [1]}}}, "members.owner.channels"),
             ({"members": {"owner": {"active": "no"}}}, "members.owner.active"),
             ({"members": {"owner": {"extra": 1}}}, "members.owner.extra"),
@@ -398,15 +407,15 @@ class ListValidationTest(DirectoryTestBase):
 
     def test_list_valid_references(self):
         self.write_list("group.json", {
-            "channels": ["mail"],
+            "channels": ["mail-01"],
             "targets": ["news"],
-            "members": {"owner": {"channels": ["mail"], "active": False}},
+            "members": {"owner": {"channels": ["mail-01"], "active": False}},
         })
         book = load_directory(self.root)
         listing = book.lists["group"]
         self.assertEqual(listing.targets, ["news"])
         self.assertEqual(listing.members, {
-            "owner": {"channels": ["mail"], "active": False},
+            "owner": {"channels": ["mail-01"], "active": False},
         })
 
 
@@ -438,13 +447,13 @@ class AdapterHookTest(DirectoryTestBase):
         fake = self._fake_channels(validate_address, validate_target)
         rpath = self.write_recipient("owner.json", {
             "addresses": [
-                {"channel": "telegram", "chat_id": "123"},
-                {"channel": "telegram", "chat_id": "bad"},
+                {"channel": "telegram-01", "chat_id": "123"},
+                {"channel": "telegram-01", "chat_id": "bad"},
             ],
         })
         tpath = self.write_target("news.json", {
             "name": "News",
-            "channel": "telegram",
+            "channel": "telegram-01",
             "kind": "chat",
             "chat_id": "-100",
         })
@@ -458,16 +467,16 @@ class AdapterHookTest(DirectoryTestBase):
         self.assertIn("kind must be channel", target_error)
 
         self.assertEqual(address_calls[0], (
-            "telegram", {"channel": "telegram", "chat_id": "123", "active": True},
+            "telegram-01", {"channel": "telegram-01", "chat_id": "123", "active": True},
         ))
         self.assertEqual(address_calls[1], (
-            "telegram", {"channel": "telegram", "chat_id": "bad", "active": True},
+            "telegram-01", {"channel": "telegram-01", "chat_id": "bad", "active": True},
         ))
         self.assertEqual(target_calls, [(
-            "telegram",
+            "telegram-01",
             {
                 "name": "News",
-                "channel": "telegram",
+                "channel": "telegram-01",
                 "kind": "chat",
                 "chat_id": "-100",
             },
@@ -486,24 +495,24 @@ class AdapterHookTest(DirectoryTestBase):
 
         fake = self._fake_channels(validate_address, validate_target)
         self.write_recipient("owner.json", {
-            "addresses": [{"channel": "telegram", "chat_id": "123"}],
+            "addresses": [{"channel": "telegram-01", "chat_id": "123"}],
         })
         self.write_target("news.json", {
-            "channel": "telegram", "kind": "channel", "chat_id": "-100",
+            "channel": "telegram-01", "kind": "channel", "chat_id": "-100",
         })
         with mock.patch.dict(sys.modules, {"src.channels": fake}):
             book = load_directory(self.root)
         self.assertIn("owner", book.recipients)
         self.assertIn("news", book.targets)
         self.assertEqual(calls, [
-            ("address", "telegram", "123"),
-            ("target", "telegram", "-100"),
+            ("address", "telegram-01", "123"),
+            ("target", "telegram-01", "-100"),
         ])
 
     def test_adapter_validation_skipped_when_channels_missing(self):
         with mock.patch.dict(sys.modules, {"src.channels": None}):
             self.write_recipient("owner.json", {
-                "addresses": [{"channel": "telegram", "chat_id": "123"}],
+                "addresses": [{"channel": "telegram-01", "chat_id": "123"}],
             })
             book = load_directory(self.root)
         self.assertIn("owner", book.recipients)
@@ -519,7 +528,7 @@ class AdapterHookTest(DirectoryTestBase):
             return real_import(name, *args, **kwargs)
 
         self.write_recipient("owner.json", {
-            "addresses": [{"channel": "telegram", "chat_id": "123"}],
+            "addresses": [{"channel": "telegram-01", "chat_id": "123"}],
         })
         with mock.patch.object(directory.importlib, "import_module", side_effect=fake_import):
             book = load_directory(self.root)
@@ -531,7 +540,7 @@ class AdapterHookTest(DirectoryTestBase):
 
         fake = self._fake_channels(validate_address=validate_address)
         path = self.write_recipient("owner.json", {
-            "addresses": [{"channel": "telegram", "chat_id": "123"}],
+            "addresses": [{"channel": "telegram-01", "chat_id": "123"}],
         })
         with mock.patch.dict(sys.modules, {"src.channels": fake}):
             errors = validate_directory(self.root)
@@ -542,7 +551,7 @@ class AdapterHookTest(DirectoryTestBase):
     def test_adapter_without_hooks_is_skipped(self):
         fake = self._fake_channels()
         self.write_recipient("owner.json", {
-            "addresses": [{"channel": "telegram", "chat_id": "123"}],
+            "addresses": [{"channel": "telegram-01", "chat_id": "123"}],
         })
         with mock.patch.dict(sys.modules, {"src.channels": fake}):
             book = load_directory(self.root)
@@ -552,7 +561,7 @@ class AdapterHookTest(DirectoryTestBase):
 class LoadErrorAggregationTest(DirectoryTestBase):
     def test_load_raises_joined_sorted_errors(self):
         p1 = self.write_recipient("aaa.json", {"addresses": []})
-        p2 = self.write_target("bbb.json", {"channel": "telegram"})
+        p2 = self.write_target("bbb.json", {"channel": "telegram-01"})
         errors = validate_directory(self.root)
         self.assertEqual(errors, sorted(errors))
         self.assertEqual(len(errors), 2)

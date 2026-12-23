@@ -24,16 +24,19 @@ REQUEST_TIMEOUT = 30
 PASSWORD_ENV_VAR = "NOTIFY_MCP_YANDEX_PASSWORD"
 
 
-def _settings(config: dict[str, Any]) -> dict[str, Any] | None:
+def _settings(config: dict[str, Any], channel_id: str | None = None) -> dict[str, Any] | None:
     if not isinstance(config, dict):
         return None
     channels = config.get("channels")
     if not isinstance(channels, dict):
         return None
-    settings = channels.get("mail")
-    if not isinstance(settings, dict):
-        return None
-    return settings
+    if channel_id is not None:
+        settings = channels.get(channel_id)
+        return settings if isinstance(settings, dict) else None
+    for cid in sorted(channels):
+        if isinstance(cid, str) and cid.startswith("mail-") and isinstance(channels[cid], dict):
+            return channels[cid]
+    return None
 
 
 def _is_int(value: Any) -> bool:
@@ -84,30 +87,30 @@ def _header_problem(field: str, value: str) -> str | None:
     return None
 
 
-def _structural_problem(settings: dict[str, Any]) -> str | None:
+def _structural_problem(settings: dict[str, Any], label: str = "channels.mail") -> str | None:
     if settings.get("enabled") is False:
         return "mail channel is disabled"
     username = settings.get("username")
     if not isinstance(username, str) or not username.strip():
-        return "channels.mail.username must be a non-empty string"
-    username_problem = _header_problem("channels.mail.username", username)
+        return f"{label}.username must be a non-empty string"
+    username_problem = _header_problem(f"{label}.username", username)
     if username_problem is not None:
         return username_problem
     from_addr = settings.get("from")
     if not isinstance(from_addr, str) or not from_addr.strip():
-        return "channels.mail.from must be a non-empty string"
-    from_problem = _header_problem("channels.mail.from", from_addr)
+        return f"{label}.from must be a non-empty string"
+    from_problem = _header_problem(f"{label}.from", from_addr)
     if from_problem is not None:
         return from_problem
     host = settings.get("host", DEFAULT_HOST)
     if not isinstance(host, str) or not host.strip():
-        return "channels.mail.host must be a non-empty string"
+        return f"{label}.host must be a non-empty string"
     port = settings.get("port")
     if not _is_int(port) or not (1 <= port <= 65535):
-        return "channels.mail.port must be an integer between 1 and 65535"
+        return f"{label}.port must be an integer between 1 and 65535"
     security = settings.get("security")
     if security not in ("ssl",):
-        return "channels.mail.security must be 'ssl'"
+        return f"{label}.security must be 'ssl'"
     return None
 
 
@@ -144,6 +147,18 @@ def _close_smtp(connection: Any) -> None:
 class MailChannel:
     name = "mail"
 
+    def __init__(self, channel_id: str | None = None) -> None:
+        self.channel_id = channel_id or "mail-01"
+        self.name = self.channel_id
+
+    def _label(self) -> str:
+        return f"channels.{self.channel_id or 'mail'}"
+
+    def _env_var(self) -> str:
+        if not self.channel_id:
+            return PASSWORD_ENV_VAR
+        return "NOTIFY_MCP_" + self.channel_id.upper().replace("-", "_") + "_PASSWORD"
+
     def capabilities(self) -> Capabilities:
         return Capabilities(
             subject=True,
@@ -161,10 +176,10 @@ class MailChannel:
     def configuration_problem(
         self, config: dict[str, Any], config_root: Path
     ) -> str | None:
-        settings = _settings(config)
+        settings = _settings(config, self.channel_id)
         if settings is None:
-            return "channels.mail must be an object"
-        problem = _structural_problem(settings)
+            return f"{self._label()} must be an object"
+        problem = _structural_problem(settings, self._label())
         if problem is not None:
             return problem
         try:
@@ -172,7 +187,7 @@ class MailChannel:
                 settings,
                 "password_file",
                 Path(config_root),
-                env_var=PASSWORD_ENV_VAR,
+                env_var=self._env_var(),
             )
         except SecretError as exc:
             return str(exc)
@@ -208,10 +223,10 @@ class MailChannel:
         if problems:
             raise ChannelError("; ".join(problems))
 
-        settings = _settings(config)
+        settings = _settings(config, self.channel_id)
         if settings is None:
-            raise ChannelError("channels.mail must be an object")
-        problem = _structural_problem(settings)
+            raise ChannelError(f"{self._label()} must be an object")
+        problem = _structural_problem(settings, self._label())
         if problem is not None:
             raise ChannelError(problem)
 
@@ -233,7 +248,7 @@ class MailChannel:
                 settings,
                 "password_file",
                 Path(config_root),
-                env_var=PASSWORD_ENV_VAR,
+                env_var=self._env_var(),
             )
         except SecretError as exc:
             raise ChannelError(str(exc)) from exc
@@ -283,9 +298,10 @@ class MailChannel:
 
         header = email_message.get("Message-ID")
         message_id = str(header).strip() if header is not None else ""
+        channel_name = self.channel_id or "mail"
         return DeliveryResult(
-            channel="mail",
-            destination=f"mail:{to_addr}",
+            channel=channel_name,
+            destination=f"{channel_name}:{to_addr}",
             status="ok",
             detail="",
             message_ids=[message_id] if message_id else [],

@@ -153,31 +153,12 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(
             config.default_config(),
             {
-                "channels": {
-                    "telegram": {
-                        "enabled": True,
-                        "token_file": "secrets/telegram-token",
-                    },
-                    "mail": {
-                        "enabled": True,
-                        "host": "smtp.yandex.ru",
-                        "port": 465,
-                        "security": "ssl",
-                        "username": "",
-                        "from": "",
-                        "password_file": "secrets/yandex-password",
-                    },
-                    "bitrix24": {
-                        "enabled": True,
-                        "webhook_file": "secrets/bitrix24-webhook",
-                        "rate_limit_per_sec": 1.0,
-                        "upload_folder_id": "",
-                    },
-                    "firefox": {
-                        "enabled": True,
-                        "profiles_root": "",
-                        "timeout_seconds": 5,
-                    },
+                "channels": {},
+                "counters": {
+                    "mail": 0,
+                    "telegram": 0,
+                    "bitrix24": 0,
+                    "firefox": 0,
                 },
                 "attachments": {
                     "allowed_roots": [],
@@ -196,9 +177,9 @@ class ConfigTest(unittest.TestCase):
 
     def test_default_config_is_fresh_copy(self):
         first = config.default_config()
-        first["channels"]["telegram"]["enabled"] = False
+        first["counters"]["mail"] = 3
         second = config.default_config()
-        self.assertTrue(second["channels"]["telegram"]["enabled"])
+        self.assertEqual(second["counters"]["mail"], 0)
 
     def test_missing_config_returns_defaults(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -210,9 +191,9 @@ class ConfigTest(unittest.TestCase):
             config_dir = root / "config"
             config_dir.mkdir()
             (config_dir / "config.ini").write_text(
-                "[channels.telegram]\n"
+                "[channels.telegram-01]\n"
                 "enabled = false\n"
-                "[channels.mail]\n"
+                "[channels.mail-01]\n"
                 "port = 2525\n"
                 "username = owner@yandex.ru\n"
                 "[attachments]\n"
@@ -226,10 +207,10 @@ class ConfigTest(unittest.TestCase):
                 encoding="utf-8",
             )
             loaded = config.load_config(root)
-            self.assertFalse(loaded["channels"]["telegram"]["enabled"])
-            self.assertEqual(loaded["channels"]["mail"]["port"], 2525)
-            self.assertEqual(loaded["channels"]["mail"]["host"], "smtp.yandex.ru")
-            self.assertEqual(loaded["channels"]["bitrix24"]["rate_limit_per_sec"], 1.0)
+            self.assertFalse(loaded["channels"]["telegram-01"]["enabled"])
+            self.assertEqual(loaded["channels"]["mail-01"]["port"], 2525)
+            self.assertEqual(loaded["channels"]["mail-01"]["host"], "smtp.yandex.ru")
+            self.assertNotIn("bitrix24-01", loaded["channels"])
             self.assertEqual(loaded["attachments"]["allowed_roots"], ["/tmp/files", "/tmp/more"])
             self.assertEqual(loaded["attachments"]["max_file_bytes"], 1024)
             self.assertEqual(loaded["attachments"]["max_total_bytes"], 26214400)
@@ -240,9 +221,9 @@ class ConfigTest(unittest.TestCase):
 
     def test_load_config_rejects_bad_ini_values_and_syntax(self):
         cases = [
-            ("[channels.telegram]\nenabled = yes\n", "channels.telegram.enabled"),
-            ("[channels.mail]\nport = 70000\n", "channels.mail.port"),
-            ("[channels.mail]\nport = abc\n", "channels.mail.port"),
+            ("[channels.telegram-01]\nenabled = yes\n", "channels.telegram-01.enabled"),
+            ("[channels.mail-01]\nport = 70000\n", "channels.mail-01.port"),
+            ("[channels.mail-01]\nport = abc\n", "channels.mail-01.port"),
             ("[broadcast]\nrate_limit_per_sec = 0\n", "broadcast.rate_limit_per_sec"),
             ("[update]\ncheck_interval_hours = 0\n", "update.check_interval_hours"),
             ("[update]\nauto = trueish\n", "update.auto"),
@@ -268,10 +249,10 @@ class ConfigTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "config.json").write_text(
-                json.dumps({"channels": {"telegram": {"enabled": False}}}),
+                json.dumps({"channels": {"telegram-01": {"enabled": False}}}),
                 encoding="utf-8",
             )
-            self.assertFalse(config.load_config(root)["channels"]["telegram"]["enabled"])
+            self.assertFalse(config.load_config(root)["channels"]["telegram-01"]["enabled"])
 
     def test_load_config_merges_per_channel(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -279,8 +260,8 @@ class ConfigTest(unittest.TestCase):
             (root / "config.json").write_text(
                 json.dumps({
                     "channels": {
-                        "telegram": {"enabled": False},
-                        "mail": {"port": 2525, "username": "owner@yandex.ru"},
+                        "telegram-01": {"enabled": False},
+                        "mail-01": {"port": 2525, "username": "owner@yandex.ru"},
                     },
                     "attachments": {"allowed_roots": ["/tmp/files"]},
                     "update": {"auto": False},
@@ -288,15 +269,15 @@ class ConfigTest(unittest.TestCase):
                 encoding="utf-8",
             )
             loaded = config.load_config(root)
-            self.assertFalse(loaded["channels"]["telegram"]["enabled"])
+            self.assertFalse(loaded["channels"]["telegram-01"]["enabled"])
             self.assertEqual(
-                loaded["channels"]["telegram"]["token_file"],
-                "secrets/telegram-token",
+                loaded["channels"]["telegram-01"]["token_file"],
+                "secrets/telegram-01-token",
             )
-            self.assertEqual(loaded["channels"]["mail"]["port"], 2525)
-            self.assertEqual(loaded["channels"]["mail"]["username"], "owner@yandex.ru")
-            self.assertEqual(loaded["channels"]["mail"]["host"], "smtp.yandex.ru")
-            self.assertEqual(loaded["channels"]["bitrix24"]["rate_limit_per_sec"], 1.0)
+            self.assertEqual(loaded["channels"]["mail-01"]["port"], 2525)
+            self.assertEqual(loaded["channels"]["mail-01"]["username"], "owner@yandex.ru")
+            self.assertEqual(loaded["channels"]["mail-01"]["host"], "smtp.yandex.ru")
+            self.assertNotIn("bitrix24-01", loaded["channels"])
             self.assertEqual(loaded["attachments"]["allowed_roots"], ["/tmp/files"])
             self.assertEqual(loaded["attachments"]["max_file_bytes"], 26214400)
             self.assertFalse(loaded["update"]["auto"])
@@ -306,10 +287,10 @@ class ConfigTest(unittest.TestCase):
         cases = [
             ([], "root"),
             ({"channels": []}, "channels"),
-            ({"channels": {"telegram": {"enabled": "yes"}}}, "channels.telegram.enabled"),
-            ({"channels": {"mail": {"port": "465"}}}, "channels.mail.port"),
-            ({"channels": {"mail": {"port": 70000}}}, "channels.mail.port"),
-            ({"channels": {"bitrix24": {"rate_limit_per_sec": -1}}}, "channels.bitrix24.rate_limit_per_sec"),
+            ({"channels": {"telegram-01": {"enabled": "yes"}}}, "channels.telegram-01.enabled"),
+            ({"channels": {"mail-01": {"port": "465"}}}, "channels.mail-01.port"),
+            ({"channels": {"mail-01": {"port": 70000}}}, "channels.mail-01.port"),
+            ({"channels": {"bitrix24-01": {"rate_limit_per_sec": -1}}}, "channels.bitrix24-01.rate_limit_per_sec"),
             ({"attachments": {"allowed_roots": "x"}}, "attachments.allowed_roots"),
             ({"attachments": {"max_file_bytes": 1.5}}, "attachments.max_file_bytes"),
             ({"broadcast": {"rate_limit_per_sec": 0}}, "broadcast.rate_limit_per_sec"),

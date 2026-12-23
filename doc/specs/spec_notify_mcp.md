@@ -17,7 +17,7 @@ Standalone local MCP server and CLI for notifications and broadcasts through Tel
 - `PROJECT_ROOT` (Variant C config root): Linux `$XDG_CONFIG_HOME/notify-mcp` or `~/.config/notify-mcp`; Windows `%APPDATA%\notify-mcp`.
 - `DATA_DIR`: Linux `$XDG_DATA_HOME/notify-mcp` or `~/.local/share/notify-mcp`; Windows `%LOCALAPPDATA%\notify-mcp`; holds immutable `versions/<sha>/` and the atomic `current` pointer.
 - `STATE_DIR`: Linux `$XDG_STATE_HOME/notify-mcp` or `~/.local/state/notify-mcp`; Windows `%LOCALAPPDATA%\notify-mcp\state`; holds `state.json`, journals, update state, previews and sent state.
-- Application settings: `PROJECT_ROOT/config/config.ini` with the canonical `config/config.ini.example`; legacy `PROJECT_ROOT/config.json` remains readable for migration. Secrets: `secrets/` files with mode `0600` or `.env`/environment variables; never in client configuration, logs or tool output.
+- Application settings: `PROJECT_ROOT/config/config.ini` with the canonical numbered channel instances `<type>-NN` (`mail-01`..`mail-99`, `telegram-01`..`telegram-99`, `bitrix24-01`..`bitrix24-99`, `firefox-01`..`firefox-99`), persistent `[counters]` sections, and no legacy unnumbered channel sections. Secrets: `secrets/` files with mode `0600`, provisioned through `notify-mcp secret --set <channel>` (hidden double entry or `--empty` for manual filling), never in client configuration, logs or tool output.
 - Address book and templates remain structured domain data under `PROJECT_ROOT`: `directory/{recipients,targets,lists}/*.json`, `templates/<id>.json`.
 - Stable launchers: `~/.local/bin/notify-mcp` (Linux), `%USERPROFILE%\.local\bin\notify-mcp.cmd` plus `DATA_DIR\launcher.py` (Windows); the `.cmd` file is ASCII and calls the recorded Python interpreter.
 

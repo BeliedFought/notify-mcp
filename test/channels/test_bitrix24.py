@@ -81,7 +81,7 @@ class Bitrix24TestBase(unittest.TestCase):
             os.chmod(self.webhook_file, 0o600)
         self.config = {
             "channels": {
-                "bitrix24": {
+                "bitrix24-01": {
                     "enabled": True,
                     "webhook_file": "secrets/bitrix24-webhook",
                     "rate_limit_per_sec": 1.0,
@@ -103,9 +103,9 @@ class Bitrix24TestBase(unittest.TestCase):
         return resolve_attachments([str(path)])[0]
 
     def config_with(self, **overrides) -> dict:
-        settings = {**self.config["channels"]["bitrix24"], **overrides}
+        settings = {**self.config["channels"]["bitrix24-01"], **overrides}
         settings = {key: value for key, value in settings.items() if value is not _DROP}
-        return {"channels": {"bitrix24": settings}}
+        return {"channels": {"bitrix24-01": settings}}
 
     def send_with_fake_rest(
         self,
@@ -132,7 +132,7 @@ class Bitrix24TestBase(unittest.TestCase):
             "src.channels.bitrix24.rest_call", side_effect=fake_rest
         ):
             result = self.channel.send(
-                address or {"channel": "bitrix24", "user_id": "42"},
+                address or {"channel": "bitrix24-01", "user_id": "42"},
                 message,
                 self.config if config is None else config,
                 self.root,
@@ -145,8 +145,8 @@ _DROP = object()
 
 class Bitrix24ContractTest(Bitrix24TestBase):
     def test_name(self):
-        self.assertEqual(self.channel.name, "bitrix24")
-        self.assertEqual(channels.get_channel("bitrix24").name, "bitrix24")
+        self.assertEqual(self.channel.name, "bitrix24-01")
+        self.assertEqual(channels.get_channel("bitrix24-01").name, "bitrix24-01")
 
     def test_capabilities(self):
         self.assertEqual(
@@ -177,7 +177,7 @@ class Bitrix24ContractTest(Bitrix24TestBase):
 
     def test_validate_address(self):
         for address in (
-            {"channel": "bitrix24", "user_id": "42", "active": True},
+            {"channel": "bitrix24-01", "user_id": "42", "active": True},
             {"user_id": "1"},
             {"user_id": " 7 "},
         ):
@@ -202,8 +202,8 @@ class Bitrix24ContractTest(Bitrix24TestBase):
 
     def test_validate_target(self):
         for target in (
-            {"channel": "bitrix24", "kind": "chat", "dialog_id": "chat123"},
-            {"channel": "bitrix24", "kind": "channel", "dialog_id": "channel456"},
+            {"channel": "bitrix24-01", "kind": "chat", "dialog_id": "chat123"},
+            {"channel": "bitrix24-01", "kind": "channel", "dialog_id": "channel456"},
             {"kind": "chat", "dialog_id": " 9 "},
         ):
             with self.subTest(target=target):
@@ -244,7 +244,7 @@ class Bitrix24ContractTest(Bitrix24TestBase):
         for config in (
             {},
             {"channels": {}},
-            {"channels": {"bitrix24": "nope"}},
+            {"channels": {"bitrix24-01": "nope"}},
         ):
             with self.subTest(config=config):
                 self.assertIsNotNone(
@@ -304,14 +304,14 @@ class Bitrix24ContractTest(Bitrix24TestBase):
     def test_configuration_problem_env_webhook_override(self):
         config = self.config_with(webhook_file="secrets/missing")
         with mock.patch.dict(
-            os.environ, {"NOTIFY_MCP_BITRIX24_WEBHOOK": self.webhook}
+            os.environ, {"NOTIFY_MCP_BITRIX24_01_WEBHOOK": self.webhook}
         ):
             self.assertIsNone(
                 self.channel.configuration_problem(config, self.root)
             )
         with mock.patch.dict(
             os.environ,
-            {"NOTIFY_MCP_BITRIX24_WEBHOOK": "http://portal.example/rest/token/"},
+            {"NOTIFY_MCP_BITRIX24_01_WEBHOOK": "http://portal.example/rest/token/"},
         ):
             problem = self.channel.configuration_problem(config, self.root)
             self.assertIsNotNone(problem)
@@ -524,11 +524,11 @@ class Bitrix24SendTest(Bitrix24TestBase):
         result, calls = self.send_with_fake_rest(
             [{"result": {"MESSAGE_ID": 456}}],
             OutboundMessage(text="hello world"),
-            address={"channel": "bitrix24", "user_id": "42"},
+            address={"channel": "bitrix24-01", "user_id": "42"},
         )
         self.assertIsInstance(result, DeliveryResult)
-        self.assertEqual(result.channel, "bitrix24")
-        self.assertEqual(result.destination, "bitrix24:user:42")
+        self.assertEqual(result.channel, "bitrix24-01")
+        self.assertEqual(result.destination, "bitrix24-01:user:42")
         self.assertEqual(result.status, "ok")
         self.assertEqual(result.detail, "")
         self.assertEqual(result.message_ids, ["456"])
@@ -558,12 +558,12 @@ class Bitrix24SendTest(Bitrix24TestBase):
                     [{"result": {"MESSAGE_ID": "10"}}],
                     OutboundMessage(text="hello"),
                     address={
-                        "channel": "bitrix24",
+                        "channel": "bitrix24-01",
                         "kind": kind,
                         "dialog_id": dialog_id,
                     },
                 )
-                self.assertEqual(result.destination, f"bitrix24:{kind}:{dialog_id}")
+                self.assertEqual(result.destination, f"bitrix24-01:{kind}:{dialog_id}")
                 self.assertEqual(len(calls), 1)
                 payload = calls[0][2]
                 self.assertEqual(
@@ -575,9 +575,9 @@ class Bitrix24SendTest(Bitrix24TestBase):
         result, calls = self.send_with_fake_rest(
             [{"result": {"MESSAGE_ID": "1"}}],
             OutboundMessage(text="hello"),
-            address={"channel": "bitrix24", "user_id": " 42 "},
+            address={"channel": "bitrix24-01", "user_id": " 42 "},
         )
-        self.assertEqual(result.destination, "bitrix24:user:42")
+        self.assertEqual(result.destination, "bitrix24-01:user:42")
         self.assertEqual(calls[0][2]["DIALOG_ID"], "42")
 
     def test_uses_env_webhook_override_and_rate_limit(self):
@@ -585,7 +585,7 @@ class Bitrix24SendTest(Bitrix24TestBase):
             webhook_file="secrets/missing", rate_limit_per_sec=2.5
         )
         with mock.patch.dict(
-            os.environ, {"NOTIFY_MCP_BITRIX24_WEBHOOK": self.webhook}
+            os.environ, {"NOTIFY_MCP_BITRIX24_01_WEBHOOK": self.webhook}
         ):
             result, calls = self.send_with_fake_rest(
                 [{"result": {"MESSAGE_ID": "1"}}],
@@ -615,7 +615,7 @@ class Bitrix24SendTest(Bitrix24TestBase):
                 ):
                     with self.assertRaises(ChannelError) as ctx:
                         self.channel.send(
-                            {"channel": "bitrix24", "user_id": "42"},
+                            {"channel": "bitrix24-01", "user_id": "42"},
                             OutboundMessage(text="hello"),
                             self.config_with(rate_limit_per_sec=value),
                             self.root,
@@ -684,7 +684,7 @@ class Bitrix24SendTest(Bitrix24TestBase):
                 ) as rest:
                     with self.assertRaises(ChannelError) as ctx:
                         self.channel.send(
-                            {"channel": "bitrix24", "user_id": "42"},
+                            {"channel": "bitrix24-01", "user_id": "42"},
                             OutboundMessage(
                                 text="hello", attachments=[attachment]
                             ),
@@ -705,7 +705,7 @@ class Bitrix24SendTest(Bitrix24TestBase):
         with mock.patch("src.channels.bitrix24.rest_call") as rest:
             with self.assertRaises(ChannelError) as ctx:
                 self.channel.send(
-                    {"channel": "bitrix24", "user_id": "42"},
+                    {"channel": "bitrix24-01", "user_id": "42"},
                     OutboundMessage(text="hello", attachments=[attachment]),
                     self.config,
                     self.root,
@@ -721,7 +721,7 @@ class Bitrix24SendTest(Bitrix24TestBase):
         ) as rest:
             with self.assertRaises(ChannelError) as ctx:
                 self.channel.send(
-                    {"channel": "bitrix24", "user_id": "42"},
+                    {"channel": "bitrix24-01", "user_id": "42"},
                     OutboundMessage(text="hello", attachments=[attachment]),
                     self.config,
                     self.root,
@@ -742,7 +742,7 @@ class Bitrix24SendTest(Bitrix24TestBase):
         with mock.patch("src.channels.bitrix24.rest_call") as rest:
             with self.assertRaises(ChannelError) as ctx:
                 self.channel.send(
-                    {"channel": "bitrix24", "user_id": ""},
+                    {"channel": "bitrix24-01", "user_id": ""},
                     OutboundMessage(text="hello"),
                     self.config,
                     self.root,
@@ -754,7 +754,7 @@ class Bitrix24SendTest(Bitrix24TestBase):
         with mock.patch("src.channels.bitrix24.rest_call") as rest:
             with self.assertRaises(ChannelError) as ctx:
                 self.channel.send(
-                    {"channel": "bitrix24", "kind": "user", "dialog_id": "1"},
+                    {"channel": "bitrix24-01", "kind": "user", "dialog_id": "1"},
                     OutboundMessage(text="hello"),
                     self.config,
                     self.root,
@@ -766,7 +766,7 @@ class Bitrix24SendTest(Bitrix24TestBase):
         with mock.patch("src.channels.bitrix24.rest_call") as rest:
             with self.assertRaises(ChannelError) as ctx:
                 self.channel.send(
-                    {"channel": "bitrix24", "user_id": "42"},
+                    {"channel": "bitrix24-01", "user_id": "42"},
                     OutboundMessage(text="hello"),
                     self.config_with(enabled=False),
                     self.root,
@@ -778,7 +778,7 @@ class Bitrix24SendTest(Bitrix24TestBase):
         with mock.patch("src.channels.bitrix24.rest_call") as rest:
             with self.assertRaises(ChannelError) as ctx:
                 self.channel.send(
-                    {"channel": "bitrix24", "user_id": "42"},
+                    {"channel": "bitrix24-01", "user_id": "42"},
                     OutboundMessage(text="hello"),
                     self.config_with(webhook_file="secrets/missing"),
                     self.root,
@@ -796,7 +796,7 @@ class Bitrix24SendTest(Bitrix24TestBase):
         ):
             with self.assertRaises(ChannelError) as ctx:
                 self.channel.send(
-                    {"channel": "bitrix24", "user_id": "42"},
+                    {"channel": "bitrix24-01", "user_id": "42"},
                     OutboundMessage(text="hello"),
                     self.config,
                     self.root,

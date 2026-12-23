@@ -64,19 +64,19 @@ class DataclassContractTest(unittest.TestCase):
 
     def test_destination_defaults(self):
         destination = Destination(
-            channel="telegram",
+            channel="telegram-01",
             address={"chat_id": "1"},
-            label="telegram:1",
+            label="telegram-01:1",
         )
-        self.assertEqual(destination.channel, "telegram")
+        self.assertEqual(destination.channel, "telegram-01")
         self.assertEqual(destination.address, {"chat_id": "1"})
-        self.assertEqual(destination.label, "telegram:1")
+        self.assertEqual(destination.label, "telegram-01:1")
         self.assertIsNone(destination.recipient_id)
         self.assertEqual(destination.recipient_name, "")
         full = Destination(
-            channel="mail",
+            channel="mail-01",
             address={"address": "a@example.com"},
-            label="mail:a@example.com",
+            label="mail-01:a@example.com",
             recipient_id="owner",
             recipient_name="Owner",
         )
@@ -85,18 +85,18 @@ class DataclassContractTest(unittest.TestCase):
 
     def test_delivery_result_defaults(self):
         result = DeliveryResult(
-            channel="telegram",
-            destination="telegram:1",
+            channel="telegram-01",
+            destination="telegram-01:1",
             status="ok",
         )
-        self.assertEqual(result.channel, "telegram")
-        self.assertEqual(result.destination, "telegram:1")
+        self.assertEqual(result.channel, "telegram-01")
+        self.assertEqual(result.destination, "telegram-01:1")
         self.assertEqual(result.status, "ok")
         self.assertEqual(result.detail, "")
         self.assertEqual(result.message_ids, [])
         full = DeliveryResult(
-            channel="telegram",
-            destination="telegram:1",
+            channel="telegram-01",
+            destination="telegram-01:1",
             status="failed",
             detail="boom",
             message_ids=["1"],
@@ -123,7 +123,7 @@ class RegistryTest(unittest.TestCase):
             os.chmod(token_file, 0o600)
         self.config = {
             "channels": {
-                "telegram": {
+                "telegram-01": {
                     "enabled": True,
                     "token_file": "secrets/telegram-token",
                 }
@@ -136,12 +136,12 @@ class RegistryTest(unittest.TestCase):
     def test_channel_names(self):
         self.assertEqual(
             channels.CHANNEL_NAMES,
-            ("telegram", "mail", "bitrix24", "firefox"),
+            ("telegram-01", "mail-01", "bitrix24-01", "firefox-01"),
         )
 
     def test_get_channel_telegram(self):
-        adapter = channels.get_channel("telegram")
-        self.assertEqual(adapter.name, "telegram")
+        adapter = channels.get_channel("telegram-01")
+        self.assertEqual(adapter.name, "telegram-01")
         self.assertTrue(callable(adapter.capabilities))
         self.assertTrue(callable(adapter.limits))
         self.assertTrue(callable(adapter.configuration_problem))
@@ -163,7 +163,7 @@ class RegistryTest(unittest.TestCase):
             self.assertIn("ghost", str(ctx.exception))
 
     def test_wrappers_delegate_to_telegram(self):
-        caps = channels.channel_capabilities("telegram")
+        caps = channels.channel_capabilities("telegram-01")
         self.assertEqual(
             caps,
             Capabilities(
@@ -173,55 +173,55 @@ class RegistryTest(unittest.TestCase):
                 url=False,
             ),
         )
-        limits = channels.channel_limits("telegram", self.config, self.root)
+        limits = channels.channel_limits("telegram-01", self.config, self.root)
         self.assertEqual(limits.max_file_bytes, 50 * 1024 * 1024)
         self.assertEqual(limits.max_total_bytes, 50 * 1024 * 1024)
         self.assertIsNone(
-            channels.channel_configuration_problem("telegram", self.config, self.root)
+            channels.channel_configuration_problem("telegram-01", self.config, self.root)
         )
         self.assertEqual(
             channels.validate_address(
-                "telegram", {"channel": "telegram", "chat_id": "123"}
+                "telegram-01", {"channel": "telegram-01", "chat_id": "123"}
             ),
             [],
         )
         self.assertTrue(
-            channels.validate_address("telegram", {"chat_id": ""})
+            channels.validate_address("telegram-01", {"chat_id": ""})
         )
         self.assertEqual(
             channels.validate_target(
-                "telegram",
-                {"channel": "telegram", "kind": "channel", "chat_id": "-100"},
+                "telegram-01",
+                {"channel": "telegram-01", "kind": "channel", "chat_id": "-100"},
             ),
             [],
         )
         self.assertTrue(
             channels.validate_target(
-                "telegram", {"kind": "group", "chat_id": "-100"}
+                "telegram-01", {"kind": "group", "chat_id": "-100"}
             )
         )
 
     def test_wrappers_delegate_to_mail(self):
-        caps = channels.channel_capabilities("mail")
+        caps = channels.channel_capabilities("mail-01")
         self.assertTrue(caps.subject)
         self.assertTrue(caps.attachments)
-        limits = channels.channel_limits("mail", self.config, self.root)
+        limits = channels.channel_limits("mail-01", self.config, self.root)
         self.assertEqual(limits.max_file_bytes, 25 * 1024 * 1024)
         self.assertEqual(limits.max_total_bytes, 25 * 1024 * 1024)
         self.assertEqual(
             channels.validate_address(
-                "mail", {"channel": "mail", "address": "owner@example.com"}
+                "mail-01", {"channel": "mail-01", "address": "owner@example.com"}
             ),
             [],
         )
         self.assertTrue(
-            channels.validate_address("mail", {"channel": "mail", "address": ""})
+            channels.validate_address("mail-01", {"channel": "mail-01", "address": ""})
         )
         self.assertEqual(
             channels.validate_target(
-                "mail",
+                "mail-01",
                 {
-                    "channel": "mail",
+                    "channel": "mail-01",
                     "kind": "mailbox",
                     "address": "owner@example.com",
                 },
@@ -230,61 +230,61 @@ class RegistryTest(unittest.TestCase):
         )
         self.assertTrue(
             channels.validate_target(
-                "mail",
-                {"channel": "mail", "kind": "chat", "address": "owner@example.com"},
+                "mail-01",
+                {"channel": "mail-01", "kind": "chat", "address": "owner@example.com"},
             )
         )
 
     def test_wrappers_delegate_to_bitrix24(self):
-        caps = channels.channel_capabilities("bitrix24")
+        caps = channels.channel_capabilities("bitrix24-01")
         self.assertFalse(caps.subject)
         self.assertTrue(caps.attachments)
         self.assertEqual(caps.formatting, "plain")
-        limits = channels.channel_limits("bitrix24", self.config, self.root)
+        limits = channels.channel_limits("bitrix24-01", self.config, self.root)
         self.assertEqual(limits.max_file_bytes, 20 * 1024 * 1024)
         self.assertEqual(limits.max_total_bytes, 20 * 1024 * 1024)
         self.assertEqual(
             channels.validate_address(
-                "bitrix24", {"channel": "bitrix24", "user_id": "42"}
+                "bitrix24-01", {"channel": "bitrix24-01", "user_id": "42"}
             ),
             [],
         )
         self.assertTrue(
-            channels.validate_address("bitrix24", {"channel": "bitrix24", "user_id": ""})
+            channels.validate_address("bitrix24-01", {"channel": "bitrix24-01", "user_id": ""})
         )
         self.assertEqual(
             channels.validate_target(
-                "bitrix24",
-                {"channel": "bitrix24", "kind": "chat", "dialog_id": "chat1"},
+                "bitrix24-01",
+                {"channel": "bitrix24-01", "kind": "chat", "dialog_id": "chat1"},
             ),
             [],
         )
         self.assertTrue(
             channels.validate_target(
-                "bitrix24", {"kind": "user", "dialog_id": "1"}
+                "bitrix24-01", {"kind": "user", "dialog_id": "1"}
             )
         )
 
     def test_wrappers_delegate_to_firefox(self):
-        caps = channels.channel_capabilities("firefox")
+        caps = channels.channel_capabilities("firefox-01")
         self.assertFalse(caps.subject)
         self.assertFalse(caps.attachments)
         self.assertTrue(caps.url)
         self.assertEqual(caps.formatting, "plain")
-        limits = channels.channel_limits("firefox", self.config, self.root)
+        limits = channels.channel_limits("firefox-01", self.config, self.root)
         self.assertEqual(limits.max_file_bytes, 0)
         self.assertEqual(limits.max_total_bytes, 0)
         self.assertEqual(
             channels.validate_address(
-                "firefox", {"channel": "firefox", "path": "x"}
+                "firefox-01", {"channel": "firefox-01", "path": "x"}
             ),
             ["firefox channel accepts targets only"],
         )
         self.assertEqual(
             channels.validate_target(
-                "firefox",
+                "firefox-01",
                 {
-                    "channel": "firefox",
+                    "channel": "firefox-01",
                     "kind": "folder",
                     "profile": "default",
                     "root": "toolbar",
@@ -295,7 +295,7 @@ class RegistryTest(unittest.TestCase):
         )
         self.assertTrue(
             channels.validate_target(
-                "firefox", {"channel": "firefox", "kind": "chat"}
+                "firefox-01", {"channel": "firefox-01", "kind": "chat"}
             )
         )
 
@@ -311,32 +311,31 @@ class RegistryTest(unittest.TestCase):
                 with self.assertRaises(ChannelError):
                     call()
 
-    def test_validation_without_adapter_is_empty(self):
-        # Directory loading keeps working for channels whose adapter is absent.
+    def test_validation_unknown_channel_is_rejected(self):
         self.assertEqual(
             channels.validate_address(
                 "custom", {"channel": "custom", "address": "owner@example.com"}
             ),
-            [],
+            ["unknown channel: custom"],
         )
         self.assertEqual(
             channels.validate_target(
                 "custom", {"channel": "custom", "kind": "x"}
             ),
-            [],
+            ["unknown channel: custom"],
         )
 
     def test_configuration_problem_reports_missing_secret_without_value(self):
         config = {
             "channels": {
-                "telegram": {
+                "telegram-01": {
                     "enabled": True,
                     "token_file": "secrets/missing-token",
                 }
             }
         }
         problem = channels.channel_configuration_problem(
-            "telegram", config, self.root
+            "telegram-01", config, self.root
         )
         self.assertIsNotNone(problem)
         self.assertIn("missing-token", problem)

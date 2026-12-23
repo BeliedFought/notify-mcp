@@ -39,9 +39,9 @@ class CliParserTest(unittest.TestCase):
                 "--var",
                 "b=x=y",
                 "--channel",
-                "mail",
+                "mail-01",
                 "--channel",
-                "telegram",
+                "telegram-01",
                 "--attach",
                 "/tmp/one.txt",
                 "--attach",
@@ -55,7 +55,7 @@ class CliParserTest(unittest.TestCase):
         self.assertEqual(args.url, "https://example.com")
         self.assertEqual(args.template, "welcome")
         self.assertEqual(args.var_pairs, [("a", "1"), ("b", "x=y")])
-        self.assertEqual(args.channels, ["mail", "telegram"])
+        self.assertEqual(args.channels, ["mail-01", "telegram-01"])
         self.assertEqual(args.attachments, ["/tmp/one.txt", "/tmp/two.txt"])
 
     def test_broadcast_subcommands(self):
@@ -184,10 +184,7 @@ class CliCommandTest(unittest.TestCase):
         rc, out, _ = self.run_cli(["list-channels"])
         self.assertEqual(rc, 0)
         payload = json.loads(out)
-        self.assertEqual(
-            [item["name"] for item in payload["channels"]],
-            ["telegram", "mail", "bitrix24", "firefox"],
-        )
+        self.assertEqual(payload["channels"], [])
 
     def test_list_directory_outputs_json(self):
         rc, out, _ = self.run_cli(["list-directory"])
@@ -220,9 +217,9 @@ class CliCommandTest(unittest.TestCase):
                     "--var",
                     "b=x=y",
                     "--channel",
-                    "mail",
+                    "mail-01",
                     "--channel",
-                    "telegram",
+                    "telegram-01",
                     "--attach",
                     "/tmp/one.txt",
                 ]
@@ -236,7 +233,7 @@ class CliCommandTest(unittest.TestCase):
             url="https://example.com",
             template="welcome",
             variables={"a": "1", "b": "x=y"},
-            channels=["mail", "telegram"],
+            channels=["mail-01", "telegram-01"],
             attachments=["/tmp/one.txt"],
         )
 

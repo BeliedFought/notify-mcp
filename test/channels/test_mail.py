@@ -76,7 +76,7 @@ class MailTestBase(unittest.TestCase):
             os.chmod(self.password_file, 0o600)
         self.config = {
             "channels": {
-                "mail": {
+                "mail-01": {
                     "enabled": True,
                     "host": "smtp.yandex.ru",
                     "port": 465,
@@ -113,7 +113,7 @@ class MailTestBase(unittest.TestCase):
 
         with mock.patch("smtplib.SMTP_SSL", side_effect=factory):
             result = self.channel.send(
-                address or {"channel": "mail", "address": "owner@yandex.ru"},
+                address or {"channel": "mail-01", "address": "owner@yandex.ru"},
                 message,
                 self.config if config is None else config,
                 self.root,
@@ -124,8 +124,8 @@ class MailTestBase(unittest.TestCase):
 
 class MailContractTest(MailTestBase):
     def test_name(self):
-        self.assertEqual(self.channel.name, "mail")
-        self.assertEqual(channels.get_channel("mail").name, "mail")
+        self.assertEqual(self.channel.name, "mail-01")
+        self.assertEqual(channels.get_channel("mail-01").name, "mail-01")
 
     def test_capabilities(self):
         self.assertEqual(
@@ -156,7 +156,7 @@ class MailContractTest(MailTestBase):
 
     def test_validate_address(self):
         for address in (
-            {"channel": "mail", "address": "owner@yandex.ru", "active": True},
+            {"channel": "mail-01", "address": "owner@yandex.ru", "active": True},
             {"address": "a.b+tag@example.com"},
             {"address": "user@sub.example.com"},
         ):
@@ -194,7 +194,7 @@ class MailContractTest(MailTestBase):
 
     def test_validate_target(self):
         valid = {
-            "channel": "mail",
+            "channel": "mail-01",
             "kind": "mailbox",
             "address": "owner@yandex.ru",
             "name": "Owner",
@@ -226,7 +226,7 @@ class MailContractTest(MailTestBase):
         for config in (
             {},
             {"channels": {}},
-            {"channels": {"mail": "nope"}},
+            {"channels": {"mail-01": "nope"}},
         ):
             with self.subTest(config=config):
                 self.assertIsNotNone(
@@ -236,8 +236,8 @@ class MailContractTest(MailTestBase):
     def test_configuration_problem_disabled_channel(self):
         config = {
             "channels": {
-                "mail": {
-                    **self.config["channels"]["mail"],
+                "mail-01": {
+                    **self.config["channels"]["mail-01"],
                     "enabled": False,
                 }
             }
@@ -268,8 +268,8 @@ class MailContractTest(MailTestBase):
         ]
         for override, fragment in cases:
             with self.subTest(override=override):
-                settings = {**self.config["channels"]["mail"], **override}
-                config = {"channels": {"mail": settings}}
+                settings = {**self.config["channels"]["mail-01"], **override}
+                config = {"channels": {"mail-01": settings}}
                 problem = self.channel.configuration_problem(config, self.root)
                 self.assertIsNotNone(problem)
                 self.assertIn(fragment, problem)
@@ -278,9 +278,9 @@ class MailContractTest(MailTestBase):
     def test_configuration_problem_missing_port_and_security(self):
         for key in ("port", "security"):
             with self.subTest(key=key):
-                settings = dict(self.config["channels"]["mail"])
+                settings = dict(self.config["channels"]["mail-01"])
                 del settings[key]
-                config = {"channels": {"mail": settings}}
+                config = {"channels": {"mail-01": settings}}
                 problem = self.channel.configuration_problem(config, self.root)
                 self.assertIsNotNone(problem)
                 self.assertIn(key, problem)
@@ -288,8 +288,8 @@ class MailContractTest(MailTestBase):
     def test_configuration_problem_missing_secret(self):
         config = {
             "channels": {
-                "mail": {
-                    **self.config["channels"]["mail"],
+                "mail-01": {
+                    **self.config["channels"]["mail-01"],
                     "password_file": "secrets/missing",
                 }
             }
@@ -317,14 +317,14 @@ class MailContractTest(MailTestBase):
     def test_configuration_problem_env_password_override(self):
         config = {
             "channels": {
-                "mail": {
-                    **self.config["channels"]["mail"],
+                "mail-01": {
+                    **self.config["channels"]["mail-01"],
                     "password_file": "secrets/missing",
                 }
             }
         }
         with mock.patch.dict(
-            os.environ, {"NOTIFY_MCP_YANDEX_PASSWORD": "env-password"}
+            os.environ, {"NOTIFY_MCP_MAIL_01_PASSWORD": "env-password"}
         ):
             self.assertIsNone(
                 self.channel.configuration_problem(config, self.root)
@@ -337,8 +337,8 @@ class MailSendTest(MailTestBase):
             OutboundMessage(text="hello world", subject="Отчет по проекту")
         )
         self.assertIsInstance(result, DeliveryResult)
-        self.assertEqual(result.channel, "mail")
-        self.assertEqual(result.destination, "mail:owner@yandex.ru")
+        self.assertEqual(result.channel, "mail-01")
+        self.assertEqual(result.destination, "mail-01:owner@yandex.ru")
         self.assertEqual(result.status, "ok")
         self.assertEqual(result.detail, "")
         self.assertEqual(result.message_ids, [])
@@ -374,9 +374,9 @@ class MailSendTest(MailTestBase):
                 subject="Тема письма",
                 attachments=[text_attachment, binary_attachment],
             ),
-            address={"channel": "mail", "address": "recipient@example.com"},
+            address={"channel": "mail-01", "address": "recipient@example.com"},
         )
-        self.assertEqual(result.destination, "mail:recipient@example.com")
+        self.assertEqual(result.destination, "mail-01:recipient@example.com")
         message, from_addr, to_addrs = smtp.sent[0]
         self.assertEqual(from_addr, "owner@yandex.ru")
         self.assertEqual(to_addrs, ["recipient@example.com"])
@@ -453,7 +453,7 @@ class MailSendTest(MailTestBase):
         with mock.patch("smtplib.SMTP_SSL") as smtp_class:
             with self.assertRaises(ChannelError) as ctx:
                 self.channel.send(
-                    {"channel": "mail", "address": "owner@yandex.ru"},
+                    {"channel": "mail-01", "address": "owner@yandex.ru"},
                     OutboundMessage(text="hello", attachments=[attachment]),
                     self.config,
                     self.root,
@@ -465,7 +465,7 @@ class MailSendTest(MailTestBase):
         with mock.patch("smtplib.SMTP_SSL") as smtp_class:
             with self.assertRaises(ChannelError) as ctx:
                 self.channel.send(
-                    {"channel": "mail", "address": "Owner <owner@yandex.ru>"},
+                    {"channel": "mail-01", "address": "Owner <owner@yandex.ru>"},
                     OutboundMessage(text="hello"),
                     self.config,
                     self.root,
@@ -476,8 +476,8 @@ class MailSendTest(MailTestBase):
     def test_missing_secret_raises_channel_error_without_smtp(self):
         config = {
             "channels": {
-                "mail": {
-                    **self.config["channels"]["mail"],
+                "mail-01": {
+                    **self.config["channels"]["mail-01"],
                     "password_file": "secrets/missing",
                 }
             }
@@ -485,7 +485,7 @@ class MailSendTest(MailTestBase):
         with mock.patch("smtplib.SMTP_SSL") as smtp_class:
             with self.assertRaises(ChannelError) as ctx:
                 self.channel.send(
-                    {"channel": "mail", "address": "owner@yandex.ru"},
+                    {"channel": "mail-01", "address": "owner@yandex.ru"},
                     OutboundMessage(text="hello"),
                     config,
                     self.root,
@@ -504,7 +504,7 @@ class MailSendTest(MailTestBase):
                 with mock.patch("smtplib.SMTP_SSL") as smtp_class:
                     with self.assertRaises(ChannelError) as ctx:
                         self.channel.send(
-                            {"channel": "mail", "address": "owner@yandex.ru"},
+                            {"channel": "mail-01", "address": "owner@yandex.ru"},
                             OutboundMessage(text="body", subject=subject),
                             self.config,
                             self.root,
@@ -515,8 +515,8 @@ class MailSendTest(MailTestBase):
     def test_from_header_injection_rejected(self):
         config = {
             "channels": {
-                "mail": {
-                    **self.config["channels"]["mail"],
+                "mail-01": {
+                    **self.config["channels"]["mail-01"],
                     "from": "owner@yandex.ru\r\nBcc: evil@example.com",
                 }
             }
@@ -524,7 +524,7 @@ class MailSendTest(MailTestBase):
         with mock.patch("smtplib.SMTP_SSL") as smtp_class:
             with self.assertRaises(ChannelError) as ctx:
                 self.channel.send(
-                    {"channel": "mail", "address": "owner@yandex.ru"},
+                    {"channel": "mail-01", "address": "owner@yandex.ru"},
                     OutboundMessage(text="body"),
                     config,
                     self.root,
@@ -537,7 +537,7 @@ class MailSendTest(MailTestBase):
             with self.assertRaises(ChannelError):
                 self.channel.send(
                     {
-                        "channel": "mail",
+                        "channel": "mail-01",
                         "address": "owner@yandex.ru\r\nBcc: evil@example.com",
                     },
                     OutboundMessage(text="body"),
@@ -561,7 +561,7 @@ class MailErrorRedactionTest(MailTestBase):
         with mock.patch("smtplib.SMTP_SSL", side_effect=factory):
             with self.assertRaises(ChannelError) as ctx:
                 self.channel.send(
-                    {"channel": "mail", "address": "owner@yandex.ru"},
+                    {"channel": "mail-01", "address": "owner@yandex.ru"},
                     OutboundMessage(text="hello"),
                     self.config,
                     self.root,
@@ -607,7 +607,7 @@ class MailErrorRedactionTest(MailTestBase):
         ):
             with self.assertRaises(ChannelError) as ctx:
                 self.channel.send(
-                    {"channel": "mail", "address": "owner@yandex.ru"},
+                    {"channel": "mail-01", "address": "owner@yandex.ru"},
                     OutboundMessage(text="hello"),
                     self.config,
                     self.root,

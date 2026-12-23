@@ -25,6 +25,7 @@ Tagging this file or changing code in a covered area means: pick the suites from
 | `core/test_journal.py` | JSONL event journal append and read | Changes to `src/journal.py` |
 | `core/test_mcp_server.py` | MCP stdio JSON-RPC handshake, tools, schemas, errors and UTF-8 | Changes to `src/mcp_server.py`, tool contract |
 | `core/test_paths_config.py` | Variant C paths, `config.ini` parsing, legacy JSON fallback and secret resolution | Changes to `src/paths.py`, `src/config.py`, secret handling |
+| `core/test_secret_setup.py` | Numbered channel schema, counters, secret provisioning CLI/API and setup wizard | Changes to `src/config.py`, `src/secret_store.py`, `src/setup_wizard.py` |
 | `core/test_service_send.py` | Direct send routing, channel selection, templates and validation | Changes to `src/service.py` send paths |
 | `core/test_templates.py` | Template loading, variables and rendering | Changes to `src/templates.py` |
 

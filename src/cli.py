@@ -9,7 +9,7 @@ import os
 import sys
 from typing import Any
 
-from . import __version__, config, directory, mcp_server, paths, service
+from . import __version__, config, directory, mcp_server, paths, secret_store, service, setup_wizard
 from .service import ServiceError
 
 
@@ -167,6 +167,39 @@ def _build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("mcp", help="run the MCP stdio server")
 
+    secret_parser = sub.add_parser(
+        "secret", help="set, inspect or clear channel secret files"
+    )
+    secret_group = secret_parser.add_mutually_exclusive_group(required=True)
+    secret_group.add_argument(
+        "--set", dest="set_channel", metavar="CHANNEL",
+        help="set one channel secret using hidden double entry",
+    )
+    secret_group.add_argument(
+        "--status", dest="status_channel", nargs="?", const="", metavar="CHANNEL",
+        help="show secret file path, mode and presence without the value",
+    )
+    secret_group.add_argument(
+        "--clear", dest="clear_channel", metavar="CHANNEL",
+        help="remove one channel secret file after confirmation",
+    )
+    secret_parser.add_argument(
+        "--empty", action="store_true",
+        help="create an empty 0600 secret file for manual filling",
+    )
+    secret_parser.add_argument(
+        "--yes", action="store_true",
+        help="confirm secret --clear without an interactive prompt",
+    )
+
+    setup_parser = sub.add_parser(
+        "setup", help="interactively create numbered channels, secrets and address book entries"
+    )
+    setup_parser.add_argument(
+        "--reset-config", action="store_true",
+        help="rewrite config.ini in the numbered schema before setup",
+    )
+
     update_parser = sub.add_parser("update", help="check for or install updates")
     update_mode = update_parser.add_mutually_exclusive_group()
     update_mode.add_argument("--check", action="store_true")
@@ -283,6 +316,39 @@ def _cmd_mcp() -> int:
     return mcp_server.serve()
 
 
+def _cmd_secret(args: argparse.Namespace) -> int:
+    root = paths.config_dir()
+    try:
+        if args.set_channel:
+            payload = secret_store.set_secret(root, args.set_channel, empty=args.empty)
+        elif args.clear_channel:
+            payload = secret_store.clear_secret(root, args.clear_channel, yes=args.yes)
+        else:
+            payload = secret_store.status(root, args.status_channel or None)
+    except (secret_store.SecretStoreError, config.ConfigError) as exc:
+        _print_json(_error_payload(exc))
+        return 2
+    _print_json(payload)
+    if args.clear_channel:
+        return 0 if payload.get("ok") else 1
+    if args.set_channel:
+        return 0 if payload.get("ok") else 1
+    return 0
+
+
+def _cmd_setup(args: argparse.Namespace) -> int:
+    try:
+        result = setup_wizard.run_setup(
+            paths.config_dir(), reset_config=args.reset_config
+        )
+    except (setup_wizard.SetupError, config.ConfigError,
+            secret_store.SecretStoreError) as exc:
+        _print_json(_error_payload(exc))
+        return 2
+    _print_json(result)
+    return 0 if result.get("ok") else 1
+
+
 def _cmd_update(args: argparse.Namespace) -> int:
     updater = _load_updater()
     if updater is None:
@@ -355,6 +421,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.broadcast_command == "send":
             return _cmd_broadcast_send(args)
         return 2
+    if args.command == "secret":
+        return _cmd_secret(args)
+    if args.command == "setup":
+        return _cmd_setup(args)
     if args.command == "mcp":
         return _cmd_mcp()
     if args.command == "update":
