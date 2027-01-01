@@ -23,7 +23,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 
-from agent_output import say
+from agent_output import say  # noqa: E402  # local helper, path set above
 
 TOOLS = {"git": "git", "python3": "python", "whoami": "coreutils", "hostname": "inetutils"}
 WRAPPER = Path.home() / ".local/bin/sudo-askpass.sh"
@@ -210,7 +210,10 @@ def _install_packages(packages: list[str], askpass: Path, skill: str) -> int:
         err("sudo is required to install packages")
         return 1
     if not override_row(skill):
-        err(f"{OVERRIDES} has no level 3 row for {skill} (expected `| {skill} | 3 |`); elevation refused")
+        err(
+            f"{OVERRIDES} has no level 3 row for {skill} (expected `| {skill} | 3 |`); "
+            "elevation refused"
+        )
         return 1
 
     if _attempted:
@@ -275,7 +278,11 @@ def ensure(skill: str, allow_install: bool = True) -> None:
             say("Preflight", f"prerequisites present for {skill}")
             return
         if secret_reason is not None:
-            say("Warning", f"{PASS_FILE} is unusable: {secret_reason}; nothing is installed, so this is a warning")
+            say(
+                "Warning",
+                f"{PASS_FILE} is unusable: {secret_reason}; nothing is installed, "
+                "so this is a warning",
+            )
         if askpass is None:
             say(
                 "Warning",
@@ -319,7 +326,10 @@ def ensure(skill: str, allow_install: bool = True) -> None:
         raise SystemExit(1)
 
     if not override_row(skill):
-        err(f"{OVERRIDES} has no level 3 row for {skill} (expected `| {skill} | 3 |`); elevation refused")
+        err(
+            f"{OVERRIDES} has no level 3 row for {skill} (expected `| {skill} | 3 |`); "
+            "elevation refused"
+        )
         err(f"manual command: {manual}")
         raise SystemExit(1)
 
@@ -331,7 +341,10 @@ def ensure(skill: str, allow_install: bool = True) -> None:
             err(f"manual command: {manual}")
             raise SystemExit(1) from None
         if not (askpass.is_file() and os.access(askpass, os.X_OK)):
-            err(f"{askpass} exists but is not executable; fix its mode to 0700 without overwriting it")
+            err(
+                f"{askpass} exists but is not executable; "
+                "fix its mode to 0700 without overwriting it"
+            )
             err(f"manual command: {manual}")
             raise SystemExit(1)
         if not wrapper_mode_ok(askpass):
@@ -343,7 +356,11 @@ def ensure(skill: str, allow_install: bool = True) -> None:
             raise SystemExit(1)
         say("Preflight", f"askpass wrapper ready at {askpass}")
 
-    say("Preflight", f"installing {', '.join(packages)} with one pacman call through the file askpass")
+    say(
+        "Preflight",
+        f"installing {', '.join(packages)} with one pacman call "
+        "through the file askpass",
+    )
     code = _install_packages(packages, askpass, skill)
     if code != 0:
         err(f"pacman exited with code {code}; the attempt is not retried")
@@ -379,11 +396,18 @@ def check_report() -> int:
     if secret_reason is None:
         say("Secret", f"valid ({PASS_FILE}, mode 0600)")
     else:
-        say("Warning", f"secret unusable: {secret_reason} ({PASS_FILE}); an install would stop here")
+        say(
+            "Warning",
+            f"secret unusable: {secret_reason} ({PASS_FILE}); an install would stop here",
+        )
 
     askpass = resolve_askpass()
     if askpass is None:
-        say("Warning", f"askpass none (SUDO_ASKPASS, {WRAPPER}, {PACKAGED}); an install would stop here")
+        say(
+            "Warning",
+            f"askpass none (SUDO_ASKPASS, {WRAPPER}, {PACKAGED}); "
+            "an install would stop here",
+        )
     else:
         say("Askpass", f"{askpass} (mode {wrapper_mode(askpass)})")
     if askpass != WRAPPER and WRAPPER.exists() and not wrapper_mode_ok(WRAPPER):
