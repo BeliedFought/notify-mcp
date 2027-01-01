@@ -121,6 +121,15 @@ class CategoryTests(unittest.TestCase):
         fm = "  category: diagnostics\n  category_name: Diagnostics\n"
         self.assertEqual(check_package.check_category(fm, Path("checkup-win")), 0)
 
+    def test_mismatched_second_segment_reports_without_crashing(self):
+        fm = "  category: cfg\n  category_name: Configuration\n"
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            errors = check_package.check_category(fm, Path("pg-skill-doctor"))
+        self.assertEqual(errors, 1)
+        self.assertIn("second segment of the directory name (skill)", out.getvalue())
+        self.assertIn("does not match metadata.category (cfg)", out.getvalue())
+
 
 VALID_FM = (
     "name: pg-valid\n"

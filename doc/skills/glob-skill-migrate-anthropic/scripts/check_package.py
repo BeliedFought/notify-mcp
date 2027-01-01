@@ -97,7 +97,7 @@ def check_category(fm: str, skill_dir: Path) -> int:
         segment = name_category(skill_dir.name, prefix)
         if segment != category:
             finding(
-                rel,
+                "category",
                 f"second segment of the directory name ({segment}) "
                 f"does not match metadata.category ({category})",
             )
