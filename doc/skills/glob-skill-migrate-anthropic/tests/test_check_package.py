@@ -327,6 +327,34 @@ class CyrillicPlaceholderTests(unittest.TestCase):
             self.assertEqual((checked, errors), (1, 0), out.getvalue())
 
 
+class ConcreteExtRefTests(unittest.TestCase):
+    """The foreign ext/ reference scan: only a path component ext/<name> counts."""
+
+    def walk_body(self, body: str) -> tuple[int, int, str]:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            skill = root / "doc" / "skills" / "pg-valid"
+            skill.mkdir(parents=True)
+            (skill / "SKILL.md").write_text("---\n" + VALID_FM + "---\n\n" + body, encoding="utf-8")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                checked, errors = check_all_skills.walk_skills(root)
+            return checked, errors, out.getvalue()
+
+    def test_hyphenated_local_name_and_mime_type_are_not_foreign_ext(self):
+        checked, errors, output = self.walk_body(
+            "Run `data/skills/cfg-disk-ext/scripts/apply.py` and read `text/plain`.\n"
+        )
+        self.assertEqual((checked, errors), (1, 0), output)
+
+    def test_real_ext_repository_reference_is_flagged(self):
+        checked, errors, output = self.walk_body(
+            "See `doc/skills/ext/other-repo/pg-tool/SKILL.md`.\n"
+        )
+        self.assertEqual((checked, errors), (1, 1), output)
+        self.assertIn("foreign repository", output)
+
+
 class HelperTests(unittest.TestCase):
     """check_package.py: byte-identical copies of the shared helpers (agent_output, preflight)."""
 

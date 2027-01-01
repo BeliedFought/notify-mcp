@@ -55,7 +55,9 @@ FLAT_SLUG_TO_LOCATION = {
     "hub_glob": "doc/skills/ root",
     "pr_glob": "doc/skills/<repo-name>/",
 }
-CONCRETE_EXT_RE = re.compile(r"ext/(?!<)(?!\{)[A-Za-z0-9_][A-Za-z0-9_-]*")
+CONCRETE_EXT_RE = re.compile(
+    r"(?<![A-Za-z0-9_-])ext/(?!<)(?!\{)[A-Za-z0-9_][A-Za-z0-9_-]*"
+)
 CYRILLIC_PLACEHOLDER_RE = re.compile(
     # angle brackets: <repo-name>, <dir-name>; a digit right after "<" is a
     # comparison in prose (a version pin like av<19), not a placeholder;
