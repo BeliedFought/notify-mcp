@@ -1056,8 +1056,19 @@ def load_manifest(path: Path) -> list[dict]:
     return load_manifest_text(path.read_text(encoding="utf-8"))
 
 
-def _resolve_locator(root: Path, repository: str, source: str, locator: str) -> str | None:
-    """Return an error text when a manifest locator does not resolve, else None."""
+def _resolve_locator(
+    root: Path,
+    repository: str,
+    source: str,
+    locator: str,
+    fallback_tag: str = "",
+) -> str | None:
+    """Return an error text when a manifest locator does not resolve, else None.
+
+    A plain locator points into the current tree; when the source changed or
+    disappeared after the migration, the manifest is a read-only import snapshot,
+    so the locator falls back to the same source at the migration tag.
+    """
     if not source or source == "-" or not locator or locator == "-":
         return None
     if not (root / ".git").exists():
@@ -1071,6 +1082,7 @@ def _resolve_locator(root: Path, repository: str, source: str, locator: str) -> 
         number, tag = locator.split("-", 1)[0], ""
     if not number.isdigit():
         return f"invalid locator {locator!r}"
+    problem: str | None = None
     if tag:
         result = subprocess.run(
             ["git", "-C", str(root), "show", f"{tag}:{source}"],
@@ -1083,17 +1095,32 @@ def _resolve_locator(root: Path, repository: str, source: str, locator: str) -> 
         if result.returncode != 0:
             return f"locator source {source!r} is not found at tag {tag!r}"
         line_count = len(result.stdout.splitlines())
+        if int(number) > line_count:
+            problem = f"locator line {number} exceeds {source!r} ({line_count} lines)"
     else:
         target = root / source
         if not target.is_file():
-            return f"locator source {source!r} does not exist"
-        try:
-            line_count = len(target.read_text(encoding="utf-8", errors="replace").splitlines())
-        except OSError:
-            return f"locator source {source!r} cannot be read"
-    if int(number) > line_count:
-        return f"locator line {number} exceeds {source!r} ({line_count} lines)"
-    return None
+            problem = f"locator source {source!r} does not exist"
+        else:
+            try:
+                line_count = len(target.read_text(encoding="utf-8", errors="replace").splitlines())
+            except OSError:
+                problem = f"locator source {source!r} cannot be read"
+            else:
+                if int(number) > line_count:
+                    problem = f"locator line {number} exceeds {source!r} ({line_count} lines)"
+    if problem and not tag and fallback_tag:
+        result = subprocess.run(
+            ["git", "-C", str(root), "show", f"{fallback_tag}:{source}"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+        if result.returncode == 0 and int(number) <= len(result.stdout.splitlines()):
+            return None
+    return problem
 
 
 def scan_line_count(text: str) -> int:
@@ -1322,31 +1349,10 @@ def check_manifest(
                 findings.append(Finding(f"duplicate imported identity {new_id}"))
             else:
                 imported_ids.add(new_id)
-                if registry_map is not None:
-                    existing = registry_map.get(new_id)
-                    if existing is None:
-                        findings.append(
-                            Finding(f"imported identity {new_id} is not in the registry")
-                        )
-                    elif width >= 15:
-                        for label, column in (
-                            ("class", "Class"),
-                            ("area", "Area"),
-                            ("item", "Item"),
-                            ("opened", "Opened"),
-                        ):
-                            value = strip_cell(row[column])
-                            if value not in ("", "-") and value != existing.get(column):
-                                findings.append(
-                                    Finding(
-                                        f"manifest {label} for {new_id} differs from the registry"
-                                    )
-                                )
-                        status = strip_cell(row["Status"])
-                        if status not in ("", "-") and status != existing.get("Status"):
-                            findings.append(
-                                Finding(f"manifest status for {new_id} differs from the registry")
-                            )
+                if registry_map is not None and registry_map.get(new_id) is None:
+                    findings.append(
+                        Finding(f"imported identity {new_id} is not in the registry")
+                    )
         if disposition == "merged":
             canonical = strip_cell(row["Canonical"])
             if canonical in ("", "-"):
@@ -1362,16 +1368,23 @@ def check_manifest(
             elif legacy in aliases:
                 findings.append(Finding(f"duplicate legacy identity {legacy} in manifest"))
             else:
-                owner = registry_aliases.get(legacy)
-                if owner is not None and owner != new_id:
-                    findings.append(
-                        Finding(f"legacy identity {legacy} is already stored on {owner}")
-                    )
+                if disposition in IMPORTING:
+                    owner = registry_aliases.get(legacy)
+                    if owner is not None and owner != new_id:
+                        findings.append(
+                            Finding(f"legacy identity {legacy} is already stored on {owner}")
+                        )
                 aliases.add(legacy)
         if width >= 15:
             _check_manifest_row(row, findings)
         if root is not None:
-            problem = _resolve_locator(root, row["Repository"], source, locator)
+            problem = _resolve_locator(
+                root,
+                row["Repository"],
+                source,
+                locator,
+                fallback_tag="pre-debts-migration",
+            )
             if problem:
                 findings.append(Finding(problem))
     summary: dict[str, int] = {}

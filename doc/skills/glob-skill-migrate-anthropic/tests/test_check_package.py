@@ -281,6 +281,51 @@ class CyrillicPlaceholderTests(unittest.TestCase):
             self.assertEqual((checked, errors), (1, 2), out.getvalue())
             self.assertIn("Cyrillic placeholder", out.getvalue())
 
+    def test_html_comment_span_is_not_a_placeholder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            skill = root / "doc" / "skills" / "pg-valid"
+            skill.mkdir(parents=True)
+            body = (
+                "---\n" + VALID_FM + "---\n\n"
+                "# Title\n\n"
+                "The report starts with `<!-- [i] Обновлено: дата >` and prose follows.\n"
+            )
+            (skill / "SKILL.md").write_text(body, encoding="utf-8")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                checked, errors = check_all_skills.walk_skills(root)
+            self.assertEqual((checked, errors), (1, 0), out.getvalue())
+
+    def test_underscore_mapping_doc_in_data_skills_is_not_a_skill(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            skill = root / "doc" / "skills" / "pg-valid"
+            skill.mkdir(parents=True)
+            (skill / "SKILL.md").write_text("---\n" + VALID_FM + "---\n\n# Title\n", encoding="utf-8")
+            data_skills = root / "data" / "skills"
+            data_skills.mkdir(parents=True)
+            (data_skills / "_cfg_language_mapping.md").write_text(
+                "---\nid: cfg-mapping\ndescription: Mapping document\n---\n\n# Mapping\n",
+                encoding="utf-8",
+            )
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                checked, errors = check_all_skills.walk_skills(root)
+            self.assertEqual((checked, errors), (1, 0), out.getvalue())
+
+    def test_flat_mapping_file_in_doc_skills_is_skipped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            skill = root / "doc" / "skills" / "pg-valid"
+            skill.mkdir(parents=True)
+            (skill / "SKILL.md").write_text("---\n" + VALID_FM + "---\n\n# Title\n", encoding="utf-8")
+            (root / "doc" / "skills" / "_mapping.md").write_text("# Mapping\n", encoding="utf-8")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                checked, errors = check_all_skills.walk_skills(root)
+            self.assertEqual((checked, errors), (1, 0), out.getvalue())
+
 
 class HelperTests(unittest.TestCase):
     """check_package.py: byte-identical copies of the shared helpers (agent_output, preflight)."""

@@ -2,7 +2,7 @@
 name: glob-audit-skeptic-review
 description: Sends a design, plan, or proposed edit to a fresh strict skeptic subagent and applies its verdicts before implementation or reporting. Use when a proposal is ready for the owner, before a question batch or a GO request, and when a skill run must report Knowledge and Improvements lines
 metadata:
-  version: 1.0.2
+  version: 1.0.3
   status: stable
   type: hub_glob
   category: audit
@@ -40,7 +40,7 @@ You are a fresh strict skeptic reviewing a proposed design. Read-only in the rep
 ## Implementation state
 <not implemented | implemented at <commit>; review the shipped code>
 ## Your task
-For each item return `confirmed`, `refuted` or `partial` with the reason and the evidence. Then "Missed constraints" and "Recommended changes". Probes: <one "must not happen" probe per item, plus domain probes: real data, derived repositories, Windows, tests, canon rules not cited>.
+For each item return `confirmed`, `refuted` or `partial` with the reason and the evidence. Then "Missed constraints" and "Recommended changes". Probes: <one "must not happen" probe per item, plus domain probes: real data, derived repositories, Windows, tests, canon rules not cited, documentation drift, git state parity>.
 ```
 
 ### Verdict contract
@@ -55,6 +55,8 @@ The skeptic returns a verdict line per item (`confirmed` / `refuted` / `partial`
 - Probe what the brief did not name: derived repositories on older packages, Windows, intent-to-add, test placement
 - In a sibling, run the read-only hub copy of a script (a dry-run, a check, a count) from the sibling root or with the root as the argument, never the lagging sibling copy; never `check_package.py`, which writes bytecode and removes caches in its target
 - Read the gates of the repository hook (`.githooks/pre-commit`) and check every rule a gate owns over the same files against the design before the verdict: a gate may own a rule the proposal moves or contradicts; run the hook only on an already staged state with `PYTHONDONTWRITEBYTECODE=1`, or in a scratch clone under the agent temp directory, never by staging in the repository
+- When the reviewed change alters script behavior, check that the owning `SKILL.md` and every canon statement named in the diff match the new behavior (prerequisites, steps, completion criteria, restrictions), not only the tests
+- For a change touching hooks, sync scripts or git gates, establish which git state each check reads (working tree, live index, HEAD, the temporary index a path-limited commit creates) and verify the implementation reads the same state
 
 ## Examples
 

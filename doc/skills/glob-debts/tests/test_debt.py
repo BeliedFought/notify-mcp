@@ -1226,15 +1226,77 @@ class RegistryTestCase(unittest.TestCase):
         self.assertEqual(code, 1, output)
         self.assertIn("already stored", output.lower())
 
-    def test_manifest_field_mismatch_is_reported(self) -> None:
+    def test_manifest_field_drift_after_import_is_allowed(self) -> None:
         self.open_debt()
-        row = self.manifest_row(item="Different item")
+        row = self.manifest_row(item="Different item", status="open")
         manifest = self.write_manifest([row])
         code, output = self.run_cli(
             debt, "migrate", "verify", "--manifest", str(manifest), "--post-import"
         )
+        self.assertEqual(code, 0, output)
+
+    @unittest.skipUnless(shutil.which("git"), "git is not installed")
+    def test_manifest_plain_locator_falls_back_to_migration_tag(self) -> None:
+        subprocess.run(["git", "-C", str(self.root), "init", "-q"], check=True)
+        subprocess.run(
+            ["git", "-C", str(self.root), "config", "user.email", "test@example.com"], check=True
+        )
+        subprocess.run(
+            ["git", "-C", str(self.root), "config", "user.name", "test"], check=True
+        )
+        (self.root / "old.md").write_text("one\ntwo\nthree\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(self.root), "add", "old.md"], check=True)
+        subprocess.run(["git", "-C", str(self.root), "commit", "-qm", "init"], check=True)
+        subprocess.run(["git", "-C", str(self.root), "tag", "pre-debts-migration"], check=True)
+        (self.root / "old.md").write_text("short\n", encoding="utf-8")
+        row = self.manifest_row(
+            repository=self.root.name, source="old.md", locator="3", evidence="-"
+        )
+        manifest = self.write_manifest([row])
+        code, output = self.run_cli(debt, "migrate", "verify", "--manifest", str(manifest))
+        self.assertEqual(code, 0, output)
+        bad = self.manifest_row(
+            repository=self.root.name, source="old.md", locator="9", evidence="-"
+        )
+        manifest = self.write_manifest([bad])
+        code, output = self.run_cli(debt, "migrate", "verify", "--manifest", str(manifest))
         self.assertEqual(code, 1, output)
-        self.assertIn("differs", output.lower())
+        self.assertIn("exceeds", output.lower())
+
+    def test_manifest_not_a_debt_legacy_alias_can_owner_a_registry_row(self) -> None:
+        code, output = self.run_cli(
+            debt,
+            "open",
+            "--class",
+            "defect",
+            "--importance",
+            "S2",
+            "--area",
+            "dash",
+            "--item",
+            "Empty selection",
+            "--evidence",
+            "web/x.html:1",
+            "--legacy-id",
+            "D-old-20250101-01-01",
+        )
+        self.assertEqual(code, 0, output)
+        row = self.manifest_row(
+            disposition="not-a-debt",
+            new_id="-",
+            legacy="D-old-20250101-01-01",
+            evidence="-",
+            klass="-",
+            importance="-",
+            area="-",
+            item="-",
+            opened="-",
+        )
+        manifest = self.write_manifest([row])
+        code, output = self.run_cli(
+            debt, "migrate", "verify", "--manifest", str(manifest), "--post-import"
+        )
+        self.assertEqual(code, 0, output)
 
     def test_imported_closed_history_uses_closed_date(self) -> None:
         row = self.manifest_row(

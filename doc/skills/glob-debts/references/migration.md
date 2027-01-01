@@ -109,7 +109,7 @@ The manifest is read-only after verification. It is not a second registry.
 ## Verification and rollback
 
 - Source rows equal the sum of dispositions; `Pending: 0`; every summary bullet matches the actual rows.
-- Every imported identity is unique; every merged canonical exists; every closed row has proof; no source/locator pair repeats; every locator resolves, including `line@tag`; after `--post-import` or in the post-import checker, every imported identity and merged canonical is present in it.
+- Every imported identity is unique; every merged canonical exists; every closed row has proof; no source/locator pair repeats; every locator resolves, including `line@tag`; after `--post-import` or in the post-import checker, every imported identity and merged canonical is present in the registry; the manifest is a read-only import snapshot, so later lifecycle or field edits in the registry are not mismatches. A plain locator resolves against the current tree and falls back to the same source at the `pre-debts-migration` tag when the source changed or disappeared.
 - A second agent repeats the inventory and finds zero unassigned rows.
 - A fresh clone runs the checker and `list`; `git status` is clean.
 - The duplicate gate returns zero; a deliberately malformed row is blocked.

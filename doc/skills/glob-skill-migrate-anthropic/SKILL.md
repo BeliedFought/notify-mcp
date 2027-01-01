@@ -4,7 +4,7 @@ description: Validates and repairs Anthropic Agent Skills packages (a <name>/SKI
 allowed-tools: Bash(${CLAUDE_SKILL_DIR}/scripts/check_package.py *), Bash(${CLAUDE_SKILL_DIR}/scripts/check_all_skills.py *)
 disable-model-invocation: true
 metadata:
-  version: 1.9.6
+  version: 1.9.7
   status: stable
   type: hub_glob
   category: skill

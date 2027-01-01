@@ -58,10 +58,12 @@ FLAT_SLUG_TO_LOCATION = {
 CONCRETE_EXT_RE = re.compile(r"ext/(?!<)(?!\{)[A-Za-z0-9_][A-Za-z0-9_-]*")
 CYRILLIC_PLACEHOLDER_RE = re.compile(
     # angle brackets: <repo-name>, <dir-name>; a digit right after "<" is a
-    # comparison in prose (a version pin like av<19), not a placeholder
-    r"<(?!\d)[^>]*[А-Яа-яЁё][^>]*>"
+    # comparison in prose (a version pin like av<19), not a placeholder;
+    # an HTML comment or doctype ("<!") is not a placeholder either, and a
+    # placeholder never spans a line break
+    r"<(?![!\d])[^<>\n]*[А-Яа-яЁё][^<>\n]*>"
     # square brackets: [marker], [marker]; not a markdown link
-    r"|\[[^\[\]]*[А-Яа-яЁё][^\[\]]*\](?!\s*[(:\[])"
+    r"|\[[^\[\]\n]*[А-Яа-яЁё][^\[\]\n]*\](?!\s*[(:\[])"
 )
 # Aggregates whose source repositories are archived and never modified
 # (owner ruling 2027-01-01): their --ext findings are informational only.
@@ -293,6 +295,8 @@ def walk_skills(root: Path, include_ext: bool = False) -> tuple[int, int]:
         for entry in sorted(doc_skills.iterdir()):
             if is_index_name(entry.name):
                 continue
+            if entry.is_file() and entry.name.startswith("_"):
+                continue
             if entry.is_file() and entry.suffix == ".md":
                 checked += 1
                 errors += check_internal(entry, root, in_repo_subfolder=False)
@@ -343,6 +347,8 @@ def walk_skills(root: Path, include_ext: bool = False) -> tuple[int, int]:
     if data_skills.is_dir():
         for entry in sorted(data_skills.iterdir()):
             if is_index_name(entry.name):
+                continue
+            if entry.is_file() and entry.name.startswith("_"):
                 continue
             if entry.is_dir() and (entry / "SKILL.md").is_file():
                 checked += 1
