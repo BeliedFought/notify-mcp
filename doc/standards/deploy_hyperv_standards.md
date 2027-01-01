@@ -1,4 +1,11 @@
-# Hyper-V Linux VM Deployment Standards. Version 5.4.2
+# Hyper-V Linux VM Deployment Standards. Version 5.4.3
+
+<!-- standard-meta
+summary: Rules for deploying and maintaining Linux virtual machines on a Windows host with Hyper-V.
+triggers: Hyper-V; Linux VM; virtual machine deployment; Windows host; VM network; guest setup; VM backup; VM service paths; Hyper-V checkpoint
+always: false
+budget_lines: 665
+-->
 
 Host-level OS overlay. Apply it together with `project_standards.md` and `web_standards.md` to deploy a Linux VM on a Windows host with Hyper-V. This document covers only the Windows/Hyper-V host level and initial guest OS setup; the web application is deployed on this VM per `web_standards.md`.
 

@@ -1,4 +1,11 @@
-# Human Text AI Dictionary Standards. Version 5.4.2
+# Human Text AI Dictionary Standards. Version 5.4.3
+
+<!-- standard-meta
+summary: Denylist of AI text markers: openings, hedges, cliches, truisms, parallelisms and calques.
+triggers: AI text markers; AI cliche; opening phrases; hedging; truisms; parallelisms; calques; generated text markers
+always: false
+budget_lines: 346
+-->
 
 Denylist of phrases and structures that give away generated text: opening introductions, modal hedges, motivational cliches, truisms, parallelisms, calques from English. This document supplements `human_text_standards.md` and applies on top of it together with the other package dictionaries. Decision order when a rule is missing or ambiguous - `project_standards.md`, 07.06.
 
@@ -65,7 +72,7 @@ Order of fixing:
 
 The applicability matrix is common to the package: it lives in `human_text_standards.md`, 03.09, and is not duplicated here.
 
-Hedging in РС, ДЛ, ДС, and ТС is limited: allowed only under real uncertainty of fact; on established facts hedging is banned in all styles (Section 04, Section 15).
+Hedging in РС, ДЛ, and ДС is limited: allowed only under real uncertainty of fact; banned in РЛ, ТЛ, and ТС; on established facts hedging is banned in all styles (Section 04, Section 15).
 
 ---
 
@@ -92,16 +99,16 @@ Status: banned in all styles. Universal topic openings instead of moving to the 
 
 *Mandatory.*
 
-Status: banned in РЛ and ТЛ; limited in РС, ДЛ, ДС, and ТС - only under real uncertainty. Habitual hedging on hard facts shifts responsibility and reads as machine overcaution.
+Status: banned in РЛ, ТЛ, and ТС; limited in РС, ДЛ, and ДС - only under real uncertainty. Habitual hedging on hard facts shifts responsibility and reads as machine overcaution.
 
 | Phrase | Replacement | Deviations |
 |--------|--------|------------|
-| может стать, может повлиять | дать факт или убрать модальность | в остальных стилях при реальной неопределенности |
+| может стать, может повлиять | дать факт или убрать модальность | в РС, ДЛ, ДС при реальной неопределенности |
 | способен обеспечить | обеспечить | |
 | призван решить | решает | |
-| позволяет достичь | дает | в ТЛ и ТС допустимо о функциях системы |
+| позволяет достичь | дает | в РС, ДЛ, ДС при реальной неопределенности |
 | потенциально возможно | возможно | |
-| как правило, обычно, зачастую | удалить или указать условие | допустимо при реальной вариативности, в остальных - запрет |
+| как правило, обычно, зачастую | удалить или указать условие | в РС, ДЛ, ДС допустимо при реальной вариативности; в остальных стилях запрет |
 | в определенной степени | удалить или дать меру | |
 | в некотором роде | удалить | |
 | теоретически возможно | возможно | |
@@ -308,9 +315,9 @@ The dictionary bans decorations and stamps, but not the logic of the text. The f
 - contrasts: в отличие от, тогда как, а не
 - clarifications: то есть, в частности, например, именно
 - sequences: сначала - затем - в итоге
-- confidence calibration: вероятно, возможно, как правило - under real uncertainty of fact
+- confidence calibration: вероятно, возможно, как правило - in РС, ДЛ, and ДС only under real uncertainty of fact (banned in РЛ, ТЛ, and ТС per Section 04)
 
-Principle: constructions that set relations between objects (cause, boundary, condition, hierarchy) are thinking tools; banning them breaks the meaning. Modality is banned only where it serves as overcaution on established facts (Section 04).
+Principle: constructions that set relations between objects (cause, boundary, condition, hierarchy) are thinking tools; banning them breaks the meaning. Modal hedges are limited in РС, ДЛ, and ДС under real uncertainty and banned in РЛ, ТЛ, and ТС (Section 04).
 
 ---
 

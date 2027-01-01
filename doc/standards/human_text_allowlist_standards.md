@@ -1,4 +1,11 @@
-# Human Text Allowlist Standards. Version 5.4.2
+# Human Text Allowlist Standards. Version 5.4.3
+
+<!-- standard-meta
+summary: Allowlist of preferred constructions and phrases that replace stop words and AI markers.
+triggers: preferred wording; canon lexicon; stop word replacement; AI marker replacement; text allowlist; preferred constructions
+always: false
+budget_lines: 151
+-->
 
 Allowlist of human-facing texts: preferred constructions, phrases, and schemes that replace stop words and AI text markers. This document supplements `human_text_standards.md` and applies together with the other package dictionaries. Decision order when a rule is missing or ambiguous - `project_standards.md`, 07.06.
 
@@ -105,7 +112,7 @@ Replacing a long word: «в настоящее время» -> «сейчас»,
 | Шаг = действие + команда + ожидаемый результат | «Запустите проверку: `python -m app.check_connection`. Ожидаемый результат: строка Connection OK» |
 | Команды и пути только в code-блоках | `config/config.ini` |
 | Разбор ошибки рядом с шагом | «Connection refused - сервер недоступен: проверьте адрес и порт» |
-| Версии и требования явно | «требуется Python 3.10 и выше» |
+| Версии и требования явно | «требуется Python 3.12 и выше» |
 
 ### 03.06. Technical Strict
 

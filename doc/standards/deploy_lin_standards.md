@@ -1,6 +1,13 @@
-# Linux Deploy Standards. Version 5.4.2
+# Linux Deploy Standards. Version 5.4.3
 
-OS overlay for Variants A and C of `deploy_standards.md` (shared core): installing a Python project as a system CLI tool (Variant A) and installing a remote-distributed self-updating CLI (Variant C). Apply it together with the core and `project_standards.md`. This document contains Linux specifics only; general deploy rules live in the core. Sections 01-03 cover Variant A, section 04 covers Variant C, and the solution runtime (Variant B, section 07 of the core) needs no overlay.
+<!-- standard-meta
+summary: Linux overlay for deployment Variants A and C: XDG paths, launcher, install and bootstrap.
+triggers: Linux deploy; XDG paths; install on Linux; update on Linux; Linux launcher; bootstrap script; local bin; system CLI install; Linux remote CLI
+always: false
+budget_lines: 310
+-->
+
+OS overlay for Variants A and C of `deploy_standards.md` (shared core): installing a Python project as a system CLI tool (Variant A) and installing a remote-distributed self-updating CLI (Variant C). Apply it together with the core and `project_standards.md`. This document contains Linux specifics only; general deploy rules live in the core. Sections 01-03 cover Variant A, section 04 covers Variant C, and the solution runtime (Variant B, section 06 of the core) needs no overlay.
 
 Variant A installation runs directly on the target Linux machine: `uv tool install .` from the repository root. The agent has full access to the repository and the target machine.
 
@@ -257,7 +264,7 @@ Variant C separates configuration from versions and runtime state on Linux using
 
 - Version directories live under `$XDG_DATA_HOME/<tool>/versions/<version>/`; `$XDG_DATA_HOME/<tool>/current` points to the active version; `$XDG_STATE_HOME/<tool>/state.json` is the machine record.
 - `PROJECT_ROOT` in installed mode is `$XDG_CONFIG_HOME/<tool>` as in 01.02; `DATA_DIR` and `STATE_DIR` are the Variant C constants documented in `templates/config.py`.
-- `bootstrap.sh` creates missing directories, installs the launcher with mode `0755` and prints the `PATH` hint; it never overwrites existing configuration, secrets or data.
+- `bootstrap.sh` creates missing directories, installs the launcher with mode `0755` and prints the `PATH` hint; it never overwrites existing configuration, secrets or data. With `--dry-run` it validates the channel and prerequisites and prints the planned version directory, launcher and state writes without downloading or mutating (`deploy_standards.md`, 07.01); other arguments exit `2`.
 
 ---
 
@@ -265,9 +272,9 @@ Variant C separates configuration from versions and runtime state on Linux using
 
 *Mandatory.*
 
-`run/deploy/bootstrap.sh` is a thin fetch script for Linux: it resolves the configured channel, downloads the archive with `curl` using certificate validation and `--fail --location --proto '=https'`, verifies it per `deploy_standards.md` (08.02), extracts it with `tar` or `unzip` using path-traversal and symlink-safe checks, creates the isolated per-version Python environment with `uv` or `venv`, installs the package into the version directory, switches `current` atomically, writes `state.json` and installs the stable launcher. No repository checkout remains after bootstrap.
+`run/deploy/bootstrap.sh` is a thin fetch script for Linux: it resolves the configured channel, downloads the archive with `curl` using certificate validation and `--fail --location --proto '=https'`, verifies it per `deploy_standards.md` (07.02), extracts it with `tar` or `unzip` using path-traversal and symlink-safe checks, creates the isolated per-version Python environment with `uv` or `venv`, installs the package into the version directory, switches `current` atomically, writes `state.json` and installs the stable launcher. No repository checkout remains after bootstrap.
 
-The installed tool runs the update lifecycle of `deploy_standards.md` (08.04) and the non-interactive behavior of 08.05: `update --check` is read-only, manual and automatic updates share the lock, cooldown, staging smoke check, rollback and sanitized journal, and update failures leave the current version working. Uninstall removes only recorded package files and the launcher and keeps configuration, secrets and data.
+The installed tool runs the update lifecycle of `deploy_standards.md` (07.04) and the non-interactive behavior of 07.05: `update --check` is read-only, manual and automatic updates share the lock, cooldown, staging smoke check, rollback and sanitized journal, and update failures leave the current version working. Uninstall removes only recorded package files and the launcher and keeps configuration, secrets and data.
 
 Supported bootstrap tools are `curl`, `tar` or `unzip`, and `uv` or `python3` with `venv`; a missing prerequisite stops the script with the installation command for that distribution.
 
@@ -277,7 +284,7 @@ Supported bootstrap tools are `curl`, `tar` or `unzip`, and `uv` or `python3` wi
 
 *Mandatory.*
 
-Add to the common Variant C checklist (`deploy_standards.md`, 08.08):
+Add to the common Variant C checklist (`deploy_standards.md`, 07.08):
 
 1. `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_STATE_HOME` overrides are respected; defaults resolve under the user home.
 2. The launcher in `~/.local/bin/<tool>` resolves through `current`, is executable and reports the installed version.

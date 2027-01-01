@@ -1,4 +1,11 @@
-# Human Text Standards. Version 5.4.2
+# Human Text Standards. Version 5.4.3
+
+<!-- standard-meta
+summary: Canon for human-facing Russian text: genres, speech style matrix, writing method, dictionaries and overrides.
+triggers: Russian text; human text; text style; speech styles; genre; business letter; instruction text; requirements text; text self-check; text overrides; human text dictionaries
+always: false
+budget_lines: 715
+-->
 
 Canon for human-facing texts written by an AI agent: the registry of document types, the speech style matrix, the writing and self-check method, the composition of the dictionaries, and the repo override mechanism. This document supplements `project_standards.md` and applies on top of it. Decision order when a rule is missing or ambiguous - `project_standards.md`, 07.06.
 
@@ -32,7 +39,7 @@ The micro level of text (language, the letter е without diacritics, hyphen inst
 
 *Mandatory.*
 
-The document covers all human-readable texts the agent creates: documentation and user instructions, functional requirements and specifications, business messages and announcements, answers to user questions, user-facing messages in the interface, and the agent's communication with the user in chat. It does not cover: executable code and program string literals; agent navigation documents (indexes, `AGENTS.md` - `index_nav_standards.md`); change requests (CR - `change_request_standards.md`).
+The document covers all human-readable texts the agent creates: documentation and user instructions, functional requirements and specifications, business messages and announcements, answers to user questions, user-facing messages in the interface, and the agent's communication with the user in chat. It does not cover: executable code and program string literals; agent navigation documents (indexes, `AGENTS.md` - `index_nav_standards.md`); change requests (CR - `change_request_standards.md`); installation and service documents in `doc/guides/` (English - `software_doc_standards.md`, `deploy_docker_standards.md` 05, `web_standards.md` 12.01).
 
 Scope by language: this canon governs texts written in Russian. Since `project_standards.md` 04.03 makes English the default, the canon applies to `README.md`, chat responses, and any document written in Russian on an explicit request. English texts follow `repo_info_doc_standards.md` (document structure) and `cli_output_standards.md` (console output); the micro rules of 04.03 apply to both languages.
 
@@ -103,6 +110,7 @@ On conflict, Section 04.03 takes priority. Example: the conversational light sty
 *Mandatory.*
 
 - **Purpose:** capturing system requirements for development and acceptance
+- **Language:** Russian texts and documents the owner explicitly requested in Russian (`project_standards.md`, 04.03); project specifications under `doc/specs/` follow the English default
 - **Audience:** developer, analyst, customer; a reader who will verify compliance
 - **Default style:** technical strict (03.08)
 - **Skeleton:**
@@ -174,9 +182,6 @@ On conflict, Section 04.03 takes priority. Example: the conversational light sty
 | Text type | Structure canon | Style and dictionaries |
 |-------------|-----------------|------------------|
 | README, repository descriptions | `repo_info_doc_standards.md` | this document (03, 05) |
-| Software installation documents (`doc/guides/`) | `software_doc_standards.md` | this document (03, 05) |
-| Change requests (CR) | `change_request_standards.md` | business light or strict (03.05, 03.06) |
-| Project specifications | `project_standards.md` (07.02) | technical strict (03.08) for production specs |
 | Report artifacts (audit, checkup, benchmark, battery, tuning, sync) | the template of the generating skill | this document, technical light (03.07); language - Russian (`project_standards.md`, 04.03) |
 
 ---
@@ -231,7 +236,7 @@ Default genres: user guide, FAQ.
 | Paragraph | 1-3 sentences |
 | Vocabulary | everyday vocabulary; a term only if widely known or explained immediately |
 | Analogies | yes, from everyday life, one per concept |
-| Hedging | minimal; an instruction speaks directly |
+| Hedging | banned; an instruction speaks directly |
 | Structure | short paragraphs, numbered steps, a question heading is allowed |
 
 Stop list: all officialese (stop-word dictionary, Section 03); unexplained terms; chains of subordinate clauses.
@@ -300,7 +305,7 @@ Default genres: business message, announcement, letter to a colleague or custome
 | Paragraph | 2-4 sentences |
 | Vocabulary | business vocabulary without officialese |
 | Analogies | none |
-| Hedging | moderate; obligations without ambiguity |
+| Hedging | limited; only under real uncertainty of fact; obligations without ambiguity |
 | Structure | point in the first paragraph, details, action and deadline, contact for questions |
 
 Stop list: officialese (the whole stop-word dictionary by matrix 03.09; priority sections - 03-04); truisms and formulaic conclusions (AI marker dictionary, Section 06).
@@ -336,7 +341,7 @@ Default genres: official notification, policy, regulation, terms of service.
 | Paragraph | 3-5 sentences or numbered clauses |
 | Vocabulary | business and legal vocabulary is allowed; part of the officialese is the genre norm (marked in the stop-word dictionary) |
 | Analogies | none |
-| Hedging | minimal; dates and conditions are stated unambiguously |
+| Hedging | limited; only under real uncertainty of fact; dates and conditions are stated unambiguously |
 | Structure | numbered clauses, cross-references to clauses |
 
 Stop list: filler and introductory phrases, amplifiers, truisms - banned (stop-word dictionary, Sections 05-06; AI marker dictionary, Section 06); officialese - per dictionary marks.
@@ -372,7 +377,7 @@ Default genres: guide, administrator manual, instruction for an experienced user
 | Paragraph | 1-3 sentences |
 | Vocabulary | domain terms are allowed; explained at first use; commands and paths in code blocks |
 | Analogies | none; input and output examples instead |
-| Hedging | none; a step either succeeds or returns an error |
+| Hedging | banned; a step either succeeds or returns an error |
 | Structure | steps by the scheme: action - command - expected result |
 
 Stop list: officialese (the whole stop-word dictionary by matrix 03.09; priority sections - 03-04); passive voice in steps; describing internal implementation instead of user actions.
@@ -453,7 +458,7 @@ Summary matrix by dictionary categories (detailed marks for individual words are
 | Corporate and advertising cliches | запрет | запрет | запрет | запрет | запрет | запрет |
 | Newspaper and everyday cliches | запрет | запрет | запрет | запрет | запрет | запрет |
 | Time parasites | запрет | запрет | запрет | запрет | запрет | запрет |
-| Uncertainty (около, ряд, некий) | запрет | запрет | запрет | ограничено | запрет | ограничено |
+| Uncertainty (около, ряд, некий) | запрет | запрет | запрет | ограничено | запрет | запрет |
 | Modal softeners (можно, следует) | ограничено | ограничено | ограничено | норма | ограничено | норма |
 | Pretentiousness and pseudo-terminology | запрет | запрет | запрет | запрет | запрет | запрет |
 | Structural limits (participles, genitive chains) | ограничено | ограничено | ограничено | ограничено | ограничено | ограничено |
@@ -467,9 +472,9 @@ Summary matrix by dictionary categories (detailed marks for individual words are
 | Inanimate subject (документ подчеркивает) | запрет | запрет | запрет | запрет | запрет | ограничено |
 | Honesty self-labeling (без воды, честный разбор) | запрет | запрет | запрет | запрет | запрет | запрет |
 | AI lexicon and formulaic finales | запрет | запрет | запрет | запрет | запрет | запрет |
-| Modal hedges | запрет | ограничено | ограничено | ограничено | запрет | ограничено |
+| Modal hedges | запрет | ограничено | ограничено | ограничено | запрет | запрет |
 
-Hedging is allowed only under real uncertainty of fact; on established facts it is banned in all styles (AI marker dictionary, Section 04 and Section 15).
+Modal hedges are banned in РЛ, ТЛ, and ТС and limited in РС, ДЛ, and ДС only under real uncertainty of fact; on established facts hedging is banned in all styles (AI marker dictionary, Section 04). The stop-word uncertainty marks (`около`, `ряд`, `некий`) keep their own row; on established facts uncertainty wording is banned in all styles.
 
 ---
 
@@ -691,13 +696,13 @@ Automation limit: Russian morphology (case forms) is covered by regular expressi
 
 | Document | Relation |
 |----------|-------|
-| `project_standards.md` | Core standard; text micro level (04.03), source hierarchy (07.06), package editing (07.05) |
+| `project_standards.md` | Core standard; text micro level (04.03), source hierarchy (07.06), package editing (07.05); specifications and plans are English by default (07.02) |
 | `repo_info_doc_standards.md` | Structure of README and human repository documents; style inside them - per this document |
-| `software_doc_standards.md` | Structure of installation documents; style - per this document |
+| `software_doc_standards.md` | Structure of installation documents; English (`project_standards.md`, 04.03); this document applies only to a Russian-opted-in document |
 | `console_ui_standards.md` | Output contract and layout; UI wording - genre 02.05 |
 | `code_standards.md` | Technical naming (Section 02.01) |
-| `change_request_standards.md` | CR genre: structure there, style per this document (02.07) |
-| `opencode_tool_standards.md` | Canon for a custom tool when automating checks (08.04) |
+| `change_request_standards.md` | CR structure and English language canon (03.04); this document applies only to a Russian-opted-in CR |
+| `opencode_tool_standards.md` | Canon for a custom tool when automating checks (01.02) |
 | `doc/specs/text_overrides.md` | Dictionary override template (05.03) |
 | `human_text_dict_standards.md` | Russian text stop-word dictionary |
 | `human_text_dict_ai_standards.md` | AI text marker dictionary |

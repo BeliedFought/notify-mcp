@@ -1,4 +1,11 @@
-# Web Standards. Version 5.4.2
+# Web Standards. Version 5.4.3
+
+<!-- standard-meta
+summary: Rules for developing and deploying web applications with FastAPI backends and nginx fronts.
+triggers: web application; FastAPI; uvicorn; nginx; web front; TLS; systemd; Docker web; web runtime data; web UI base; web deployment; rollback; web update
+always: false
+budget_lines: 750
+-->
 
 This document defines rules for developing and deploying web applications: a FastAPI backend (uvicorn) and an nginx web server with one or more fronts. Part I (sections 01-04) covers development and local launch; Part II (sections 05-13) covers deployment and relations. It supplements `project_standards.md` and applies on top of it. All core requirements remain in force unless this document explicitly overrides them. Decision order when a rule is missing or ambiguous - `project_standards.md`, 07.06.
 
@@ -306,7 +313,7 @@ The listed subfolders are a closed vocabulary: a new artifact type maps to the n
 
 *Mandatory when a DB is present.*
 
-- SQL and migrations per the core standard from inside `web/`: `web/sql/` (ddl, queries, dml, migrations, `_index_sql.md`), migrations `M<N>_<description>.sql` with a `schema_version` table (`project_standards.md`, 03.02.03); DROP + CREATE on live data is forbidden
+- SQL and migrations per the default layout from inside `web/`: `web/sql/` (same `ddl/`, `queries/`, `dml/`, `migrations/` subfolders and `_index_sql.md` as `cli_data_standards.md`, 04.01; deliberate override of the root location per 02.01), migrations `M<N>_<description>.sql` with a `schema_version` table (`project_standards.md`, 03.02.03); DROP + CREATE on live data is forbidden
 - Service scripts in `web/run/`: `db_check_connection.py`, `db_check_schema.py`, `db_init.py`, `db_migrate.py` (`project_standards.md`, 03.03.01)
 - Embedded database file (SQLite) in `web/var/user/db/` (02.07); the path derives from the runtime root, never hardcoded
 - A backup before migration is a mandatory step of the update procedure (10.01)
@@ -691,19 +698,19 @@ The backup from step 1 is the rollback prerequisite (10.02); do not start an upd
 
 *Mandatory.*
 
-Each deployed application is described in a separate document following `deploy_docker_standards.md` (05.01), adapted for web:
+Web service documentation lives in `doc/guides/<topic>/<app>.md` (the document language is English per `project_standards.md`, 04.03; the agent index is `doc/guides/_index_guides.md`, `index_nav_standards.md` 06.07). It follows the service documentation base of `deploy_docker_standards.md` (05.01-05.02) with these web deltas:
 
-1. **Название** (`# <app>`) + краткое описание (1-2 sentences): model, ports, domains
-2. **Подготовка** (optional, before "Установка") - packages, user, DB, certificates
-3. **Установка** - repository placement, venv, unit, nginx, firewall - with commands from `web/deploy/` templates
-4. **Расположение** - host paths: repository, venv, nginx configuration, unit, data
-5. **Управление** - start, stop, status, logs, update (sequence 10.01)
-6. **Файрвол** - actual ufw rules or port bindings (09.01, 09.02)
-7. **Базовая настройка** (optional, after "Файрвол") - initial configuration after launch
-8. **Конфигурация** (optional) - tuning and advanced options
-9. **Проверка** - health-check, `curl`, log inspection
+- **Heading:** `# <app>. Version X.Y.Z` (version rules - `software_doc_standards.md`, 04.02) and a short description (1-2 sentences) stating the model (A or B), ports, and domains
+- **Preparation** (optional, before Installation): packages, service user, database, certificates
+- **Installation:** repository placement, venv, unit, nginx, firewall, with commands from `web/deploy/` templates
+- **Location:** host paths for the repository, venv, nginx configuration, unit, and data
+- **Management:** start, stop, status, logs, and update sequence (`10.01`); `install.py`/`update.py` scripts are not used (`12.02`)
+- **Firewall:** actual ufw rules or port bindings (`09.01`, `09.02`)
+- **Base setup** (optional, after Firewall): initial configuration after launch
+- **Configuration** (optional): tuning and advanced options
+- **Verification:** health-check command (`/healthz`), `curl`, log inspection
 
-Section order and the root-level rule (`##` - standard sections only) - as in `deploy_docker_standards.md` (05.01, 05.02).
+Section order, the root-level section rule, and the run-based service delta are inherited from `deploy_docker_standards.md` (05.01-05.03); no other root sections are allowed. The document keeps the English target headings of that base.
 
 ### 12.02. Boundary with the deploy family
 

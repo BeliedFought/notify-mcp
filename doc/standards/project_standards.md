@@ -1,4 +1,11 @@
-# Project Standards. Version 5.4.2
+# Project Standards. Version 5.4.3
+
+<!-- standard-meta
+summary: Core standards for project structure, configuration, connections, output, security, git, workflow and diagnostics.
+triggers: project structure; folder layout; config.ini; environment variables; startup validation; dependencies; virtual environment; pip mirror; database connection; API connection; Ollama; SMTP; retries; GitHub SSH; idempotency; atomic writes; dry run; SQL placement; entry points; localization; typography; language split; logging; output modes; error handling; exit codes; sudo; privileges; secrets; git commits; pre-commit gate; README; AGENTS.md; debugging; testing; workflow; subagents; clarification; specifications; audit; decision cascade; glossary
+always: true
+budget_lines: 443
+-->
 
 Core rules across initialization, development, refactoring, and maintenance. Coding rules: `doc/standards/code_standards.md`. SQLite marts, `diag/`/`tmp/`/`test/`, sessions, SQL/migrations, and `run/` CLI: `doc/standards/cli_data_standards.md`. Retries, SSH, DPI/routing, and system config mutations: `doc/standards/network_ops_standards.md`. Universal rules apply to all repos; Python rules (`.venv`, `requirements.txt`, `pytest`) apply to Python projects; deviations use `doc/specs/overrides.md` (Section 01.01.02). Tagging `@doc/standards/project_standards.md` runs the audit in Section 07.04.
 
@@ -30,12 +37,14 @@ Create only directories the project uses; never invent top-level folder names.
 | `.trash/` | Deletion quarantine `.trash/<slug>_<YYYYMMDDHHMM>/` + `MANIFEST.md` (01.01.06). Untracked, no `.gitkeep` |
 | `.backup/<version>/` | Cold read-only snapshots of prior standard versions; ignored by agents unless explicitly requested |
 | `doc/standards/` | Standards package (read-only outside hub, Section 07.05); entry point `_index_standards.md` |
-| `doc/standards/templates/` | Reference code templates (`config.ini.example`, `config.py`, `localization.py`, `logger.py`, `progress.py`, `gitignore.template`, `install.py`, `update.py`, `debts.md`, `debts-migration.md`) synced with `doc/standards/`, loaded on demand |
+| `doc/standards/templates/` | Reference code templates (`config.ini.example`, `config.py`, `logger.py`, `localization.py`, `progress.py`, `exceptions.py`, `gitignore.template`, `install.py`, `update.py`, `debts.md`, `debts-migration.md`) and the canonical agent output helpers (`agent_output.py`, `agent_output.sh`) that skill packages copy byte-identically; synced with `doc/standards/`, loaded on demand |
+| `doc/standards/scripts/` | Read-only package helpers with their tests: `standards_find.py` (`find`, `show`, `tokens`, `--check`) and the test runner `run_skill_tests.py`; synced with the package, not a project template |
 | `doc/specs/` | `init/` (`init_base.txt`, `init_final.md` pre-MVP; archived to `.arch/` at MVP), `spec_<module>.md` (07.02), `spec_ui.html` (`console_ui_standards.md`), `overrides.md` (01.01.02), and `_index_specs.md` (`index_nav_standards.md`, Section 06.03) |
 | `doc/agent_questions/` | Batch question files `questions_YYYY-MM-DD_HH-MM.md` (07.02). Untracked except `.gitkeep` |
 | `doc/change_requests/` | Incoming CRs `cr_<slug>.md` + `_index_change_requests.md` (`change_request_standards.md`). Committed |
 | `doc/skills/` | Anthropic skills (`<name>/SKILL.md`, `skill_anthropic_standards.md`): `hub-` (`hub_loc`), `glob-` (`hub_glob`), `pg-` (`pr_glob`), `ext/<repo>/`. Local skills (`pr_loc`) in `data/skills/` + `_index_skills_pl.md` |
-| `doc/guides/` | Optional human-readable installation and configuration guides (`software_doc_standards.md`), Russian (04.03), one application per `<topic>/<app>.md`; thematic subfolders only, no loose files at the directory root except `_index_guides.md` (`index_nav_standards.md`, Section 06.07). The directory is not created in the hub |
+| `doc/guides/` | Optional human-readable installation and configuration guides (`software_doc_standards.md`) and web service documents (`deploy_docker_standards.md` 05, `web_standards.md` 12.01), English (`project_standards.md`, Section 04.03), one application per `<topic>/<app>.md`; thematic subfolders only, no loose files at the directory root except `_index_guides.md` (`index_nav_standards.md`, Section 06.07). The directory is not created in the hub |
+| `grafana/` | Autonomous Grafana subsystem top-level directory governed by `grafana_standards.md`: dashboards, targets, logical sources, collectors, engine, command entry points, configuration and runtime directory; allowed only in repositories using the Grafana standard |
 | `input/`, `output/`, `sample/`, `log/` | Input/output files and logs `log_<script>_<timestamp>.log` (04.06, `.gitkeep` only); spec samples `sample/{db,api}_*` (committed) |
 | `run/`, `sql/`, `src/`, `templates/` | Entry points `run/{db,api,ai,email}/` (03.03); SQL `sql/{ddl,queries,dml,migrations}/` + `_index_sql.md` (03.02); library `src/` (`config.py`, `logger.py`, `localization.py`, `exceptions.py`, `src/gui/`); content templates `templates/` |
 
@@ -61,7 +70,7 @@ External DB extracts cache in `data/mart.sqlite` (`mart_*` + `mart_meta.snapshot
 
 ### 01.01.05. `test/`: Agent Reference Tests
 
-`test/<domain>/<domain>_<type>_<action>.<ext>` + `test/_index_test.md` (user approval required to add/remove tests). See `cli_data_standards.md` (Section 02.04) and Section 06.04.
+`test/<domain>/<domain>_<type>_<action>.<ext>` + `test/_index_test.md`; adding, updating, or removing tests is regular task work covered by the task execution trigger, and removal follows the deletion policy (Section 01.01.06). See `cli_data_standards.md` (Section 02.04) and `project_standards.md` Section 06.04.
 
 ### 01.01.06. Agent Trash Quarantine (`.trash/`)
 
@@ -69,7 +78,7 @@ Never delete repo files directly (`rm`, `unlink`, `git clean`); move intact (pre
 
 ### 01.01.07. Lessons Log (`data/lessons.md`)
 
-Append-only log (`!data/lessons.md`) of portable lessons (`glob-mine-lesson` / `hub-mine-knowledge`): file header `# Lesson journal` with the canon line, then one entry `## <NN>. <title>` followed by `- Date:`, `- Source:`, `- Context: <file/commit/OS>`, `- Lesson: <generalized rule without hostnames/paths>`, `- Class:`, `- Hub candidate:`. Entries are written in English (04.03). Instance facts go to `doc/specs/overrides.md` or `diag/<hostname>/`.
+Append-only log (`!data/lessons.md`) of portable lessons (`glob-mine-lesson` / `hub-mine-knowledge`): file header `# Lesson journal`, the canon line `Portable project experience; canon - project_standards.md, section 01.01.07`, then one entry `## <NN>. <title>` followed by `- Date:`, `- Source:`, `- Context: <file/commit/OS>`, `- Lesson: <generalized rule without hostnames/paths>`, `- Class: <rule|example|dictionary|skill>`, `- Hub candidate: <yes|no>`. Entries are written in English (04.03). Instance facts go to `doc/specs/overrides.md` or `diag/<hostname>/`.
 
 ## 01.02. Configuration (`config/config.ini`)
 
@@ -81,7 +90,7 @@ Ask the user for `[app] name` before scaffolding (Section 07.03); initialize `[a
 
 ## 01.04. File Paths and Cross-Platform Compatibility
 
-Compute `PROJECT_ROOT: Path = Path(__file__).resolve().parent.parent` once in `src/config.py` and import `PROJECT_ROOT`, `config`, `APP_NAME`, `APP_VERSION` everywhere. Build paths via `pathlib.Path` relative to `PROJECT_ROOT` (no `cwd` reliance or string concatenation; `/` in `config.ini`). Enforce LF via `.gitattributes` (Section 06.01). **Template:** `doc/standards/templates/config.py`.
+Compute `PROJECT_ROOT: Path = Path(__file__).resolve().parent.parent` once in `src/config.py` and import `PROJECT_ROOT`, `config`, `APP_NAME`, `APP_VERSION` everywhere. Build paths via `pathlib.Path` relative to `PROJECT_ROOT` (no `cwd` reliance or string concatenation; `/` in `config.ini`). Enforce LF via `.gitattributes` with the Windows CRLF exceptions in Section 06.01. **Template:** `doc/standards/templates/config.py`.
 
 ## 01.05. Startup Validation (Fail Fast)
 
@@ -93,7 +102,7 @@ Pin `==` versions in `requirements.txt` and prefer stdlib. Commit `uv.lock` when
 
 ## 01.07. Virtual Environment and Python Version
 
-Create `.venv/` with copies (`python3 -m venv --copies .venv`) and record `.python-version`. Before `pip install`, verify `~/.config/pip/pip.conf`; if missing or slow, benchmark candidates from `glob-cfg-pip` (never hardcode mirror URLs), write the fastest to `~/.config/pip/pip.conf`, and report latency.
+Create `.venv/` with copies (`python3 -m venv --copies .venv`) and record `.python-version`. Python 3.12 is the baseline for new projects; `requires-python` states the minimum version actually tested with the project and is not lower than 3.12 (`deploy_standards.md`, 01.02). Existing projects keep their declared version until updated. Before `pip install`, verify `~/.config/pip/pip.conf`; if missing or slow, benchmark candidates from `glob-cfg-pip` (never hardcode mirror URLs), write the fastest to `~/.config/pip/pip.conf`, and report latency.
 
 ---
 
@@ -105,7 +114,7 @@ Read `DRIVER`, `SERVER`, `DATABASE`, `PORT` from `[db]` in `config.ini` and cred
 
 ## 02.02. External API Connection
 
-Read `BASE_URL`, `ENDPOINTS`, `timeout` from `[api]` in `config.ini` and auth tokens/keys from `.env`.
+Read `base_url` and `timeout` from `[api]` in `config.ini` and auth tokens/keys from `.env`.
 
 ## 02.03. Ollama Connection
 
@@ -159,7 +168,7 @@ IKEv2/IPsec DPI blocking, DNS spoofing vs DoT/DoH, SOCKS5 SNI desync + tunnel, I
 
 ## 03.02. SQL and DDL
 
-Store SQL in `sql/{ddl,queries,dml,migrations}/` and load at runtime with parameterized queries. See `cli_data_standards.md` (Section 04.01).
+Store SQL in `sql/{ddl,queries,dml,migrations}/` and load at runtime with parameterized queries. See `cli_data_standards.md` (Section 04.01). Subsystem standards own documented overrides of this placement: deployable tools `src/sql/` (`deploy_standards.md`, 01.03), web subsystem `web/sql/` (`web_standards.md`, 02.01), Grafana migration streams and inline panel SQL (`grafana_standards.md`, 01.01, 03.04).
 
 ### 03.02.01. SQL Index (`sql/_index_sql.md`)
 
@@ -204,7 +213,7 @@ Domain entry points live in `run/{db,api,ai,email}/` (`<domain>_<action>.py`). S
 ## 04.01. Localization (`i18n` and `src/localization.py`)
 
 - **Language boundary:** **user-facing UI and console output** (`report`, `menu`, `rich`, GUI widgets, `--help`, and status/error notices in `plain` and `report` modes) defaults to **English** and goes through `t(key, *, count=None, **kwargs)` from `src/localization.py` (`config/translations.json` or SQLite `translations` table); `en` is the default locale. Russian is allowed through `t()`, `[app] language`, `LANGUAGE`, or a project override. Internal technical logs use **English** with `%s` formatting without `t()` (Section 04.06). Developer-only check scripts in `run/` may omit `t()` if recorded in the project spec.
-- **Keys & fallback:** dot-separated Latin keys (`menu.*`, `msg.*`, `error.*`, `title.*`, `prompt.*`, `label.*`, `help.*`) with plural suffixes (`.zero`, `.one`, `.few`, `.many`). Priority: `[app] language` -> `LANGUAGE` -> locale -> `"en"`. The default catalog is English; Russian is an optional translation. Fallback: `active_lang -> default_lang -> "!KEY!"`. No literal `{}` outside `{param}`.
+- **Keys & fallback:** dot-separated Latin keys (`menu.*`, `msg.*`, `error.*`, `title.*`, `prompt.*`, `label.*`, `help.*`) with plural suffixes (`.zero`, `.one`, `.few`, `.many`). Priority: `[app] language` -> `LANGUAGE` -> locale -> `"en"`. The default catalog is English; Russian is an optional translation. Fallback: `active_lang -> default_lang -> "!KEY!"`. Plural resolution for `count`: `key.zero` for 0 when present, then `key.<suffix>` for the active language, then the base key; `!KEY!` only when the base key is absent. A locale without a language (`C`, `POSIX`, an unset locale) counts as none and falls to `"en"`. Catalog schema for both stores (`config/translations.json` or the SQLite `translations` table): one entry per key and language - JSON `meta.default_lang` plus `translations: {key: {lang: text}}`, SQLite rows `key`, `lang`, `value` - with plural forms as separate keys (`key.zero`, `key.one`, `key.few`, `key.many`). No literal `{}` outside `{param}`.
 - **API contract:** `t(key, *, count=None, **kwargs) -> str`, `init(language=None) -> None`, `reload(language=None) -> None`. **Template:** `doc/standards/templates/localization.py`.
 
 ## 04.02. Text Markers (No Emoji)
@@ -214,8 +223,8 @@ Domain entry points live in `run/{db,api,ai,email}/` (`<domain>_<action>.py`). S
 ## 04.03. Language Split and Typography Rules
 
 - **Default language (English):** every written artifact is English unless this section explicitly states otherwise; the Russian contours below are the explicit exceptions.
-- **Human Contour (Russian):** user chat responses, `README.md`, user guides and installation documents (`doc/guides/`, `software_doc_standards.md`), including their section names and the comments inside bash blocks. Governed by `doc/standards/human_text_standards.md` and its three dictionaries. A human document that is already maintained in English stays English (`repo_info_doc_standards.md`, 01.02).
-- **Documentation (English default, Russian opt-in):** machine overrides, memory records, `data/lessons.md`, `SESSION.md` are written in English. Russian is written only on an explicit owner request for a named document or set; such text follows `human_text_standards.md`. Do not mix languages in one document.
+- **Human Contour (Russian):** user chat responses and `README.md`. Governed by `doc/standards/human_text_standards.md` and its three dictionaries. A human document that is already maintained in English stays English (`repo_info_doc_standards.md`, 01.02).
+- **Documentation (English default, Russian opt-in):** machine overrides, memory records, `data/lessons.md`, `SESSION.md`, skill runtime zones (`data/registries/`, `data/journals/`, `data/state/`), and human documents in `doc/guides/` (installation guides `software_doc_standards.md`, service documents `deploy_docker_standards.md` 05 and `web_standards.md` 12.01) are written in English. Russian is written only on an explicit owner request for a named document or set; such text follows `human_text_standards.md`. Do not mix languages in one document.
 - **Report Artifact (Russian):** a report generated as a file for a person to read - a Markdown report (`*-report-YYYY-MM-DD.md`), its HTML render, a checkup, audit, benchmark, battery, tuning or sync summary, a standalone HTML report - is written in Russian, and its HTML render carries `<html lang="ru">`. File names, identifiers, paths, commands, image and model tags, and other technical tokens stay Latin; one document keeps one language in its prose, headings and table headers. A report stored under `override/<machine>/reports/` follows this bullet while the machine documents beside it stay English (the bullet above); the script console, the `agent` facts, the logs, the journals and the skill body stay English.
 - **User-Facing Output (English default, Russian opt-in):** console strings, `report`, `menu`, `rich`, GUI widgets, and `--help` via `t()` (`translations.json`, `spec_ui.html`). English is the default catalog; Russian is allowed through `t()`, `[app] language`, `LANGUAGE`, or a project override, so the package does not cement one language. Format canon - `cli_output_standards.md`.
 - **Agent and Code Contour (English):** code identifiers, filenames, config/translation keys (Latin only, no transliteration; `code_standards.md`, Section 02.01), code comments and docstrings, technical log records (`logger.*` with `%s`), git commit messages (Section 06.01), subagent briefs/reports, `AGENTS.md` / `CLAUDE.md`, `doc/standards/*.md`, `doc/skills/**`, `_index_*.md`, specifications and implementation plans (`doc/specs/**`), and change requests (`doc/change_requests/**`). (Cyrillic allowed only in `[app] name`, session folder names `YYYY-MM-DD_<Cyrillic-Slug>`, and user content filenames in `output/`/`data/`/`input/`/`backup/`).
@@ -228,29 +237,31 @@ Domain entry points live in `run/{db,api,ai,email}/` (`<domain>_<action>.py`). S
 
 ## 04.04. Output Formatting
 
+Output formats (`report`, `agent`, `plain`, `porcelain`), defaults, message style, color, line format, plain/log tables and lists, and the batch report are owned by `cli_output_standards.md` (01-03). Interactive `menu`/`rich` frames, roles, tables, lists, and summaries are owned by `console_ui_standards.md` (02-04). This standard (`project_standards.md`) owns logger wiring (04.06), mode selection and interactive context (04.07).
+
 ### 04.04.01. Line Format
 
-Log file (always, English) and `plain` console through `console_message()` (English default, Russian opt-in): `YYYY-MM-DD HH:MM:SS [marker] message`. `report` console: structured report (`cli_output_standards.md`, Section 02). `menu` console: `message` (no prefix). `rich` console: styled via `src/rich_console.py` (Section 04.07.03).
+Log and `plain` line format - `cli_output_standards.md` (03.01); `report`, `agent`, `porcelain`, and `menu`/`rich` formats - `cli_output_standards.md` (01.01); interactive frame and log shape - `console_ui_standards.md` (04.02). Markers are owned by 04.02.
 
 ### 04.04.02. General Formatting Rules
 
-One message per line; no separator lines (`=====`, `-----`), emoji, or trailing periods; zero-pad counters (`09/23`). Message style - `cli_output_standards.md` (01.03). Log files and `plain` are monochrome; `report` color follows `cli_output_standards.md` (02.05); `menu`/`rich` colors follow `doc/specs/spec_ui.html` (`console_ui_standards.md`).
+Message style, separator-line ban, trailing-period ban, emoji ban, and counter padding - `cli_output_standards.md` (01.03, 02.01).
 
 ### 04.04.03. Block Spacing
 
-Separate logical stages in `plain` console and log files with one blank line (`\n\n`).
+Plain and log block spacing - `cli_output_standards.md` (03.01).
 
 ### 04.04.04. Tables
 
-In log files, use `tabulate` (`grid`, `simple`, `pipe`, `outline`; text left, numbers right) with a localized title. In `menu`/`rich`, render dual-channel tables via `src/console_table.py` (`console_ui_standards.md`).
+Plain and log table hierarchy, title, `tabulate` variants, and alignment - `cli_output_standards.md` (03.01); interactive tables and role rendering - `console_ui_standards.md` (03.02).
 
 ### 04.04.05. Lists
 
-Localized header followed immediately by `- item` lines and optional summary (`console_message()` in `plain`; `log_file_only()` + frame body in `menu`/`rich`, `console_ui_standards.md`, Section 03.03).
+Plain and log list lines and block structure - `cli_output_standards.md` (03.01); interactive frame lists - `console_ui_standards.md` (03.03). Mode wiring (`console_message()` in `plain`, `log_file_only()` in `menu`/`rich`) - 04.06.
 
 ### 04.04.06. Summaries
 
-Single-line `prefix: key: N, key: M` via `t()` without panels (`console_ui_standards.md`, Section 03.04).
+One-line summary format and delta coloring - `console_ui_standards.md` (03.04); the structured batch report uses key-value totals - `cli_output_standards.md` (02.07).
 
 ## 04.05. Error Wording and Terminology
 
@@ -259,17 +270,17 @@ Format user-facing errors as single-line human-readable messages via `t()` (Engl
 ## 04.06. Dual-Channel Logging (`src/logger.py`)
 
 - **Dual-channel contract:** `logger.debug/info/warning/error/exception` write **English** technical records to the **log file only**, using lazy `%s` formatting (`logger.info("Loaded %d rows from %s", count, table)`), never f-strings or `t()`. User-facing console output defaults to **English** via `console_message(level, t("key", ...))` in `plain` mode and as a bare line without a timestamp in `report` mode; Russian is allowed through the locale. In `report` mode the structured block is rendered by the report helpers (`cli_output_standards.md`, Section 02); in `menu`/`rich` modes the presentation layer (`src/menu.py`, `src/rich_console.py`) renders the screen and `console_message()` is a no-op. The log file always uses `plain`, regardless of the console mode. Use `log_file_only(logger, message, level)` for explicit audit events.
-- **Files & levels:** one file per run at `log/log_<script_name>_<YYYY-MM-DD_HH-MM-SS>.log`. `[logging] file_level` (default `DEBUG`) sets the `FileHandler` level. `[logging] keep_last` (default `0`) rotates older logs per script. `_SecretFilter` masks `SECRET_KEYS` (Section 05.01).
+- **Files & levels:** one file per run at `log/log_<script_name>_<YYYY-MM-DD_HH-MM-SS>.log`. `[logging] file_level` (default `DEBUG`) sets the `FileHandler` level. `[logging] keep_last` (default `0`) is the number of log files of the script kept after a new one is created, the new one included. `_SecretFilter` masks `SECRET_KEYS` (Section 05.01) in the message and in the traceback of `logger.exception()`. `log_file_only(logger, message, level)` writes a record to the file handlers only and obeys `file_level` like any record.
 - **Permitted `print()` exemptions (no log file):** (1) `scripts/` in Anthropic skills (full `YYYY-MM-DD HH:MM:SS [marker] message` emulation required), (2) temporary scripts in `tmp/`/`debug/`, (3) agreed read-only check scripts in `run/`, (4) custom OpenCode tool scripts (`opencode_tool_standards.md`).
 - **Template:** `doc/standards/templates/logger.py`.
 
 ## 04.07. Console Output Modes
 
-Select `mode="report" | "plain" | "menu" | "rich"` in `get_logger()`. The default is `report` for human-facing output; `plain` is the clean mode for logs and parsable streams; `menu` and `rich` are interactive TTY modes selected explicitly. **Interactive context (TTY):** `sys.stdout.isatty()` is true and neither `CI` nor `TERM=dumb` is set (plus `sys.stdin.isatty()` for `menu`). Decide fallback once at startup: outside interactive context, degrade `menu`/`rich` to `plain` without `Live`/colors and never call `input()`. The log file always uses `plain`, regardless of the console mode (`cli_output_standards.md`, 01.01).
+`get_logger(mode="report" | "plain" | "menu" | "rich")` selects the logger mode. Format contract, defaults, and the non-interactive fallback are owned by `cli_output_standards.md` (01.01); interactive frames by `console_ui_standards.md` (04.02). **Interactive context (TTY):** `sys.stdout.isatty()` is true and neither `CI` nor `TERM=dumb` is set (plus `sys.stdin.isatty()` for `menu`). Decide the fallback once at startup: outside interactive context, degrade `menu`/`rich` to `plain` without `Live`/colors and never call `input()`.
 
 ### 04.07.01. Clean Stream (`plain`) and `src/progress.py`
 
-Clean mode for logs and parsable streams. Not the default for human status output; `report` is. For long loops, use `src/progress.py` (`update_progress(line)` via `\r` and `clear_progress()` via `\r\033[K` on `sys.stdout`, bypassing the log file), calling `clear_progress()` on completion and `SIGINT` before printing the final summary via `console_message()`. **Template:** `doc/standards/templates/progress.py`.
+Clean stream format - `cli_output_standards.md` (03.01, 03.03). For long loops use `src/progress.py` (`update_progress(line)` via `\r` and `clear_progress()` via `\r\033[K` on `sys.stdout`, bypassing the log file), calling `clear_progress()` on completion and `SIGINT` before printing the final summary via `console_message()`. **Template:** `doc/standards/templates/progress.py`.
 
 ### 04.07.02. Interactive Menu (`menu`)
 
@@ -281,7 +292,7 @@ Rendered by `src/rich_console.py`, `src/console_table.py`, and `src/console_summ
 
 ### 04.07.04. Structured Report (`report`)
 
-Default for human-facing status output. Renders a snapshot of one object: header, key-value block with a 16-character key column, steps `[n/m]`, and a final `Result` line. Errors go to stderr as `error: <text>`; exit codes are `0`/`1`/`2`. Color follows `CLI_COLOR`, `NO_COLOR`, `FORCE_COLOR`, and auto-detection; `plain` and `--porcelain` never receive ANSI. The full contract and examples - `cli_output_standards.md` (Section 02).
+Structured report layout, key-value block, steps, result detail, color control, and examples - `cli_output_standards.md` (02.01-02.06); batch report - 02.07.
 
 ## 04.08. Graphical User Interface (GUI)
 
@@ -340,10 +351,10 @@ By default, agents never run `sudo`, `su`, `pkexec`, or `sudo -S`; explain the c
 
 ## 06.01. Git and Pre-Commit Integrity Gate
 
-- Single branch `master`; `.gitattributes` with `* text=auto eol=lf`; `.gitignore` from `doc/standards/templates/gitignore.template` (with `.gitkeep` in used ignored folders).
+- Single branch `master`; `.gitattributes` with `* text=auto eol=lf`, plus `*.ps1 text eol=crlf`, `*.bat text eol=crlf`, `*.cmd text eol=crlf` when such scripts exist (`code_standards.md`, 01.04, 06.02); `.gitignore` from `doc/standards/templates/gitignore.template` (with `.gitkeep` in used ignored folders).
 - **Commit messages:** English Conventional Commits `<type>(<scope>): <imperative summary>` (`feat`, `fix`, `refactor`, `chore`, `docs`, `test`, `style`), lowercase imperative verb, no trailing period, no AI mention.
 - **Dynamic author:** set `git config --local user.name "$(whoami)"` and `user.email "$(whoami)@$(hostname)"` before committing (never `-c`). When asked to commit, stage all non-ignored modified/untracked files after checking `git status`.
-- **Pre-commit gate (`.githooks/pre-commit`, activated via `git config core.hooksPath .githooks`):** blocks commits if (1) `doc/standards/*.md` is staged without `_index_standards.md`, (2) package versions mismatch across `doc/standards/*.md` and `AGENTS.md`/`README.md`/`CLAUDE.md`, (3) `CLAUDE.md` diverges from `AGENTS.md`, (4) any `Section NN.NN` / `раздел NN.NN` / `(NN.NN` reference in staged standards is broken, (5) a `doc/skills/*/scripts/preflight.py` or `doc/skills/*/scripts/sudo-askpass.sh` copy differs from the canonical copy in `doc/skills/hub-sync-skills/scripts/`, or a copy is missing while the canonical copy exists (in a derived repository, where the canonical copy is absent, a package that carries one of the two files must carry the other, and the present copies must equal each other), (6) a copy of `agent_output.py` or `agent_output.sh` differs from the canonical template, (7) a staged pass report, journal, or run-record debt registry fails `run_check.py --staged`, or (8) a staged debt registry, ledger pointer, or TODO fails `debt_check.py --staged` (`debt_standards.md`, 07.03). Never use `--no-verify`. A derived repository may extend the gate with its own steps (a local override): such a hook is maintained by the repository, `hub-sync-standards` does not overwrite it, and the package changes are merged there by hand.
+- **Pre-commit gate (`.githooks/pre-commit`, activated via `git config core.hooksPath .githooks`):** every gate reads the commit index, so what is checked is what is committed; an intent-to-add entry carries the empty blob and counts as missing. Commits are blocked if (1) a `doc/standards/*.md` document is staged (edited, deleted or changed in type) without `_index_standards.md` while a numbered heading line, the H1 or the `summary`/`triggers`/`always` metadata changed (`budget_lines` alone leaves the index valid), or the index is not a regular file, (2) package versions mismatch across the H1 of `doc/standards/*.md`, the H1 of the package skills indexes (`_index_skills_hub.md`, `_index_skills_repo.md`) and the version lines of `AGENTS.md`/`README.md`/`CLAUDE.md`, or a standard carries no version in its H1, or a carrier version line is not `X.Y.Z`; the gate runs when a standard, a skills index or a root carrier is staged (the hub compares every present carrier, a derived repository a carrier only when staged), (3) `CLAUDE.md` diverges from `AGENTS.md`, (4) any contextual `Section NN.NN` / `sections NN.NN` / `раздел NN.NN` / `(NN.NN` reference in staged standards is broken: each reference resolves against the nearest preceding document name in the same list item, paragraph or table row (`core standard` in any case means `project_standards.md`), otherwise against the document itself; a name that is not a package document leaves the reference unchecked, the union of all documents is never a resolution target and fenced examples are skipped, (5) a package under `doc/skills` or `data/skills` whose scripts use `preflight.py` or `sudo-askpass.sh` does not carry both gate files, or a copy differs from the canonical copy in `doc/skills/hub-sync-skills/scripts/` (in a derived repository, where the canonical copy is absent, the present copies must equal each other), (6) a script that imports `agent_output.py` or sources `agent_output.sh` finds no copy between its directory and the nearest `scripts/` root, or a copy differs from the canonical template in `doc/standards/templates/`, (7) a staged pass report, journal, or run-record debt registry fails `run_check.py --staged`, or (8) a staged debt registry, ledger pointer, or TODO fails `debt_check.py --staged` (`debt_standards.md`, 07.03). Gates 4-6 need a runnable Python interpreter and fail without one; gates 7 and 8 degrade to a warning when their checker is absent. Never use `--no-verify`. A derived repository extends the gate through `.githooks/pre-commit.local`: the package hook sources the fragment after its own gates, the fragment is maintained by the repository and blocks the commit by printing its findings and setting the failure flag, and the package hook stays package-managed. A hand-edited package hook is a local override: `hub-sync-standards` does not overwrite it and the package changes are merged there by hand. The hook mode `pre-commit --plan-helpers <repo>` prints the agent helper copies missing in a repository; `hub-sync-standards` consumes it to create missing copies.
 
 ## 06.02. `README.md` and `AGENTS.md`
 
@@ -355,7 +366,7 @@ Keep debug scripts in `debug/` and scratch files in `tmp/<domain>/`. Follow `sup
 
 ## 06.04. Testing
 
-Store agent reference tests in `test/<domain>/` (`cli_data_standards.md`, Section 02.04) using `pytest` (`test_<topic>.py`, fixtures, parametrize, mocked DB/API/Ollama, synthetic data). Prioritize testing retry backoff/`Retry-After` (02.04), idempotency (03.01), log rotation (04.06), migrations (03.02.03), and core `src/{config,logger,localization}.py`.
+Store agent reference tests in `test/<domain>/<domain>_<type>_<action>.<ext>` (`cli_data_standards.md`, Section 02.04); scripts may use `pytest` (fixtures, parametrize, mocked DB/API/Ollama, synthetic data) or standalone executable scripts. Prioritize testing retry backoff/`Retry-After` (`cli_data_standards.md`, Section 02.04), idempotency, log rotation and migrations (`project_standards.md`, Sections 03.01, 04.06, 03.02.03), and core `src/{config,logger,localization}.py`.
 
 ---
 
@@ -381,11 +392,11 @@ Store agent reference tests in `test/<domain>/` (`cli_data_standards.md`, Sectio
 
 ## 07.03. Project Initialization Sequence (14 Steps)
 
-Verify `doc/standards/project_standards.md` exists, then: (1) ask for `[app] name`, (2) save `doc/specs/init/init_base.txt`, (3) clarify requirements (07.02), (4) write `doc/specs/init/init_final.md` & `_index_specs.md`, (5) agree on `doc/specs/spec_ui.html` if UI output exists, (6) `git init` + `.gitignore` + `.gitattributes`, (7) create needed folders (01.01), (8) create `.env` (`0600`), `.env.example`, `config/config.ini` (`0.1.0`), `requirements.txt`, `.python-version`, (9) create `.venv` (`--copies`), check `pip.conf` (01.07), install deps, (10) scaffold `src/{config,logger,localization,exceptions}.py` from `doc/standards/templates/` and test, (11) implement domain `src/` & `run/`/`main.py`, (12) verify TTY output vs `spec_ui.html`, (13) write `README.md` & `AGENTS.md`, (14) set local git author and commit `feat: initialize project`.
+Verify `doc/standards/project_standards.md` exists, then: (1) ask for `[app] name`, (2) save `doc/specs/init/init_base.txt`, (3) clarify requirements (07.02), (4) write `doc/specs/init/init_final.md` & `_index_specs.md`, (5) agree on `doc/specs/spec_ui.html` if UI output exists, (6) `git init` + `.gitignore` + `.gitattributes`, (7) create needed folders (01.01), (8) create `.env` (`0600`), `.env.example`, `config/config.ini` (`0.1.0`), `requirements.txt`, `.python-version`, (9) create `.venv` (`--copies`), check `pip.conf` (01.07), install deps, (10) scaffold `src/{config,logger,localization,exceptions}.py` from `doc/standards/templates/` and test, (11) implement domain `src/` & `run/`/`main.py`, (12) verify TTY output vs `spec_ui.html`, (13) write `README.md` & `AGENTS.md`, (14) set local git author and commit `feat: initialize project`. `README.md` is written from the minimum structure in `repo_info_doc_standards.md` (02.01) and the file table rule (02.02); there is no README file template.
 
 ## 07.04. Standard Compliance Audit and Upgrade Procedure
 
-Version marker in `AGENTS.md`, `README.md`, and `CLAUDE.md`: `Standard version: X.Y.Z` (or `Соответствует стандарту: X.Y.Z`). When auditing: compare `project_standards.md` H1 version with repo markers, verify `spec_ui.html` against code, and if discrepancies exist, output a numbered remediation list citing sections (always including version marker update, Section 04.03 text/language check, and `doc/` indexes) without mutating files until approved. On package upgrades (`hub-sync-standards`), apply PATCH/MINOR/MAJOR diffs or record overrides in `doc/specs/overrides.md`.
+Version marker in `AGENTS.md`, `README.md`, and `CLAUDE.md`: `Standard version: X.Y.Z`; the Russian `README.md` may use `Соответствует стандарту: X.Y.Z`. When auditing: compare `project_standards.md` H1 version with repo markers, verify `spec_ui.html` against code, and if discrepancies exist, output a numbered remediation list citing sections (always including version marker update, Section 04.03 text/language check, `doc/` indexes, and template drift: a comparison of `src/{config,logger,localization,progress,exceptions}.py`, `run/deploy/*.py`, `.gitignore` and `config/config.ini.example` with the templates in `doc/standards/templates/`) without mutating files until approved. On package upgrades (`hub-sync-standards`), apply PATCH/MINOR/MAJOR diffs or record overrides in `doc/specs/overrides.md`.
 
 ## 07.05. Editing Standards in the Hub
 
@@ -429,4 +440,4 @@ Priority order: (1) current dialogue user instructions -> (2) `SESSION.md` overr
 
 ## 09.02. Versioning
 
-Unified package SemVer is governed by `doc/standards/_index_standards.md` (see Sections 07.04 and 07.05). Never bump the package version without an explicit user request.
+Unified package SemVer is governed by the versioning policy in `doc/standards/_index_standards.md`; see also `project_standards.md`, Sections 07.04 and 07.05. Never bump the package version without an explicit user request.

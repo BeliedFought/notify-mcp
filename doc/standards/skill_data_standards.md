@@ -1,4 +1,11 @@
-# Skill Runtime Data Standards. Version 5.4.2
+# Skill Runtime Data Standards. Version 5.4.3
+
+<!-- standard-meta
+summary: Canon for skill runtime data zones: registries, journals, state, cache and machine specificity.
+triggers: skill data; runtime data zones; data registries; data journals; data state; data cache; machine specific data; skill storage; registry file; journal format; state marker
+always: false
+budget_lines: 256
+-->
 
 This document canonizes storage of data that skills create and maintain during execution: registries, journals, state markers, and cache. Principle: a skill is an engine, not a storage; the skill directory contains only a static package, while runtime data lives in repository zones. The rules are uniform for the four repository skill types (`hub_loc`, `hub_glob`, `pr_glob`, `pr_loc`); a packaged skill shipped inside an installed tool is covered by the machine-local exception in 01.01. The document supplements `project_standards.md` and applies on top of it together with the skill standards.
 
@@ -24,7 +31,7 @@ This document canonizes storage of data that skills create and maintain during e
 
 *Mandatory.*
 
-A skill directory is a static package: instruction, documentation, templates, code. For the Anthropic format - `SKILL.md`, `reference.md`, `examples.md`, `templates/`, `scripts/` (`skill_anthropic_standards.md`, 01.04). Runtime data - accumulators and execution results - is never stored in the skill directory or in the skill body: the rule applies to all types, with no exceptions.
+A skill directory is a static package: instruction, documentation, templates, code. For the Anthropic format - `SKILL.md`, `references/` (one file per topic), `examples/`, `assets/`, `templates/`, `scripts/` (`skill_anthropic_standards.md`, 01.04). Runtime data - accumulators and execution results - is never stored in the skill directory or in the skill body: the rule applies to all types, with no exceptions.
 
 Consequences:
 
@@ -33,7 +40,7 @@ Consequences:
 - data paths in the skill body and scripts are relative to the repository root (in a session - to the session root), not to the skill directory; `${CLAUDE_SKILL_DIR}` is only for the package's own resources;
 - the skill carries initial data file templates in `templates/` of its directory and materializes them on the first run.
 
-**Packaged skill inside an installed tool.** A skill shipped as an application runtime asset (`skill_anthropic_standards.md`, 03.07) does not use repository-root-relative runtime data: its installed copy is outside any repository clone. When such a skill needs machine-local data, it uses the deployed tool's standard config, data and state directories (`deploy_standards.md`, 08.03 and the platform overlays), never the skill directory and never a repository `data/` zone.
+**Packaged skill inside an installed tool.** A skill shipped as an application runtime asset (`skill_anthropic_standards.md`, 03.07) does not use repository-root-relative runtime data: its installed copy is outside any repository clone. When such a skill needs machine-local data, it uses the deployed tool's standard config, data and state directories (`deploy_standards.md`, 07.03 and the platform overlays), never the skill directory and never a repository `data/` zone.
 
 ## 01.02. Runtime data classes
 
@@ -113,7 +120,7 @@ The domain names the content, not the skill: the file is understandable without 
 - Zones are created on the first write, not at project initialization: `data/registries/` appears when the first skill maintains the first registry; a repository can live without zones indefinitely.
 - The initial file template is in the skill `templates/`; on the first run the skill materializes it into the zone, and subsequent runs merge per the format rules (03.02-03.04).
 - Outdated zone content is archived per the general `.arch/` rules (`project_standards.md`, 01.01).
-- Zones are not served by indexes: a registry is its own registry, navigation uses zone and domain names; `_index_*.md` indexes navigate static directories (`index_nav_standards.md`).
+- Registry zones are served by the directory index `data/registries/_index_registries.md` per `index_nav_standards.md` (03.03, 05.01): the index covers every domain of `data/registries/` with one section per domain and maps files, not a second registry. Journals, state, and cache are not served by indexes: navigation uses zone and domain names.
 
 ---
 
@@ -127,24 +134,27 @@ The first line of every zone file is an ownership marker (an extension of `skill
 <!-- generated-by: <skill-or-domain> -->
 ```
 
-The marker distinguishes a generated file from a user file: a file with a marker is maintained by its owner and is freely overwritten or merged by it; a file without a marker is considered user-owned - overwrite only with an explicit flag (03.06 there). Inside a host subfolder the marker names the owner, not the host: the host is visible in the path.
+The marker distinguishes a generated file from a user file: a file with a marker is maintained by its owner and is freely overwritten or merged by it; a file without a marker is considered user-owned - overwrite only with an explicit flag (`skill_anthropic_standards.md`, 03.06). Inside a host subfolder the marker names the owner, not the host: the host is visible in the path.
 
 ## 03.02. Registry format
 
 *Mandatory.*
 
+All zone files are written in English (`project_standards.md`, 04.03). An existing zone file in another language keeps its language until its next update; new files and updated records follow the formats of 03.02-03.04.
+
 ```markdown
 <!-- generated-by: <owner> -->
-# Реестр: <domain>
+# Registry: <domain>
 
 <purpose>
 
-| Ключ | Значение | Дата | Источник |
-| ---- | -------- | ---- | -------- |
+| Key | Value | Date | Source |
+| --- | ----- | ---- | ------ |
 ```
 
 - A registry is a Markdown table; rows are merged idempotently by key: a repeated write updates the value and date without creating duplicates.
 - The registry stores the current state of the directory; the change history, if needed, is in the journal of the same domain.
+- The debt registry `data/registries/debts.md` is a domain-specific exception: its columns and schema are defined by `debt_standards.md`, not by the generic table above.
 
 ## 03.03. Journal format
 
@@ -152,12 +162,12 @@ The marker distinguishes a generated file from a user file: a file with a marker
 
 ```markdown
 <!-- generated-by: <owner> -->
-# Журнал: <domain>
+# Journal: <domain>
 
 ## YYYY-MM-DD HH:MM - <event-title>
 
-- суть: <what-happened>
-- результат: <outcome>
+- essence: <what-happened>
+- outcome: <outcome>
 ```
 
 - New records are added at the top of the file.
@@ -169,10 +179,10 @@ The marker distinguishes a generated file from a user file: a file with a marker
 
 ```markdown
 <!-- generated-by: <owner> -->
-# Состояние: <domain>
+# State: <domain>
 
-| Элемент | Значение | Дата |
-| ------- | -------- | ---- |
+| Item | Value | Date |
+| ---- | ----- | ---- |
 ```
 
 - Rows are merged idempotently by item; the table format is the same as the applied-state snapshot (`skill_anthropic_standards.md`, 03.05).
@@ -188,7 +198,7 @@ Each runtime class has one place. The segment `[<hostname>/]` is the host level 
 
 | Class | Place | Git | Canon |
 | ----- | ----- | --- | ----- |
-| Registry | `data/registries/[<hostname>/]<domain>.md` | yes | this document |
+| Registry | `data/registries/[<hostname>/]<domain>.md` | yes | this document; `debts.md` - `debt_standards.md` |
 | Journal | `data/journals/[<hostname>/]<domain>.md` | yes | this document |
 | State (skill execution markers) | `data/state/[<hostname>/]<domain>.md` | yes | this document |
 | Cache | `data/cache/<skill-name>/` | no | this document |
@@ -209,7 +219,7 @@ Each runtime class has one place. The segment `[<hostname>/]` is the host level 
 - The lesson journal `data/lessons.md` is an existing canon (`project_standards.md`, 01.01.07); it is not moved into `journals/`.
 - Snapshots in `diag/` per 03.05 are the existing canon of configuring skills; new skills without the 03.05 skeleton keep state in `data/state/`.
 - `config/` and `.env` (`project_standards.md`, 01.02) are code operation parameters, not skill accumulators.
-- `_index_*.md` indexes (`index_nav_standards.md`) navigate static directories; registry zones are not served by indexes.
+- Registry zones are served by `data/registries/_index_registries.md` (`index_nav_standards.md`, 03.03, 05.01); journals, state, and cache are not served by indexes.
 - Web subsystem runtime `web/var/` (`web_standards.md`, 02.07) is a separate canon not affected by this document.
 
 ---
@@ -235,7 +245,7 @@ Each runtime class has one place. The segment `[<hostname>/]` is the host level 
 | -------- | -------- |
 | `project_standards.md` | `data/` (01.01), sessions (01.01.01), `tmp/` (01.01.04), lessons (01.01.07), `.gitignore` template (06.01) |
 | `skill_anthropic_standards.md` | skill directory (01.04), package self-sufficiency (03.03), configuring skill snapshot (03.05), ownership marker (03.06), packaged skills inside installed tools (03.07), anti-patterns (05.01), checklist (05.03) |
-| `deploy_standards.md` | installed-tool data and state directories (08.03) and Variant C machine-local state |
+| `deploy_standards.md` | installed-tool data and state directories (07.03) and Variant C machine-local state |
 | `memory_standards.md` | boundary between memory and runtime data zones (01.03) |
 | `web_standards.md` | web subsystem runtime `web/var/` (02.07) - outside this canon |
 | `index_nav_standards.md` | repository indexes, including `data/skills/_index_skills_pl.md`; runtime data zones are not part of indexes |

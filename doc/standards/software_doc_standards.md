@@ -1,12 +1,19 @@
-# Software Installation Document Standards. Version 5.4.2
+# Software Installation Document Standards. Version 5.4.3
+
+<!-- standard-meta
+summary: Template for software installation and configuration guides in doc/guides with English section headings and H1 version rules.
+triggers: software installation guide; doc guides; installation document; guide section headings; guide section catalog; document version; software documentation
+always: false
+budget_lines: 305
+-->
 
 A single template for documents describing software installation and configuration. Each document is one `.md` file with bash blocks. Skip optional sections without leaving empty headings.
 
 The standard is intended for documentation repositories that describe software or system setup and installation. Each document covers one application or infrastructure component and follows a single section structure. A repository based on this standard contains a set of such documents, providing uniform formatting and reproducible installation procedures.
 
-It supplements `doc/standards/project_standards.md` and applies on top of it. All core standard requirements remain in force unless this document explicitly overrides them. An installation document is a human document of the Human Contour and is written in Russian (`project_standards.md`, 04.03): the title, the section headings, the prose, and the comments inside bash blocks. Technical identifiers (package names, commands, paths, configuration keys) stay Latin. A document that is already maintained in English stays English (`repo_info_doc_standards.md`, 01.02). The documents live in `doc/guides/<topic>/<app>.md` of a derived repository; the directory is not created in the hub.
+It supplements `doc/standards/project_standards.md` and applies on top of it. All core standard requirements remain in force unless this document explicitly overrides them. An installation document is written in English (`project_standards.md`, 04.03): the title, the section headings, the prose, and the comments inside bash blocks. Technical identifiers (package names, commands, paths, configuration keys) stay Latin. The documents live in `doc/guides/<topic>/<app>.md` of a derived repository; the directory is not created in the hub.
 
-The catalog below names every section in English as the canon term; the target heading written in the document is its Russian counterpart from the table in 02.01. The document body follows `human_text_standards.md`.
+The catalog below names every section and its target heading; the headings are English. The document body follows `human_text_standards.md` only where an owner explicitly requests Russian; English text follows the micro rules of `project_standards.md` 04.03.
 
 ---
 
@@ -27,7 +34,7 @@ The catalog below names every section in English as the canon term; the target h
 *Mandatory.*
 
 - All commands are inside bash blocks only (triple backticks with `bash`), except in the `References` section
-- Comments inside blocks are concise, Russian (Human Contour, `project_standards.md`, 04.03), capitalized, without emoji
+- Comments inside blocks are concise, English (`project_standards.md`, 04.03), capitalized, without emoji
 - Privileged commands (pacman, system file sed, systemctl) go through `sudo`, with a comment about the root requirement
 - Do not use hardcoded user names and hostnames; use `"$(whoami)"` and `"$(hostname)"`
 - Install packages from official repositories through `pacman`, from AUR through `yay`
@@ -45,16 +52,16 @@ Target document sections follow strictly in the specified order. The numbering b
 | Canon term | Target heading in the document |
 | ----------- | ------------------------------- |
 | Description | no heading (1-3 sentences after the H1) |
-| Dependencies | `## Зависимости` |
-| Installation (<mode>) | `## Установка (<mode>)` |
-| Launch | `## Запуск` |
-| Verification | `## Проверка` |
-| Removal | `## Удаление` |
-| Configuration | `## Конфигурация` |
-| Troubleshooting | `## Решение проблем` |
-| Update | `## Обновление` |
-| Usage | `## Использование` |
-| References | `## Ссылки` |
+| Dependencies | `## Dependencies` |
+| Installation (<mode>) | `## Installation (<mode>)` |
+| Launch | `## Launch` |
+| Verification | `## Verification` |
+| Removal | `## Removal` |
+| Configuration | `## Configuration` |
+| Troubleshooting | `## Troubleshooting` |
+| Update | `## Update` |
+| Usage | `## Usage` |
+| References | `## References` |
 
 ### 02.01.01. Heading
 
@@ -70,7 +77,7 @@ The H1 is the application name as it is used, followed by the document version (
 
 *Mandatory.*
 
-Target section name: `Description`. A brief software purpose, 1-3 sentences. Placed immediately after the heading, without an H2.
+Target section: no H2 heading; a brief software purpose, 1-3 sentences, placed immediately after the H1.
 
 ### 02.01.03. Dependencies
 
@@ -216,7 +223,7 @@ Useful links to documentation, Wiki pages, AUR pages. Format as a regular list, 
 
 *Mandatory.*
 
-The scheme shows the canon terms; a document writes the Russian target headings from the table in 02.01. Target document section order:
+The scheme shows the target headings from the table in 02.01. Target document section order:
 
 ```
 # <app_name>. Version X.Y.Z
@@ -234,7 +241,7 @@ The scheme shows the canon terms; a document writes the Russian target headings 
 ## References               (optional)
 ```
 
-Minimal document (mandatory sections only; canon terms - the Russian target headings are `Установка (pacman)`, `Запуск`, `Проверка`, `Удаление`, `Конфигурация`):
+Minimal document (mandatory sections only; target headings from 02.01):
 
 ````
 # <app_name>. Version X.Y.Z

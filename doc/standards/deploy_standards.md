@@ -1,15 +1,22 @@
-# Deploy Standards. Version 5.4.2
+# Deploy Standards. Version 5.4.3
+
+<!-- standard-meta
+summary: OS-agnostic deployment canon for Variant A installed CLI, Variant B solution runtime and Variant C remote-distributed CLI.
+triggers: deployment variant; packaging Python CLI; uv tool install; project root; solution runtime; solution.json; deployment state; lifecycle verify; remote distributed CLI; self-updating CLI; channel trust; version environments; update rollback; install script; update migration
+always: false
+budget_lines: 828
+-->
 
 This document defines OS-agnostic deployment rules for three variants: an installed Python CLI tool (Variant A), a file-based solution runtime (Variant B) and a remote-distributed self-updating Python CLI tool (Variant C). It supplements `doc/standards/project_standards.md` and applies on top of it. All core requirements remain in force unless this document explicitly overrides them.
 
-"Deployment Variants" below states the purpose of each variant and the selection rule. Sections 01-05 cover Variant A, the `uv tool` pipeline for a Python CLI; packaging rules 01.01-01.03 and `PROJECT_ROOT` rules 02.01-02.02 also apply to Variant C unless section 08 or an overlay overrides them. Section 07 covers Variant B: a solution, a file-based installation unit with its own scripts, state and verification. Section 08 covers Variant C: a standalone Python CLI built and installed from a named remote archive into isolated per-version environments and updated without keeping a repository checkout. A repository may use one variant, several variants or all three for separate artifacts.
+"Deployment Variants" below states the purpose of each variant and the selection rule. Sections 01-05 cover Variant A, the `uv tool` pipeline for a Python CLI; packaging rules 01.01-01.03 and `PROJECT_ROOT` rules 02.01-02.02 also apply to Variant C unless section 07 or an overlay overrides them. Section 06 covers Variant B: a solution, a file-based installation unit with its own scripts, state and verification. Section 07 covers Variant C: a standalone Python CLI built and installed from a named remote archive into isolated per-version environments and updated without keeping a repository checkout. A repository may use one variant, several variants or all three for separate artifacts.
 
 OS specifics of Variants A and C (data paths, install flow, shell commands) live in overlay documents:
 
 - `deploy_lin_standards.md` - installation on Linux
 - `deploy_win_standards.md` - installation on Windows
 
-Apply this document together with the relevant overlay. Variant B uses XDG defaults on every platform (07.05) and needs no overlay.
+Apply this document together with the relevant overlay. Variant B uses XDG defaults on every platform (06.05) and needs no overlay.
 
 ---
 
@@ -27,11 +34,11 @@ Apply this document together with the relevant overlay. Variant B uses XDG defau
 
 **05. Maintenance rules:** 05.01 Entry point - 05.02 Developer mode - 05.03 Uninstall - 05.04 Pre-release checklist
 
-**06. Relations and versioning:** 06.01 Related documents - 06.02 Versioning
+**06. Solution runtime (Variant B):** 06.01 Contract and factory layout - 06.02 `solution.json` - 06.03 Installed layout - 06.04 Lifecycle - 06.05 Relation to Variant A - 06.06 Reference implementation
 
-**07. Solution runtime (Variant B):** 07.01 Contract and factory layout - 07.02 `solution.json` - 07.03 Installed layout - 07.04 Lifecycle - 07.05 Relation to Variant A - 07.06 Reference implementation
+**07. Remote-distributed CLI (Variant C):** 07.01 Contract and entry points - 07.02 Source, channel and trust - 07.03 Layout and platform paths - 07.04 Update lifecycle - 07.05 Non-interactive and agent behavior - 07.06 Configuration migration and packaged skill - 07.07 Optional tool-specific client integration - 07.08 Testing and pre-release checklist - 07.09 Reference implementation
 
-**08. Remote-distributed CLI (Variant C):** 08.01 Contract and entry points - 08.02 Source, channel and trust - 08.03 Layout and platform paths - 08.04 Update lifecycle - 08.05 Non-interactive and agent behavior - 08.06 Configuration migration and packaged skill - 08.07 Optional tool-specific client integration - 08.08 Testing and pre-release checklist - 08.09 Reference implementation
+**08. Relations and versioning:** 08.01 Related documents - 08.02 Versioning
 
 ---
 
@@ -45,16 +52,16 @@ The package defines three deployment variants. All install a repository artifact
 | Installer | `uv tool install` from `run/deploy/install.py` and `run/deploy/update.py` | `install.py`, `update.py`, `uninstall.py` and `verify.py` of the solution | `run/deploy/bootstrap.sh` or `bootstrap.ps1`, isolated per-version Python environment (`uv` or `venv`), installed update command |
 | Artifacts | Wheel in an isolated tool venv; one CLI command on `PATH` | Scripts, command wrappers, skill payload, templates and documentation | Immutable version directories under the platform data root, atomic `current` pointer, stable launcher, previous version retained for rollback |
 | User data | `~/.config/<tool>/` with `config.ini` and `.env` | State in `~/.local/state/<solution>/state.json`, commands in `~/.local/bin/` | Config, secrets, logs and structured data in `PROJECT_ROOT` (platform config root); versions in the platform data root; runtime state in the platform state root |
-| Sections | 01-05 and the OS overlays | 07 | 08 and the OS overlays |
+| Sections | 01-05 and the OS overlays | 06 | 07 and the OS overlays |
 
 **Selection rule:**
 
 - Use Variant A when the repository ships one Python CLI as a package with dependencies and installs it from the repository or a wheel (`uv tool` pipeline); this is the default repository-based packaging.
 - Use Variant B when the repository ships scripts or commands without a package, mixes bash and Python, or ships several independently versioned artifacts.
-- Use Variant C when one standalone Python CLI is distributed from a named remote source (release tag, pinned commit or tracked branch) and updates in place without keeping a repository checkout. Variant C uses `pyproject.toml` and package tooling and does not use `solution.json`, payload globs or file-based solution wrappers. It reuses Variant B's state and verification semantics (08.03) without sharing Variant B's file-based runtime.
+- Use Variant C when one standalone Python CLI is distributed from a named remote source (release tag, pinned commit or tracked branch) and updates in place without keeping a repository checkout. Variant C uses `pyproject.toml` and package tooling and does not use `solution.json`, payload globs or file-based solution wrappers. It reuses Variant B's state and verification semantics (07.03) without sharing Variant B's file-based runtime.
 - Variants may coexist: a repository that ships a Python tool and additional scripts installs the tool per Variant A or C and the scripts per Variant B. Each artifact follows exactly one variant.
 
-The variant is chosen by the payload, not by repository size or language count. A repository without `pyproject.toml` cannot use Variant A or C; a repository without `run/solutions/` cannot use Variant B. Reference implementations exist for all variants and illustrate the contracts; they are examples, not requirements (07.06 and 08.09 name examples).
+The variant is chosen by the payload, not by repository size or language count. A repository without `pyproject.toml` cannot use Variant A or C; a repository without `run/solutions/` cannot use Variant B. Reference implementations exist for all variants and illustrate the contracts; they are examples, not requirements (06.06 and 07.09 name examples).
 
 ---
 
@@ -110,7 +117,7 @@ py-modules = ["main"]
 - `pyproject.toml.version` is the package metadata source (pip/uv); the displayed application version is `config.ini [app].version` (04.01). Version sync is the agent's responsibility at commit.
 - Distribution name (`name`) - lowercase Latin letters, digits, hyphens only. No underscores; the wheel filename normalizes hyphens to underscores (`tool_name-1.0.0-*.whl`).
 - The CLI command name (`[project.scripts]`) matches the distribution name: overlay install scripts use one `TOOL_NAME` for the command, distribution and `uv tool` entry (`deploy_lin_standards.md`, 02.03; `deploy_win_standards.md`, 04.04).
-- `requires-python` - the minimum version actually tested with the project.
+- `requires-python` - the minimum version actually tested with the project, not lower than the Python 3.12 baseline (`project_standards.md`, 01.07).
 - Pin **runtime dependency** versions (`[project] dependencies`) with `==`, same as `requirements.txt`. Build dependencies (`[build-system] requires`) use `>=`; the pinning rule does not apply to them.
 - Commit a current lockfile `uv.lock`: `uv lock --check` must be clean before release (05.04). Limitation: `uv tool install` builds the tool environment from `pyproject.toml`, the project lockfile does not participate in installation - the lockfile ensures rebuild reproducibility and tree audit, not the installation itself; strict reproducible package deployment uses `uv sync --frozen` from the project (applied in `web_standards.md`).
 - `requirements.txt` and `pyproject.toml` must stay synchronized: identical packages and versions in both files. Check before every commit: compare both dependency lists and confirm each `requirements.txt` line has a matching `dependencies` line in `pyproject.toml`.
@@ -151,7 +158,7 @@ Details: https://packaging.python.org/en/latest/guides/using-manifest-in/
 
 *Mandatory when packaging non-Python files.*
 
-Runtime assets read by the installed tool (SQL files per `project_standards.md`, 03.02) live inside the `src` import package: `src/sql/`. For deployable projects this placement overrides the root `sql/` folder from `project_standards.md` (01.01): in development mode the package sits in the repository `src/`, in installed mode in site-packages of the isolated venv, and code reads files the same way.
+Runtime assets read by the installed tool (SQL files per `project_standards.md`, 03.02; `cli_data_standards.md`, 04.01) live inside the `src` import package: `src/sql/` with the same `ddl/`, `queries/`, `dml/`, `migrations/` subfolders and `_index_sql.md`. For Variant A and C deployable projects this placement overrides the root `sql/` location of `project_standards.md` (03.02) and `cli_data_standards.md` (04.01): in development mode the package sits in the repository `src/`, in installed mode in site-packages of the isolated venv, and code reads files the same way.
 
 The `[tool.setuptools.package-data]` section includes files inside the package in the wheel (with pyproject.toml configuration `include-package-data = true` is the default):
 
@@ -161,6 +168,7 @@ src = [
     "sql/ddl/*.sql",
     "sql/queries/*.sql",
     "sql/dml/*.sql",
+    "sql/migrations/*.sql",
     "sql/_index_sql.md",
 ]
 ```
@@ -211,12 +219,12 @@ After installation code lives in `site-packages/`, while configs, logs and secre
 
 The reference `src/config.py` (core standard, 01.04) does not change. When preparing a project for installation, add a mode check and the `PROJECT_ROOT` swap:
 
-- **Development mode** (run from the repository): `PROJECT_ROOT = Path(__file__).resolve().parents[1]` - as in the core standard, unchanged.
+- **Development mode** (run from the repository): `PROJECT_ROOT = Path(__file__).resolve().parent.parent` - as in the core standard, unchanged.
 - **Installed mode** (`uv tool install`): `PROJECT_ROOT = <OS-CONFIG-ROOT> / "tool-name"`. The root depends on the OS:
   - Linux: `XDG_CONFIG_HOME / "tool-name"` (default `~/.config/tool-name/`) - see `deploy_lin_standards.md`
   - Windows: `APPDATA / "tool-name"` (usually `C:\Users\<user>\AppData\Roaming\tool-name\`) - see `deploy_win_standards.md`
 
-Template: `doc/standards/templates/config.py`. Copy it to `src/config.py` and uncomment the deploy block for the target OS; the template ships the Variant A blocks and the separate Variant C blocks commented out. Variant C blocks also define `DATA_DIR` and `STATE_DIR` (section 08 and the platform overlays).
+Template: `doc/standards/templates/config.py`. Copy it to `src/config.py` and uncomment the deploy block for the target OS; the template ships the Variant A blocks and the separate Variant C blocks commented out. Variant C blocks also define `DATA_DIR` and `STATE_DIR` (section 07 and the platform overlays).
 
 **Contract:**
 
@@ -270,7 +278,7 @@ In development mode `PROJECT_ROOT` points to the repository root. In installed m
 
 Install scripts live in `run/deploy/`. The script set depends on the platform (see the overlay). General rules for all scripts:
 
-- Each script performs exactly one task, with no command-line arguments or subcommands.
+- Each script performs exactly one task and no subcommands. The only supported command-line option is `--dry-run` (validates inputs and prints the planned actions without mutation, exits `0`); any other argument prints usage and exits `2`. Mutating isolated deploy scripts in this class (run/deploy install.py, update.py, package.py and their archive copies) support `--dry-run`; Variant C bootstrap scripts and Variant B lifecycle scripts follow the same rule (07.01, 06.01).
 - Scripts do not depend on other project modules - no imports from `src/`, no logger.
 - Output goes through `print()` as an exception to the general rule.
 - Install scripts are a separate operator class, not `agent`: they print for the person who runs the installer, keep the marker ban below, and do not use the skill helper or the `agent` line contract. A script whose stdout a wrapper reads follows `cli_output_standards.md` 01.04 instead.
@@ -302,6 +310,7 @@ Concrete block templates (with OS commands) live in the overlays `_lin.md` / `_w
 - Replace `tool-name` with the actual tool name.
 - Do not include script logic in the block - only check instructions.
 - The agent decides independently, without asking the user about next steps.
+- The block in the reference templates is the summary form; the block templates of the overlays (`deploy_lin_standards.md`, 02.02; `deploy_win_standards.md`, 04.02) are the platform form of the same block and are an allowed platform difference under 03.03 and 03.04.
 - Windows specifics: mark commands explicitly - the agent has no direct access to the Windows machine, the user runs these commands.
 
 ---
@@ -310,18 +319,19 @@ Concrete block templates (with OS commands) live in the overlays `_lin.md` / `_w
 
 *Mandatory.*
 
-Reference source - `doc/standards/templates/install.py`; copy it to `run/deploy/install.py`. Platform differences are limited to constants (`APP_DIR`, shell hints, command directory, install source) and, in the Windows archive scenario, verification of `pyproject.toml` (absent from the archive - replaced by a wheel check); the procedure order and code are otherwise shared by Linux and Windows. The overlay sets the constants and steps (`_lin.md` / `_win.md`, platform substitution table; Windows archive scenario - `_win.md`, 04.04, 05.01). The script is isolated (03.01) and prints through `print(message, flush=True)`.
+Reference source - `doc/standards/templates/install.py`; copy it to `run/deploy/install.py`. The same file serves the repository deploy and the unpacked archive: it detects the layout (no `pyproject.toml` two levels up means the archive root) and takes the install source from there. Platform differences are limited to constants (`APP_DIR`, shell hints, command directory, `TOOL_NAME`) and the diagnostic block (03.02); the procedure order and code are otherwise shared by Linux and Windows. The overlay sets the constants and steps (`_lin.md` / `_win.md`, platform substitution table; Windows archive scenario - `_win.md`, 04.04, 05.01). The script is isolated (03.01) and prints through `print(message, flush=True)`.
 
 **Contract:**
 
-- **Placeholders** - `TOOL_NAME`, `<OS_CONFIG_ENV>`, `<OS_CONFIG_DEFAULT>`, `<UV_INSTALL_HINT>`, `<PATH_HINT>`; `PROJECT_ROOT = Path(__file__).resolve().parents[2]`; `APP_DIR` per the overlay table
-- **Input** - repository root with `pyproject.toml` (direct deploy) or unpacked archive with the wheel (Windows scenario); `uv` on `PATH`; no CLI arguments
-- **Behavior** - check `pyproject.toml` (or the wheel in the archive) and `uv`; if `uv tool list` already shows `TOOL_NAME` in the first column, print the update hint and return; otherwise run `uv tool install .` in `PROJECT_ROOT` (Windows archive: `uv tool install <wheel>`); create `APP_DIR` with `config/` and `log/`; copy `config.ini.example` to `config.ini` and `.env.example` to `.env` only when the target is missing; set `.env` mode `0600`; always copy `translations.json` from the install source; report the command path or the PATH hint
-- **Packaged skill state** - when the tool ships a packaged skill, the installer creates `PROJECT_ROOT/state/` and writes the per-file manifest to `PROJECT_ROOT/state/packaged-skills.json`, following `skill_anthropic_standards.md` (03.07); this machine-local state is not committed and survives update and uninstall
-- **Exit codes** - `0` success or already installed; `1` missing `uv`/`pyproject.toml` or failed `uv tool install`
+- **Placeholders** - `TOOL_NAME`, `<OS_CONFIG_ENV>`, `<OS_CONFIG_DEFAULT>`, `<UV_INSTALL_HINT>`, `<PATH_HINT>`; `APP_DIR` per the overlay table; `PROJECT_ROOT` is detected by the script (the repository root two levels up, or the archive root). An unsubstituted constant (`tool-name`, a `<...>` placeholder, a relative `APP_DIR`) stops the script with exit `1` before any work
+- **Input** - repository root with `pyproject.toml` (direct deploy) or unpacked archive with the single wheel in `dist/` (Windows scenario); the mandatory sources `config/config.ini.example` and `.env.example` next to it (a missing one is exit `1`); `uv` on `PATH`; optional `--dry-run` only, no other CLI arguments
+- **Behavior** - check the constants, `uv`, the install source and the mandatory sources; if `uv tool list` already shows `TOOL_NAME` in the first column, print the update hint and return; otherwise run `uv tool install .` in `PROJECT_ROOT` (archive: `uv tool install <wheel>`); create `APP_DIR` with mode `0700` (an existing directory is tightened) with `config/` and `log/`; copy `config.ini.example` to `config.ini` and `.env.example` to `.env` only when the target is missing; set `.env` mode `0600`; copy `translations.json` from the install source when it exists (a project may keep its catalog in SQLite); report the command path or the PATH hint
+- **Dry run** - `--dry-run` validates the constants, the install source, `uv` and the mandatory sources, reports the installed state, and prints the planned install, directory creation, config copy, permission, translations copy and packaged skill lines without mutation; exits `0`
+- **Packaged skill state** - when the tool ships a packaged skill (`src/data/skills/<name>/`, or the same tree inside the archive wheel), the installer materializes it into `~/.agents/skills/<name>/` and writes the per-file manifest to `APP_DIR/state/packaged-skills.json` (`skill_anthropic_standards.md`, 03.07): a map keyed by skill name, each entry a map of the relative path to `{sha256, mode}` with the mode as an octal string; bytecode artifacts are excluded. This machine-local state is not committed and survives update and uninstall; Variant A has no uninstall script, so an uninstall leaves the packaged skill files and the manifest in place and a later install or update reuses the manifest
+- **Exit codes** - `0` success, already installed or dry run; `1` unsubstituted constants, missing `uv`, install source or mandatory sources, failed `uv tool install`; `2` invalid arguments
 - **Output** - `print(message, flush=True)`; no imports from `src/`, no logger
 
-The template ships helpers `_check_uv`, `_check_pyproject`, `_is_tool_installed`, `_ensure_data_dirs`, `_copy_if_missing`, `_copy_translations` and `main`; preserve their behavior when adapting.
+The template ships helpers `_script_ref`, `_parse_args`, `_check_constants`, `_check_uv`, `_install_source`, `_check_install_source`, `_check_sources`, `_make_private_dir`, `_ensure_data_dirs`, `_copy_if_missing`, `_copy_translations`, `_is_tool_installed`, `_sha256`, `_file_sha256`, `_atomic_write_bytes`, `_packaged_skill_files`, `_sync_packaged_skills`, `_print_dry_run` and `main`; preserve their behavior when adapting. The usage line names the script relative to the repository (`run/deploy/install.py`) or by its file name in the archive.
 
 ---
 
@@ -329,27 +339,29 @@ The template ships helpers `_check_uv`, `_check_pyproject`, `_is_tool_installed`
 
 *Mandatory.*
 
-Reference source - `doc/standards/templates/update.py`; copy it to `run/deploy/update.py`. Platform differences are limited to constants (`APP_DIR`, shell hints, command directory, template source, install source) and, in the Windows archive scenario, skipped repository-bound steps (stage 0 and the `pyproject.toml` check); the procedure order and code are otherwise shared by Linux and Windows. The overlay sets the constants and steps (`_lin.md` / `_win.md`, platform substitution table; Windows archive scenario - `_win.md`, 04.04, 05.05). The script is isolated (03.01) and prints through `print(message, flush=True)`.
+Reference source - `doc/standards/templates/update.py`; copy it to `run/deploy/update.py`. The same file serves both layouts: the archive (detected as in 03.03) skips the repository-bound stage 0 and reinstalls from the single wheel in `dist/`. Platform differences are limited to constants (`APP_DIR`, shell hints, command directory, `TOOL_NAME`) and the diagnostic block (03.02); the procedure order and code are otherwise shared by Linux and Windows. The overlay sets the constants and steps (`_lin.md` / `_win.md`, platform substitution table; Windows archive scenario - `_win.md`, 04.04, 05.05). The script is isolated (03.01) and prints through `print(message, flush=True)`.
 
 **Update order:**
 
 1. Check `pyproject.toml` and `uv`.
 2. Check that the package is installed. If not, report and exit (install with `run/deploy/install.py`).
 3. Create the dev config `config/config.ini` from `config.ini.example` when absent, substituting `name`/`version` from `pyproject.toml` (canon - 04.01, stage 0).
-4. Sync the version across `pyproject.toml`, `config/config.ini` and `config/config.ini.example` by SemVer - raise all three to the maximum value (canon - 04.01, stage 0). Non-numeric versions (`dev` and similar) - skip with a message.
+4. Sync the version across `pyproject.toml`, `config/config.ini` and `config/config.ini.example` by SemVer - raise all three to the maximum value (canon - 04.01, stage 0); only `version` is written. A non-numeric version (`dev` and similar) in any of the present files skips the whole stage with a message naming the files. After a write run `uv lock --check` and print its verdict; the script never writes the lock file.
 5. Clean the cache: `uv cache clean tool-name`. Without this, with an unchanged `pyproject.toml` version, `uv tool install . --force` installs the cached wheel instead of rebuilding from current sources - code changes never reach the installed package.
 6. Reinstall: `uv tool install . --force`.
-7. Update `translations.json` in the data directory (always copy from the install source).
-8. Migrate prod `config.ini` and prod `.env` by the algorithm in 04.01 (structure comparison, backups, value transfer).
-9. Verify the installation briefly (`uv tool list`, command on `PATH`) and report the result.
+7. Update `translations.json` in the data directory (copy from the install source when it exists).
+8. Update the packaged skills under the per-file manifest (`skill_anthropic_standards.md`, 03.07): package-owned files are replaced when their bytes differ, user-owned and user-modified files are preserved and reported.
+9. Migrate prod `config.ini` and prod `.env` by the algorithm in 04.01 (structure comparison, backups, value transfer).
+10. Verify the installation briefly (`uv tool list`, command on `PATH`) and report the result.
 
 **Contract:**
 
-- **Input** - repository root with `pyproject.toml` (direct deploy) or unpacked archive without it (Windows scenario), `uv` on `PATH`; no CLI arguments
-- **Behavior** - helpers `_pyproject_meta`, `_ensure_dev_config`, `_sync_version`, `_migrate_config`, `_migrate_env`, `_verify_install`; config migration uses `_ini_structure`, `_rebuild_ini`, `_backup`, `_atomic_write`; env migration uses `_env_keys`, `_rebuild_env`
-- **Safety** - atomic writes (temp file + `replace`); backups named `<file>.bak_YYYY-MM-DD_HH-MM` (seconds suffix on collision) are never deleted by the script; `.env` mode `0600` after every write; secrets are never printed
-- **Packaged skill state** - when the tool ships a packaged skill, the updater reads and updates the manifest at `PROJECT_ROOT/state/packaged-skills.json` following `skill_anthropic_standards.md` (03.07); user-modified files are preserved
-- **Exit codes** - `0` success or package absent (with install hint); `1` missing `uv`/`pyproject.toml`, failed reinstall or failed post-install verification
+- **Input** - repository root with `pyproject.toml` (direct deploy) or unpacked archive with the single wheel in `dist/` (Windows scenario), `uv` on `PATH`; optional `--dry-run` only, no other CLI arguments; an unsubstituted constant is exit `1`
+- **Behavior** - helpers `_parse_args`, `_check_constants`, `_check_install_source`, `_pyproject_meta`, `_ensure_dev_config`, `_sync_version`, `_with_version`, `_check_lock`, `_migrate_config`, `_migrate_env`, `_sync_packaged_skills`, `_verify_install`; config migration uses `_ini_structure`, `_rebuild_ini`, `_backup`, `_atomic_write`; env migration uses `_env_keys`, `_rebuild_env`; the packaged skills use `_packaged_skill_files`, `_sha256`, `_file_sha256`, `_atomic_write_bytes`
+- **Dry run** - `--dry-run` validates the constants, the install source, `uv` and the installed state, computes the planned dev config, version sync, cache clean, reinstall, translations copy, packaged skill and config/.env migration lines, prints them without writes, backups, cache clean, reinstall or chmod, and exits `0`
+- **Safety** - atomic writes: a hidden temporary file in the same directory, created with the target mode (`0600` for `.env` and for every secrets file), flushed and `fsync`ed, then `replace` over the target; the temporary file is removed on failure (`project_standards.md`, 03.01); backups named `<file>.bak_YYYY-MM-DD_HH-MM` (seconds suffix on collision) are never deleted by the script; secrets are never printed
+- **Packaged skill state** - when the tool ships a packaged skill, the updater reads and updates the manifest at `APP_DIR/state/packaged-skills.json` (shape - 03.03) following `skill_anthropic_standards.md` (03.07): a target file with no manifest entry is user-owned, a target file whose hash differs from the entry is user-modified - both are preserved and reported as conflicts, an unchanged package-owned file is replaced when the packaged bytes differ, an absent package-owned file is recreated
+- **Exit codes** - `0` success, package absent (with install hint) or dry run; `1` unsubstituted constants, missing `uv` or install source, failed reinstall or failed post-install verification; `2` invalid arguments
 - **Output** - `print(message, flush=True)`; report synced version, backup names, added keys and old-only key names (never values)
 
 New `config.ini` and `.env` are assembled from the example text with substituted values (section order, key order and template comments are preserved); `ConfigParser.write()` is not the sole write method.
@@ -370,7 +382,7 @@ from src.config import APP_NAME, APP_VERSION
 
 The install script `update.py` runs a single migration algorithm on update. **This section is the algorithm canon**; overlay documents (`deploy_lin_standards.md`, 03.05; `deploy_win_standards.md`, 05.05) contain only platform paths, template sources and commands.
 
-**Stage 0 - version sync in the repository (direct repository deploy only).** Compare versions in `config/config.ini` (`version` in `[app]`), `pyproject.toml` (`version`) and `config/config.ini.example` by SemVer; write the maximum value to all three files. Non-numeric versions (`dev` and similar) - skip with a message. The migration algorithm starts from the dev config `config/config.ini`. If it is absent, create it from `config/config.ini.example` with `name`/`version` from `pyproject.toml`. Archive deployment skips this stage: the version is fixed in the wheel on the build machine.
+**Stage 0 - version sync in the repository (direct repository deploy only).** Compare versions in `config/config.ini` (`version` in `[app]`), `pyproject.toml` (`version`) and `config/config.ini.example` by SemVer; write the maximum value to all three files - `version` only, `name` is never written by the stage. A non-numeric version (`dev` and similar) in any of the present files skips the whole stage with a message naming the files. After a write run `uv lock --check` and print its verdict; the script never writes the lock file. The migration algorithm starts from the dev config `config/config.ini`. If it is absent, create it from `config/config.ini.example` with `name`/`version` from `pyproject.toml`. Archive deployment skips this stage: the version is fixed in the wheel on the build machine.
 
 **Stage 1 - prod `config.ini` migration.** The source of the new structure is `config.ini.example`.
 
@@ -386,7 +398,7 @@ If structures differ:
 4. For new keys (present in example, absent in old) - take the example value
 5. `app.name` and `app.version` always come from the source, never from the old file
 6. Keys present only in the old config and absent from the example - do not migrate (they remain in `.bak`)
-7. Print to console: backup name, transferred keys and added keys (no secrets)
+7. Print to console: backup name, added keys and the names of keys only in the old file (no secrets)
 
 If the prod config does not exist yet, create it by copying the example (`name`/`version` from the example).
 
@@ -412,7 +424,7 @@ If the prod `.env` does not exist yet - copy the example.
 - Preserve user values of matching keys during migration; the new structure always comes from the example
 - The script never deletes backups
 - Write the new file from the example template with value substitution, not with a bare `ConfigParser.write()` as the sole assembly method
-- Write critical files (`config.ini`, `.env`) atomically: temporary file, then `rename` over the target (`project_standards.md`, 03.01) - an interrupted write leaves no corrupted file
+- Write critical files (`config.ini`, `.env`) atomically: a hidden temporary file created with the target mode, flushed and `fsync`ed, then `rename` over the target (`project_standards.md`, 03.01) - an interrupted write leaves no corrupted file
 - Compare key sets only: a renamed key leaves the old one in `.bak` and takes the new one from the example; comment-only example changes do not trigger migration
 
 ---
@@ -501,31 +513,13 @@ Common items (OS-specific items are in the overlay for the target OS):
 
 ---
 
-## 06.01. Related documents
+## 06. Solution runtime (Variant B)
 
-| Document | Relation |
-|----------|----------|
-| `doc/standards/project_standards.md` | Core standard; this document applies on top of it (project structure, configuration, code) |
-| `deploy_lin_standards.md` / `deploy_win_standards.md` | OS overlays for Variants A and C: platform paths, install scripts, launchers and commands; applied together with this core |
-| `deploy_docker_standards.md` | Adjacent standard: Docker infrastructure (network, volumes, port publication); applies to container deployment instead of this core |
-| `web_standards.md` | Adjacent standard: web applications (FastAPI + nginx); this core does not apply to web applications (boundary - `web_standards.md`, 12.02) |
-| `doc/standards/_index_standards.md` | Standards package registry and routing map |
+Section 06 defines Variant B: a file-based installation unit for scripts, command wrappers and mixed bash and Python artifacts, installed without a Python package. It is independent of Variant A (sections 01-05) and Variant C (section 07): a repository may use one variant, another, or several. The boundary between the variants is in 06.05.
 
 ---
 
-## 06.02. Versioning
-
-Standards package versioning is unified for all package documents. The versioning policy, registry and routing map live in `doc/standards/_index_standards.md`. Bump the package version only on an explicit user request (see _index_standards.md).
-
----
-
-## 07. Solution runtime (Variant B)
-
-Section 07 defines Variant B: a file-based installation unit for scripts, command wrappers and mixed bash and Python artifacts, installed without a Python package. It is independent of Variant A (sections 01-05) and Variant C (section 08): a repository may use one variant, another, or several. The boundary between the variants is in 07.05.
-
----
-
-## 07.01. Contract and factory layout
+## 06.01. Contract and factory layout
 
 *Mandatory when the repository ships a solution.*
 
@@ -548,12 +542,12 @@ run/solutions/verify.py
 ```
 
 - `<solution>` - lowercase Latin name with hyphens. It matches the `name` field and the installed directory names.
-- `install.py`, `update.py`, `uninstall.py`, `verify.py` - one action per script (03.01). Documented flags are allowed; subcommands are not.
+- `install.py`, `update.py`, `uninstall.py`, `verify.py` - one action per script (03.01). Documented flags are allowed; subcommands are not. Mutating lifecycle scripts `install.py`, `update.py` and `uninstall.py` support `--dry-run` (validate inputs and print the planned actions without writes, exit `0`); `verify.py` is read-only.
 - `migrations/NNNN_<slug>.py` - forward-only migrations, applied once each, in numeric order. `NNNN` is a four-digit counter; `<slug>` is a short English description.
 - `run/solutions/_lib/solution.py` - shared helper: repository and user paths, state read and write, sha256 and mode records, the atomic `current` switch, command wrappers, side-effect materialization.
 - `run/solutions/verify.py --all` - aggregate verification of every solution in the repository. It exits non-zero when any solution is not `CURRENT`.
 
-## 07.02. `solution.json`
+## 06.02. `solution.json`
 
 *Mandatory.*
 
@@ -582,7 +576,7 @@ Rules:
 - `side_effects[].content` is literal text; `template` names a repository file whose `$HOME` placeholders are substituted at install time. The two are mutually exclusive.
 - `docs.readme` and `docs.agent` are installed as `README.md` and `AGENT.md` in the version directory.
 
-## 07.03. Installed layout
+## 06.03. Installed layout
 
 *Mandatory.*
 
@@ -614,7 +608,9 @@ Rules:
 | `applied_migrations` | Migration ids already applied, in order |
 | `installed_at` | ISO 8601 UTC timestamp of the install or the last successful update |
 
-## 07.04. Lifecycle
+## 06.04. Lifecycle
+
+Each mutating lifecycle script supports `--dry-run`: it validates `solution.json`, dependencies and state, prints the planned action lines without writing files, wrappers, side effects or state, and exits `0`.
 
 **`install.py` - install.**
 
@@ -664,43 +660,43 @@ Compare three sources: repository canon, `state.json`, and disk. One object per 
 - `--state-only` compares state and disk without a repository. It reports `MISSING`, `MODIFIED`, `INCOMPLETE` and `TAMPERED`; `STALE` and `DRIFT` need the canon.
 - The aggregate `run/solutions/verify.py --all` runs the same comparison for every solution and exits with the worst result.
 
-## 07.05. Relation to Variant A
+## 06.05. Relation to Variant A
 
 *Mandatory.*
 
-Solutions are file-based bash and Python artifacts. The `uv tool` pipeline of Variant A (01-05) does not apply: no `pyproject.toml`, no wheel, no `uv tool install`, no `config.ini` migration, no `PROJECT_ROOT` swap. Variant C (section 08) is a packaged Python CLI distributed from a remote source; like Variant A it uses `pyproject.toml`, package tooling and the `PROJECT_ROOT` swap, but it does not use `solution.json`, payload globs or file-based solution wrappers. A mixed repository keeps the deploy paths separate: Variant A serves the repository-installed packaged CLI, Variant B serves the scripts and command wrappers, and Variant C serves the remote-distributed packaged CLI.
+Solutions are file-based bash and Python artifacts. The `uv tool` pipeline of Variant A (01-05) does not apply: no `pyproject.toml`, no wheel, no `uv tool install`, no `config.ini` migration, no `PROJECT_ROOT` swap. Variant C (section 07) is a packaged Python CLI distributed from a remote source; like Variant A it uses `pyproject.toml`, package tooling and the `PROJECT_ROOT` swap, but it does not use `solution.json`, payload globs or file-based solution wrappers. A mixed repository keeps the deploy paths separate: Variant A serves the repository-installed packaged CLI, Variant B serves the scripts and command wrappers, and Variant C serves the remote-distributed packaged CLI.
 
 - Install and update scripts follow the general rules of 03.01: one task per script, isolation from project modules, output through `print()`, and the AI-agent diagnostic header of 03.02.
 - The application version comes from `solution.json` and from the installed `VERSION` file, not from `config.ini` (04.01 does not apply to solutions).
 - Platform paths use XDG defaults; the overlay documents (`deploy_lin_standards.md`, `deploy_win_standards.md`) name the platform equivalents.
 
-## 07.06. Reference implementation
+## 06.06. Reference implementation
 
 *Informative - an example, not a requirement.*
 
-`arch_desktop_setup` ships solutions `vpn-adguard` (AdGuard VPN CLI) and `vpn-openvpn` (private OpenVPN contour) and is a reference example. Any repository that follows 07.01-07.05 is conformant. Copy the structure, the state schema and the verify outcomes, not the payload.
+`arch_desktop_setup` ships solutions `vpn-adguard` (AdGuard VPN CLI) and `vpn-openvpn` (private OpenVPN contour) and is a reference example. Any repository that follows 06.01-06.05 is conformant. Copy the structure, the state schema and the verify outcomes, not the payload.
 
 ---
 
-## 08. Remote-distributed CLI (Variant C)
+## 07. Remote-distributed CLI (Variant C)
 
-Section 08 defines Variant C: a standalone Python CLI built from a named remote source into isolated per-version environments and updated without keeping a repository checkout. It uses the canonical flat `src/` import package of 01.01 and reuses the packaging rules 01.01-01.03 and the `PROJECT_ROOT` rules 02.01-02.02; sections 03-05 describe the Variant A install and update scripts and are replaced by this section for Variant C. Variant C is separate from Variant B (section 07): it uses `pyproject.toml` and package tooling, and does not use `solution.json`, payload globs or file-based solution wrappers. Platform paths, launchers and bootstrap commands live in the overlays `deploy_lin_standards.md` and `deploy_win_standards.md`.
+Section 07 defines Variant C: a standalone Python CLI built from a named remote source into isolated per-version environments and updated without keeping a repository checkout. It uses the canonical flat `src/` import package of 01.01 and reuses the packaging rules 01.01-01.03 and the `PROJECT_ROOT` rules 02.01-02.02; sections 03-05 describe the Variant A install and update scripts and are replaced by this section for Variant C. Variant C is separate from Variant B (section 06): it uses `pyproject.toml` and package tooling, and does not use `solution.json`, payload globs or file-based solution wrappers. Platform paths, launchers and bootstrap commands live in the overlays `deploy_lin_standards.md` and `deploy_win_standards.md`.
 
 ---
 
-## 08.01. Contract and entry points
+## 07.01. Contract and entry points
 
 *Mandatory.*
 
-- `run/deploy/bootstrap.sh` (Linux) and `run/deploy/bootstrap.ps1` (Windows) are thin fetch scripts. They resolve the configured channel, download the archive, extract it safely, create an isolated per-version Python environment (`uv` or `venv`) and install the package into the version directory; no repository checkout remains after installation.
-- The bootstrap installs a stable launcher on the conventional command path and writes the machine record described in 08.03.
+- `run/deploy/bootstrap.sh` (Linux) and `run/deploy/bootstrap.ps1` (Windows) are thin fetch scripts. They resolve the configured channel, download the archive, extract it safely, create an isolated per-version Python environment (`uv` or `venv`) and install the package into the version directory; no repository checkout remains after installation. Both scripts support `--dry-run`: they validate the channel and prerequisites and print the planned version directory, launcher and state writes without downloading or mutating, and exit `0`; other arguments exit `2`.
+- The bootstrap installs a stable launcher on the conventional command path and writes the machine record described in 07.03.
 - Configuration, secrets and machine-local data survive install, update and rollback.
-- The installed tool provides an update entry point; `update --check` is read-only and the apply path follows 08.04.
+- The installed tool provides an update entry point; `update --check` is read-only and the apply path follows 07.04.
 - An update never requires a repository clone, a checkout or an editable install.
 
 ---
 
-## 08.02. Source, channel and trust
+## 07.02. Source, channel and trust
 
 *Mandatory.*
 
@@ -714,7 +710,7 @@ Section 08 defines Variant C: a standalone Python CLI built from a named remote 
 
 ---
 
-## 08.03. Layout and platform paths
+## 07.03. Layout and platform paths
 
 *Mandatory.*
 
@@ -729,6 +725,7 @@ Section 08 defines Variant C: a standalone Python CLI built from a named remote 
 | `version` | Installed SemVer |
 | `source_commit` or `release_id` | Recorded source commit or release identity the archive came from |
 | `files` | Map `path -> {sha256, mode}` of installed package and launcher files; `mode` is octal |
+| `skill_files` | Map of relative path inside the installed skill root `~/.agents/skills/<name>/` to `{sha256, mode}` of the packaged skill files; `mode` is an octal string; when a tool ships several packaged skills, the field is keyed by `<name>` at the top level; absent when no packaged skill is shipped (`skill_anthropic_standards.md`, 03.07) |
 | `applied_migrations` | Migration ids already applied, in order |
 | `installed_at` | ISO 8601 UTC timestamp of the install or the last successful update |
 
@@ -737,13 +734,13 @@ Section 08 defines Variant C: a standalone Python CLI built from a named remote 
 
 ---
 
-## 08.04. Update lifecycle
+## 07.04. Update lifecycle
 
 *Mandatory.*
 
 1. Enforce the configured cooldown and take the update lock so two updates cannot run concurrently.
 2. `update --check` reads remote metadata and changes nothing on disk.
-3. Download the archive to a temporary location and verify it per 08.02 before extraction.
+3. Download the archive to a temporary location and verify it per 07.02 before extraction.
 4. Extract with path-traversal and symlink-safe rules: reject absolute entries, `..` components and links that escape the staging directory.
 5. Create the new per-version environment and run the staging smoke check: import the package, print the version and load configuration without printing secrets.
 6. Switch `current` atomically only after the smoke check succeeds.
@@ -753,7 +750,7 @@ Section 08 defines Variant C: a standalone Python CLI built from a named remote 
 
 ---
 
-## 08.05. Non-interactive and agent behavior
+## 07.05. Non-interactive and agent behavior
 
 *Mandatory.*
 
@@ -761,21 +758,21 @@ Section 08 defines Variant C: a standalone Python CLI built from a named remote 
 - Automatic background update never blocks server or CLI startup and applies to the next process.
 - A manual update command runs the same lifecycle as automatic update.
 - Update failures do not break the currently installed version.
-- Uninstall removes only files and launchers recorded as created by the tool and keeps user configuration, secrets and data unless an explicit purge is requested.
+- Uninstall removes only files and launchers recorded as created by the tool and keeps user configuration, secrets and data unless an explicit purge is requested; packaged skill files follow the manifest rules of `skill_anthropic_standards.md` (03.07).
 
 ---
 
-## 08.06. Configuration migration and packaged skill
+## 07.06. Configuration migration and packaged skill
 
 *Mandatory.*
 
 - Update never overwrites user configuration, secrets or data.
 - Schema migrations are idempotent, numbered, recorded in state and applied once each, in numeric order.
-- A packaged skill shipped inside the installed tool follows `skill_anthropic_standards.md` (03.07), including the per-file manifest and the preservation of user-modified files on update and uninstall.
+- A packaged skill shipped inside the installed tool follows `skill_anthropic_standards.md` (03.07), including the per-file manifest and the preservation of user-modified files on update and uninstall; the manifest is the `skill_files` field of `state.json` (`deploy_standards.md`, Section 07.03).
 
 ---
 
-## 08.07. Optional tool-specific client integration
+## 07.07. Optional tool-specific client integration
 
 *Mandatory when the tool exposes a client integration.*
 
@@ -783,7 +780,7 @@ When the tool has a client integration, the installer may register its own entry
 
 ---
 
-## 08.08. Testing and pre-release checklist
+## 07.08. Testing and pre-release checklist
 
 *Mandatory.*
 
@@ -802,8 +799,30 @@ The manual pre-release checklist includes a clean-machine install, a channel upd
 
 ---
 
-## 08.09. Reference implementation
+## 07.09. Reference implementation
 
 *Informative - an example, not a requirement.*
 
-`BeliedFought/notify-mcp` is an implementation example of Variant C. Any repository that follows 08.01-08.08 is conformant. Copy the structure, the state schema and the verification outcomes, not provider names or the payload.
+`BeliedFought/notify-mcp` is an implementation example of Variant C. Any repository that follows 07.01-07.08 is conformant. Copy the structure, the state schema and the verification outcomes, not provider names or the payload.
+
+---
+
+## 08. Relations and versioning
+
+## 08.01. Related documents
+
+| Document | Relation |
+|----------|----------|
+| `doc/standards/project_standards.md` | Core standard; this document applies on top of it (project structure, configuration, code) |
+| `deploy_lin_standards.md` / `deploy_win_standards.md` | OS overlays for Variants A and C: platform paths, install scripts, launchers and commands; applied together with this core |
+| `deploy_docker_standards.md` | Adjacent standard: Docker infrastructure (network, volumes, port publication); applies to container deployment instead of this core |
+| `web_standards.md` | Adjacent standard: web applications (FastAPI + nginx); this core does not apply to web applications (boundary - `web_standards.md`, 12.02) |
+| `doc/standards/_index_standards.md` | Standards package registry and routing map |
+
+---
+
+## 08.02. Versioning
+
+Standards package versioning is unified for all package documents. The versioning policy, registry and routing map live in `doc/standards/_index_standards.md`. Bump the package version only on an explicit user request (see _index_standards.md).
+
+---

@@ -13,6 +13,12 @@ web/var/
 .opencode/*
 !.opencode/plugins/
 
+# Superpowers harness state (brainstorming and planning sessions): never committed
+.superpowers/
+
+# Dependencies of a committed plugin
+node_modules/
+
 # Local data directories: commit .gitkeep and tracked subdirectories only
 data/*
 !data/.gitkeep
@@ -37,7 +43,7 @@ tmp/
 # Deletion quarantine: ignore completely without .gitkeep
 .trash/
 
-# Archives (.arch) at any depth: ignore completely without .gitkeep
+# Archives (.arch/) at any depth: ignore completely without .gitkeep
 .arch/
 
 # Transit agent questions directory

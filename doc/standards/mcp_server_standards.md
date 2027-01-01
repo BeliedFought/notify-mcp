@@ -1,4 +1,11 @@
-# MCP Server Standards. Version 5.4.2
+# MCP Server Standards. Version 5.4.3
+
+<!-- standard-meta
+summary: Rules for custom MCP servers: stdio protocol, schemas, errors, adapters, config, secrets, safety, skill, installation, registration and tests.
+triggers: MCP server; Model Context Protocol; stdio JSON-RPC; tools list; tool schema; MCP config; MCP secrets; MCP adapter; MCP safety; MCP skill; MCP installer; MCP client registration; MCP tests
+always: false
+budget_lines: 246
+-->
 
 This document defines rules for custom Model Context Protocol (MCP) server development in derived repositories: scope and choice, the stdio protocol contract, tool schemas and errors, architecture, configuration, conditional safety rules, the agent skill, installation and client registration, and tests. It supplements `doc/standards/project_standards.md` and applies on top of it. All core requirements remain in force unless this document explicitly overrides them.
 

@@ -1,4 +1,11 @@
-# Anthropic Agent Skills Standards. Version 5.4.2
+# Anthropic Agent Skills Standards. Version 5.4.3
+
+<!-- standard-meta
+summary: Skill canon for Anthropic format: frontmatter, types, categories, references, scripts, root commands, packages, validation and deploy targets.
+triggers: skill; SKILL.md; skill frontmatter; skill metadata; skill taxonomy; skill category; skill package; references; skill scripts; root commands; skill validation; check package; skill deploy; packaged skill; agent skills
+always: false
+budget_lines: 686
+-->
 
 This document is the single skill canon for the package. It defines the Anthropic Agent Skills format: a skill directory with a mandatory `SKILL.md`, YAML frontmatter, progressive disclosure, nested files, and scripts. It also defines the four-type taxonomy, the closed eleven-category dictionary, naming, distribution, verification and the lifecycle of a packaged skill shipped inside an installed tool. It supplements `doc/standards/project_standards.md` and applies on top of it.
 
@@ -98,7 +105,7 @@ doc/skills/
 Rules:
 
 - The `doc/skills/` directory holds SKILL.md directories only. Legacy flat files from sibling repositories may exist there until migration; do not create new ones.
-- One skill - one directory; the directory contains exactly one `SKILL.md` and the skill resources (01.04).
+- One skill - one directory; the directory contains exactly one `SKILL.md` of its own (a `SKILL.md` under `assets/` is data, 01.04) and the skill resources (01.04).
 - Distribution mirrors the type: `glob-` is a global skill (`hub_glob`), maintained in the hub and distributed to all repositories by the `hub-sync-skills` skill; `hub-` is a hub skill (`hub_loc`), hub only; `pg-` is a project skill (`pr_glob`), aggregated in the hub under `doc/skills/ext/<repo-name>/`; `pl-` is a local skill (`pr_loc`), `data/skills/` only.
 - Subdirectory distinction: a skill directory contains `SKILL.md` at its root; a repository folder `<repo-name>/` (in the hub - under `ext/`) contains legacy flat files and `pg-<name>/` subdirectories, without its own `SKILL.md`. A collision between a skill directory name and a repository folder name is a stop: agree the name with the user.
 - Skill directories are versioned in git with the project and carried into derivative repositories as project artifacts.
@@ -154,9 +161,13 @@ my-skill/
 ├── SKILL.md          # mandatory: overview and navigation
 ├── references/       # documentation on demand - one file per topic
 ├── assets/           # files used in the output: templates, blanks, icons, fonts
-└── scripts/
-    └── helper.py     # all executable skill code - executed, not read
+├── scripts/
+│   └── helper.py     # all executable skill code - executed, not read
+└── tests/
+    └── test_helper.py # unittest cases of the scripts
 ```
+
+`tests/` holds the `unittest` cases of the package scripts (`test_<script>.py`, standard-library `unittest`, temporary directories, no network); a skill without `scripts/` has no `tests/`. A packaged skill (03.07) ships no `tests/`: the directory stays out of the wheel and out of the manifest.
 
 `templates/` and `examples/` remain valid as purpose-specific names: `templates/` for data blanks the scripts read (01.03), `examples/` for extended example sets. One skill keeps one kind of file under one name.
 
@@ -199,6 +210,8 @@ Rules:
 
 **Nested files:** Latin characters, `snake_case` or `kebab-case`, no Cyrillic and no spaces in names. Nesting `scripts/` inside the skill directory is allowed; skills inside skills are not. `templates/` stores data templates only and keeps their original names. Files in `references/` are named by topic (`router-operations.md`, `mirror-diagnostics.md`), never `reference.md`, `doc2.md` or `misc.md`.
 
+A `SKILL.md` under `assets/` is deployment data of the host skill, not a skill of the repository: it is pinned by the host skill, installed as files by its script, listed in no index and never loaded from the repository, and is exempt from 02.01 and from the repository checkers. The host directory holds one `SKILL.md` of its own.
+
 ---
 
 ## 02.01. YAML frontmatter
@@ -230,7 +243,7 @@ metadata:
 | `description` | required | Up to 1024 characters; canon - 02.03. Determines skill discovery by the agent |
 | `allowed-tools` | optional | Tool permissions for the skill with script path prefixes; removes redundant confirmation prompts |
 | `license` | optional | License for distribution |
-| `metadata` | optional | Arbitrary dictionary for custom fields (`version`, `status`, `type`, and others) |
+| `metadata` | required for every skill | Dictionary for custom fields: `version`, `status` and, for a repository skill, `type` - rules below |
 | `compatibility` | optional | Compatibility limits (tool, version) |
 
 **Skill type.** The type from the taxonomy (`hub_loc`, `hub_glob`, `pr_glob`, `pr_loc` - 01.03) is recorded in the skill header - in `metadata.type`. A top-level `type` field in frontmatter is forbidden (strict allowlist). The slug corresponds to the directory name prefix: `hub_loc` - `hub-`, `hub_glob` - `glob-`, `pr_glob` - `pg-`; for `pr_loc` the prefix is optional - `pl-` or a name without a prefix (in `data/skills/`). Set the field at creation and keep it current on update. A packaged skill inside an installed tool (03.07) is outside the four repository types: `metadata.type` is not used for repository taxonomy and is not required for it; the rest of the frontmatter allowlist and metadata rules apply unchanged.
@@ -239,13 +252,15 @@ metadata:
 
 **Skill status.** `metadata.status` carries one value of the closed vocabulary: `draft` - a prototype in testing, runs only on an explicit request that names the skill and is never listed or offered; `optional` - stable, but not needed on every mass pass: before every pass the agent asks one multiple-choice question over the applicable optional skills, unchecked ones are skipped silently (reason `optional, unchecked`); `stable` - released, runs on every applicable mass pass and is the default for released skills. The status governs pass participation and nothing else; a draft skill follows every other canon of this document.
 
+**Required metadata.** Every skill, repository or packaged, carries `metadata.version` as `X.Y.Z` and `metadata.status` from the closed vocabulary; a repository skill also carries `metadata.type`. The package check (`check_package.py`) and the completeness check (`check_all_skills.py`) reject an unknown top-level key, a missing or malformed version and a status outside the vocabulary by name.
+
 **Index maintenance fields.** `metadata.purpose` and `metadata.topic` are optional fields consumed by `glob-update-indexes` when it rebuilds a skill index. `metadata.purpose` overrides the first sentence of `description` as the registry purpose and must be a complete factual sentence cut only at a sentence boundary. `metadata.topic` sets the routing-map topic from the user task perspective with trigger synonyms and overrides the colon-head fallback. Both fields live in the arbitrary `metadata` dictionary allowed by the specification; a generated index cell is not a storage for edited wording, the next rebuild replaces it (`index_nav_standards.md`, 03.03 and 04.02).
 
-**Tool extensions** (outside the specification; work in a tool that supports them but do not pass strict packaging - do not use in distributed skills):
+**Tool extensions** (outside the specification; they do not pass strict packaging paths such as claude.ai, the API or skill registries, and are allowed in repository and tool-distributed skills):
 
-| Field | Tool | Rule |
-| ----- | ---- | ---- |
-| `disable-model-invocation` | Claude Code | `true` - the skill is invoked by the user explicitly only, the agent does not apply it on its own. Destructive skills - always `true` |
+| Field | Tools | Rule |
+| ----- | ----- | ---- |
+| `disable-model-invocation` | Claude Code, OpenCode (equal to `metadata.opencode/autoinvoke: false`), Cursor | `true` - the skill is invoked by the user explicitly only: the tool keeps it out of the list offered to the model and it stays invocable by name. Destructive skills - always `true` |
 
 Package-internal fields (`id`, `auto_apply`, and others) are forbidden in SKILL.md; the index maintenance fields `metadata.purpose` and `metadata.topic` are the only exception. The `argument-hint` field is valid for Claude Code commands but not for skills.
 
@@ -361,7 +376,7 @@ Resource files of the skill directory. The agent loads them on demand - only thr
 - Resources are self-sufficient: the basic scenario must work without mandatory reading of `references/`; the reference is a deepening, not a precondition.
 - Duplication between the body and resources is forbidden: the body is a short version and a reference, the resource is the full version.
 - Every resource is referenced from `SKILL.md` directly: a resource does not link another resource, so the model never reads a file through a partial preview.
-- A reference file over 300 lines starts with a table of contents.
+- A reference file over 300 lines starts with a `## Table of Contents` block listing its `## ` headings in order: the heading `## Table of Contents`, one blank line, one line of the `## ` headings joined with ` - `, one blank line.
 - `reference.md` and `examples.md` at the skill root are the legacy flat names: an existing package keeps them until migrated, and a new skill does not create them.
 
 ---
@@ -386,7 +401,7 @@ This rule is stricter than the Anthropic canon (the specification allows inline 
 - Safety: arguments through parameters, no side effects beyond the task, destructive actions only behind an explicit flag.
 - Secrets: a skill that needs a credential follows `project_standards.md` (05.01) - it ships no value and no copy of one, keeps it in the machine-local store, provides `secret --set` / `--status` / `--clear` for that store, and prints the provisioning command for the user instead of accepting the value as an argument.
 - One script - one operation; output is compact, to stdout or an artifact file.
-- Script output and text follow `cli_output_standards.md`; the consumer decides the format. When the skill body reads the script's stdout, the format is `agent` (`cli_output_standards.md`, 01.04): `Label: value` facts, no timestamp, no markers, no color, the exit code as the verdict, English strictly with no `t()` and no override. A command a person runs directly keeps `report` (header, key-value block, steps `[n/m]`, `Result`, `error:` on stderr); a log or parse stream uses `plain` (`YYYY-MM-DD HH:MM:SS [marker] message`, the time inserted by the script itself, monochrome, no ANSI, no frames, no separator lines, markers `[!]` / `[i]` / `[*]`; no `src/logger.py`, no log files, no `log` folder); a program contract uses `--porcelain` or `--json`. Typography: no trailing period, no diaeresis letter, hyphen-minus U+002D only, no ellipsis; one line - one message (04.04.02); exit codes 0 / 1 / 2 - success / execution error / usage error (05.03).
+- Script output and text follow `cli_output_standards.md`; the consumer decides the format. When the skill body reads the script's stdout, the format is `agent` (`cli_output_standards.md`, 01.04): `Label: value` facts, no timestamp, no markers, no color, the exit code as the verdict, English strictly with no `t()` and no override. A command a person runs directly keeps `report` (header, key-value block, steps `[n/m]`, `Result`, `error:` on stderr); a log or parse stream uses `plain` (`YYYY-MM-DD HH:MM:SS [marker] message`, the time inserted by the script itself, monochrome, no ANSI, no frames, no separator lines, markers `[!]` / `[i]` / `[*]`; no `src/logger.py`, no log files, no `log` folder); a program contract uses `--porcelain` or `--json`. Typography: no trailing period, no diaeresis letter, hyphen-minus U+002D only, no ellipsis; one line - one message (`cli_output_standards.md`, 01.03); exit codes 0 / 1 / 2 - success / execution error / usage error (`project_standards.md`, 05.03).
 - Remove tool confirmations with a prefix in `allowed-tools`:
 
 ```yaml
@@ -461,14 +476,14 @@ Tools scan their directories (plugins, skills, autostart) and recognize any cont
 
 A packaged skill is an application runtime asset with one source under `src/data/skills/<name>/...` (01.03). Its installed location is the cross-tool registry `~/.agents/skills/<name>/...`; installation materializes the whole multi-file skill directory there.
 
-**Manifest and install.** Install records a per-file manifest in the tool's machine state: relative path, mode and SHA-256 of every packaged file. For Variant A the manifest lives at `PROJECT_ROOT/state/packaged-skills.json` (machine-local, created by the installer, not committed; `deploy_standards.md`, 03.03 and 03.04); for Variant C it is part of `state.json` (`deploy_standards.md`, 08.03). The per-file manifest is the ownership record for packaged skill files: the first-line ownership marker of 03.06 does not apply to them. Installation writes files atomically (temporary file then replace; directory creation at the target root) and reports the skill install path.
+**Manifest and install.** This section applies to Variant A and Variant C; a Variant B solution records its payload files, including skill payloads, in the solution `state.json` `files` map under the lifecycle of `deploy_standards.md` (06.04). Install records a per-file manifest in the tool's machine state: relative path, mode and SHA-256 of every packaged file. For Variant A the manifest lives at `APP_DIR/state/packaged-skills.json` - the machine-local data directory of the installed tool, never the repository; its shape is a map keyed by skill name, each entry a map of the path relative to `~/.agents/skills/<name>/` to `{sha256, mode}` with the mode as an octal string (`deploy_standards.md`, 03.03 and 03.04); for Variant C it is the `skill_files` field of `state.json` (`deploy_standards.md`, 07.03): a map of path relative to `~/.agents/skills/<name>/` to `{sha256, mode}`, or a top-level map keyed by `<name>` when the tool ships several packaged skills. The per-file manifest is the ownership record for packaged skill files: the first-line ownership marker of 03.06 does not apply to them. Installation writes files atomically (temporary file then replace; directory creation at the target root) and reports the skill install path.
 
-Before the first install, a file at a target path with no manifest entry is user-owned: preserve it, report the conflict, and overwrite only with an explicit flag. Installation never replaces a user-owned file silently.
+Before the first install, a file at a target path with no manifest entry is user-owned: preserve it and report the conflict. The install scripts accept no force flag (`deploy_standards.md`, 03.01), so a conflict is resolved by the person who owns the file; installation never replaces a user-owned file silently.
 
 **Update.** Update compares each packaged file with the prior manifest and the installed file:
 
 - when the installed file matches the prior manifest hash, the packaged copy replaces it atomically if the bytes differ;
-- when the installed file differs from the prior manifest hash, it is user-modified: preserve it in place (or quarantine it with a manifest only when a forced replacement is explicitly requested) and report the conflict; never overwrite it silently;
+- when the installed file differs from the prior manifest hash, it is user-modified: preserve it in place and report the conflict; never overwrite it silently;
 - files not present in the manifest are user files and are preserved;
 - an absent package-owned file with an unchanged manifest entry is recreated.
 
@@ -484,13 +499,13 @@ Before the first install, a file at a target path with no manifest entry is user
 
 Two activation paths:
 
-1. **Automatic** - the user request matches `description`; the agent loads the body and applies it. Impossible with `disable-model-invocation: true` (Claude Code extension, 02.01).
+1. **Automatic** - the user request matches `description`; the agent loads the body and applies it. Impossible with `disable-model-invocation: true` (02.01).
 2. **Explicit** - the user invokes the skill directly (tool command, name mention).
 
 **Rules:**
 
 - A skill without `description` is not discovered automatically; fill it in (02.03).
-- Destructive skills (deletion, overwrite, deploy, migrations) - `disable-model-invocation: true` (Claude Code extension), explicit invocation only. In tools without this field - forbid auto-application and require explicit invocation by name in the skill body.
+- A skill is destructive when its scripts write or delete outside the repository working tree: a deploy into live tool directories, a migration or archiving of a source, a user-level configuration file. Destructive skills - `disable-model-invocation: true` (02.01), explicit invocation only. A skill that writes generated or agreed files inside the working tree is not destructive. In a tool without the field - forbid auto-application and require explicit invocation by name in the skill body.
 - When several matches conflict, explicit invocation wins; at equal specificity the agent asks the user and does not merge instructions from different skills.
 - Skill actions do not contradict the core project standard and confirmed constraints.
 
@@ -508,8 +523,8 @@ Migration is one-way and mechanical: map the fields per the table, bring the sec
 | ------ | ----------------- | -------- |
 | Skill unit | one `.md` file | `<name>/SKILL.md` directory |
 | Identifier | `id` = file name without `.md` | `name` = directory name |
-| Auto-application | `auto_apply: true / false` | `disable-model-invocation: false / true` (inversion; Claude Code extension) |
-| Destructive | `auto_apply: false` | `disable-model-invocation: true` (Claude Code extension) |
+| Auto-application | `auto_apply: true / false` | `disable-model-invocation: false / true` (inversion; 02.01) |
+| Destructive | `auto_apply: false` | `disable-model-invocation: true` (02.01) |
 | Custom metadata | `version`, `status` | `metadata` dictionary |
 | Skill type | frontmatter `type` | `metadata.type` |
 | Category (application domain) | `category` + `category_name` | `metadata.category` + `metadata.category_name` |
@@ -534,12 +549,12 @@ Migration is one-way and mechanical: map the fields per the table, bring the sec
 | Duplicating a reference file in the body | Body is a short version and a reference |
 | Vague description ("helps with docs") | WHAT + WHEN with concrete application conditions (02.03) |
 | A "Trigger words" section or verbal synonyms of launch triggers in the body | Application conditions in "When to use"; launch triggers are only `ДЕЛАЙ` / `GO` (`project_standards.md` 07.02) |
-| Destructive skill with auto-invocation | `disable-model-invocation: true` (Claude Code extension); in tools without the field - forbid auto-application in the skill body |
+| Destructive skill with auto-invocation | `disable-model-invocation: true` (02.01); in tools without the field - forbid auto-application in the skill body |
 | Prose instead of a script for a precise operation | Script in `scripts/`, invocation and `allowed-tools` in the skill |
 | Executable code in the SKILL.md body (command sequences, programs) | All code in `scripts/`; the body holds invocation commands and non-executable schemes (03.01, 03.03) |
 | Skill dependency on project scripts and modules outside the skill directory | The script is moved into the package: working copy in `scripts/`; the package transfers as one folder (03.03) |
 | Absolute machine paths in the body and scripts | `${CLAUDE_SKILL_DIR}` and passed arguments |
-| Colored or decorative output in `plain` or `--porcelain` (ANSI colors, frames, emoji); a log line without a timestamp | `report` color follows `cli_output_standards.md`; `plain` lines `YYYY-MM-DD HH:MM:SS [marker] message` - logger strict style without a logger (04.02, 04.04.01) |
+| Colored or decorative output in `plain` or `--porcelain` (ANSI colors, frames, emoji); a log line without a timestamp | `report` color follows `cli_output_standards.md`; `plain` lines `YYYY-MM-DD HH:MM:SS [marker] message` - logger strict style without a logger (`cli_output_standards.md`, 03.01; `project_standards.md`, 04.02) |
 | A marker, a timestamp, `Result`, or Russian text on stdout that the skill body reads | `agent` format: facts only, English strictly, the exit code as the verdict (`cli_output_standards.md`, 01.04; 03.03) |
 | Cyrillic or transliteration in `name` and file names | Latin, `kebab-case` for `name` |
 | Arbitrary category or a synonym outside the dictionary; `metadata.category` without `category_name` | Slug and name strictly from the closed dictionary (01.04), filled as a pair |
@@ -575,6 +590,7 @@ description: Fills PDF forms from structured data. Use when the user asks to fil
 allowed-tools: Bash(${CLAUDE_SKILL_DIR}/scripts/fill_form.py *)
 metadata:
   version: 1.0.0
+  status: stable
   type: pr_glob
 ---
 
@@ -609,26 +625,26 @@ Maps keys from a JSON or CSV file to fields of a PDF form and writes the filled 
 
 Before publishing a skill, check:
 
-- [ ] One scenario - one directory with a single `SKILL.md`
+- [ ] One scenario - one directory with a single `SKILL.md` of its own
 - [ ] The source is in `doc/skills/<name>/SKILL.md` (or `src/data/skills/<name>/SKILL.md` for a packaged skill, 03.07), not in a live tool directory
 - [ ] A local skill (`pr_loc`) is outside synchronization - in `data/skills/`: directory `pl-<name>/SKILL.md` (or without a prefix); committed (`!data/skills/` in `.gitignore`), reflected in `data/skills/_index_skills_pl.md` (01.03)
 - [ ] `name`: lowercase Latin letters and digits, hyphens, up to 64 characters, matches the directory name, reflects the task
 - [ ] `description`: WHAT + WHEN, concrete application conditions, up to 1024 characters; SDO canon - `superpowers:writing-skills`
 - [ ] Frontmatter has allowlist keys only; `version` / `status` / `type` are inside `metadata`; `metadata.type` is a taxonomy type slug (01.03), set at creation and current on update; a packaged skill (03.07) omits `metadata.type` and the type prefix and category segment
 - [ ] Category: when present - `metadata.category` and `metadata.category_name` strictly from the closed dictionary (01.04), the slug matches the second segment of the directory name (for a local skill without a type prefix - the first segment), the fields are filled as a pair; when absent - the corresponding name segment matches no dictionary slug
-- [ ] Destructive skill - `disable-model-invocation: true` (Claude Code extension) or a ban on auto-application in the body for tools without the field
+- [ ] Destructive skill - `disable-model-invocation: true` (02.01) or a ban on auto-application in the body for tools without the field
 - [ ] Body up to 500 lines; excess in `references/` with reading conditions
 - [ ] All executable code is in `scripts/` with `allowed-tools` and `${CLAUDE_SKILL_DIR}`; the body holds only invocation commands and non-executable schemes (03.01, 03.03)
 - [ ] The skill is self-sufficient: the directory transfers to any machine as a whole, without dependencies on source repository code and paths (03.03)
 - [ ] Skill runtime data (registries, journals, state, cache) is in repository `data/` zones with an ownership marker, not in the skill directory or body; machine-specific data is in the `<hostname>` subfolder (`doc/standards/skill_data_standards.md`)
-- [ ] Script output follows `cli_output_standards.md` and its consumer decides the format: `agent` when the skill body reads stdout (`Label: value` facts, no timestamp, no markers, no color, English strictly, exit code as the verdict); `report` for a person; `plain` for logs (`YYYY-MM-DD HH:MM:SS [marker] message`, the script inserts the time, no logger and no log files, monochrome, no ANSI, no frames); `--porcelain` or `--json` for a program; no trailing period, no diaeresis letter, hyphen-minus only; exit codes 0 / 1 / 2 (`project_standards.md`, 04.02, 04.04, 05.03)
+- [ ] Script output follows `cli_output_standards.md` and its consumer decides the format: `agent` when the skill body reads stdout (`Label: value` facts, no timestamp, no markers, no color, English strictly, exit code as the verdict); `report` for a person; `plain` for logs (`YYYY-MM-DD HH:MM:SS [marker] message`, the script inserts the time, no logger and no log files, monochrome, no ANSI, no frames); `--porcelain` or `--json` for a program; no trailing period, no diaeresis letter, hyphen-minus only; exit codes 0 / 1 / 2 (`project_standards.md`, 05.03); message style - `cli_output_standards.md`, 01.03
 - [ ] No duplication between the body and resources
 - [ ] No time-sensitive data and no absolute machine paths
 - [ ] No mentions of concrete skills from other repositories and no `doc/skills/ext/<repo>/` paths - only placeholders and generalized examples
 - [ ] Placeholders are Latin only, without Cyrillic inside angle brackets
 - [ ] `description` does not retell the process or step-by-step method; for a disciplining skill - a precursor symptom of violation (`superpowers:writing-skills`)
 - [ ] Behavioral verification passed by skill class: disciplining - pressure scenarios and loophole closure; behavior change - wording micro-tests (`superpowers:writing-skills`)
-- [ ] Package check passed: `python3 doc/skills/glob-skill-migrate-anthropic/scripts/check_package.py <skill-dir>` reports 0 errors (frontmatter allowlist, directory skeleton, script shebang and execute bit)
+- [ ] Package check passed: `python3 doc/skills/glob-skill-migrate-anthropic/scripts/check_package.py <skill-dir>` reports 0 errors (frontmatter key allowlist, `metadata.version` and `metadata.status`, directory skeleton, script shebang and execute bit)
 - [ ] A skill with privileged operations contains a root-commands section (application levels, waiting for confirmation or objective verification before moving on, outcome only from a verified state); a skill without such operations does not contain the section (03.04)
 - [ ] The skill is tested on real requests: it is found by `description`, the instruction leads to a result
 - [ ] A packaged skill (03.07) has a per-file manifest with mode and SHA-256, installs atomically to `~/.agents/skills/<name>/`, preserves user-modified files on update and uninstall, and is excluded from repository skill indexes
@@ -639,9 +655,9 @@ Before publishing a skill, check:
 
 *Mandatory.*
 
-Skill development methodology and pre-publication behavioral verification - `superpowers:writing-skills`: discovery description (SDO), RED-GREEN-REFACTOR, pressure scenarios, wording micro-tests, rule form for the failure type, loophole closure. Before publication run the package check `python3 doc/skills/glob-skill-migrate-anthropic/scripts/check_package.py <skill-dir>`; a nonzero result stops publication. The check covers the frontmatter allowlist, the directory skeleton, and script shebang and execute bits; behavioral verification remains the `superpowers:writing-skills` step.
+Skill development methodology and pre-publication behavioral verification - `superpowers:writing-skills`: discovery description (SDO), RED-GREEN-REFACTOR, pressure scenarios, wording micro-tests, rule form for the failure type, loophole closure. Before publication run the package check `python3 doc/skills/glob-skill-migrate-anthropic/scripts/check_package.py <skill-dir>`; a nonzero result stops publication. The check covers the frontmatter key allowlist, `metadata.version` and `metadata.status`, the directory skeleton, and script shebang and execute bits; the completeness check `check_all_skills.py` applies the same frontmatter rules to every skill of a repository, skips the `ext/` aggregate by default and checks its copies with `--ext` (their findings are fixed in the source repositories); behavioral verification remains the `superpowers:writing-skills` step.
 
-Package scripts and tests are lint-clean under the target repository's line length before distribution. The default Python limit is 100 (`code_standards.md`, 01.03); a receiver may set its own Ruff configuration. `hub-sync-skills` checks the copied skill files with the receiver configuration and reports findings; fix them in the hub source, never in the receiver copy.
+A skill with `scripts/` ships its cases in `tests/` (01.04): a script change without a case is incomplete. The package runner `python3 doc/standards/scripts/run_skill_tests.py` runs every `tests/` directory under `doc/skills/` and `data/skills/` and the standards script tests, each directory in its own interpreter, and exits 1 when a suite fails or no test was executed. Package scripts and tests are lint-clean under the target repository's line length before distribution. The default Python limit is 100 (`code_standards.md`, 01.03); a receiver may set its own Ruff configuration. `hub-sync-skills` checks the copied skill files with the receiver configuration and reports findings; fix them in the hub source, never in the receiver copy.
 
 Verification is mandatory by skill class: for a disciplining skill, behavioral verification is mandatory in full; for others - wording micro-tests and application to a new scenario. An edit to an existing skill wording is verified in the same order as a new skill.
 

@@ -1,4 +1,11 @@
-# Change Requests (CR). Version 5.4.2
+# Change Requests (CR). Version 5.4.3
+
+<!-- standard-meta
+summary: Canon for change requests: folder, naming, document skeleton, lifecycle, transfer to a specification and index.
+triggers: change request; CR; cr file; CR skeleton; CR lifecycle; CR status; CR review; transfer CR to spec; CR archive; change request index
+always: false
+budget_lines: 269
+-->
 
 Canon for incoming change requests (`doc/change_requests/`): purpose and place in the workflow, folder and naming, document skeleton, lifecycle, transfer to a live specification, and directory index. The document supplements `project_standards.md` and applies on top of it. Decision order when a rule is missing or ambiguous - `project_standards.md`, 07.06.
 
@@ -35,9 +42,9 @@ A change request (CR) is an incoming document that records the problem before wo
 *Mandatory.*
 
 - `doc/agent_questions/` - agent clarifying questions during a dialog (`project_standards.md`, 07.02); not a change request
-- `doc/specs/spec_<slug>.md` - the live execution specification: use cases, answers to questions, affected components, acceptance criteria (07.02); the CR answers "what and why, by which paths", the spec answers "how to do it"
-- `doc/specs/overrides.md` - the standard deviation registry (01.01.02); not a change request
-- Sessions (`SESSION.md`, 01.01.01) - the working execution container; a CR and a spec can be executed inside a session but are not sessions themselves
+- `doc/specs/spec_<slug>.md` - the live execution specification: use cases, answers to questions, affected components, acceptance criteria (`project_standards.md`, 07.02); the CR answers "what and why, by which paths", the spec answers "how to do it"
+- `doc/specs/overrides.md` - the standard deviation registry (`project_standards.md`, 01.01.02); not a change request
+- Sessions (`SESSION.md`, `project_standards.md` 01.01.01) - the working execution container; a CR and a spec can be executed inside a session but are not sessions themselves
 
 ---
 
@@ -209,7 +216,7 @@ The final statuses are the last three; a final CR is subject to archiving (04.04
 
 - CR discussion happens in preparation mode: options and questions without project mutations (`project_standards.md`, 07.02)
 - The user decision is recorded in the CR: selected option, answers to open questions, status change to `agreed` with a date
-- Execution starts only on the `ДЕЛАЙ` / `GO` trigger (07.02); the trigger applies to one task
+- Execution starts only on the `ДЕЛАЙ` / `GO` trigger (`project_standards.md`, 07.02); the trigger applies to one task
 - Revision of an approved CR (new facts, changed requirements) returns the status to `new` with a reason recorded in the problem statement
 
 ---

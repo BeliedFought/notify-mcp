@@ -1,4 +1,11 @@
-# OpenCode Custom Tool Standards. Version 5.4.2
+# OpenCode Custom Tool Standards. Version 5.4.3
+
+<!-- standard-meta
+summary: Rules for custom OpenCode tools: plugin registration, schemas, wrappers, output, errors, permissions and mutations.
+triggers: OpenCode custom tool; plugin; custom tool schema; tool description; tool wrapper; tool permissions; tool errors; tool output; tool registration; tool mutation
+always: false
+budget_lines: 475
+-->
 
 This document defines rules for creating custom tools for opencode: location and naming, registration through a plugin, argument schema, `description` field, thin wrapper over an external script, output and errors for the agent, permissions, and mutations. It supplements `doc/standards/project_standards.md` and applies on top of it.
 
@@ -245,7 +252,7 @@ Rules:
 
 - All logic is in the external project script (`run/`, `src/`); the wrapper has no business logic. The script is testable and reusable independently of opencode.
 - The script does not depend on the current working directory - only on passed arguments and the path from `ctx.location`.
-- Script output and text follow `cli_output_standards.md`; the consumer decides the format. When the wrapper reads the script's stdout for the model, the script uses `agent` (`cli_output_standards.md`, 01.04): `Label: value` facts, no timestamp, no markers, no color, the exit code as the verdict, English strictly. A command a person runs directly keeps `report`; logs and parsable streams use `plain` (`YYYY-MM-DD HH:MM:SS [marker] message`, monochrome, no ANSI, no frames, markers `[!]` / `[i]` / `[*]`); a program contract uses `--porcelain` or `--json`. Typography: no trailing period, no diaeresis letter, hyphen-minus only. Exit codes 0 / 1 / 2 (`project_standards.md`, 04.02-04.04, 05.03); the wrapper result format is 03.02 of this document.
+- Script output and text follow `cli_output_standards.md`; the consumer decides the format. When the wrapper reads the script's stdout for the model, the script uses `agent` (`cli_output_standards.md`, 01.04): `Label: value` facts, no timestamp, no markers, no color, the exit code as the verdict, English strictly. A command a person runs directly keeps `report`; logs and parsable streams use `plain` (`YYYY-MM-DD HH:MM:SS [marker] message`, monochrome, no ANSI, no frames, markers `[!]` / `[i]` / `[*]`); a program contract uses `--porcelain` or `--json`. Typography: no trailing period, no diaeresis letter, hyphen-minus only. Exit codes 0 / 1 / 2 (`project_standards.md`, 05.03); typography - `project_standards.md` 04.03; standard message style - `cli_output_standards.md` 01.03; the wrapper result format is 03.02 of this document.
 - Script dependencies are in the project dependencies (`requirements.txt`); the plugin adds no dependencies.
 - Process launch uses plugin runtime facilities (`node:child_process`, `Bun.spawn`, and similar) with `context.signal` passed; in V2 the `Bun.$` helper is not provided to the plugin, the process is managed by plugin code.
 - Script noise (stack traces, progress, timings) is filtered by the wrapper: success - a brief mark, full output only on a non-zero exit code.
@@ -450,7 +457,7 @@ Before publishing a tool, check:
 
 | Document | Purpose |
 | -------- | ------- |
-| `doc/standards/project_standards.md` | Core project rules: text (04.03), output (04.04), `--dry-run` (03.01), exit codes (05.03), security (05); this standard applies on top of it |
+| `doc/standards/project_standards.md` | Core project rules: text (04.03), logger and modes (04.06, 04.07), `--dry-run` (03.01), exit codes (05.03), security (05); output formats - `cli_output_standards.md`; this standard applies on top of it |
 | `doc/standards/code_standards.md` | Code writing canon: Python (02), JavaScript and opencode plugins (03, including the plugin file shape - 03.05), HTML/CSS (04), Shell (05), Windows - PowerShell and batch (06), linters (08); applies when writing plugin code and external tool scripts |
 | `doc/standards/skill_anthropic_standards.md` | SKILL.md skills; choosing between tool and skill - 01.02 of this document |
 | `doc/standards/mcp_server_standards.md` | Custom MCP server development: protocol, schemas, safety, packaged skill, client registration and tests; MCP servers are outside the custom tool contract |

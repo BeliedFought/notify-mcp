@@ -1,6 +1,13 @@
-# Windows Deploy Standards. Version 5.4.2
+# Windows Deploy Standards. Version 5.4.3
 
-OS overlay for Variants A and C of `deploy_standards.md` (shared core): installing a Python project as a system CLI tool (Variant A) and installing a remote-distributed self-updating CLI (Variant C). Apply it together with the core and `project_standards.md`. This document contains Windows specifics only; general deploy rules live in the core. Sections 01-05 cover Variant A, section 06 covers Variant C, and the solution runtime (Variant B, section 07 of the core) needs no overlay.
+<!-- standard-meta
+summary: Windows overlay for deployment Variants A and C: APPDATA, two-phase install, versioned LOCALAPPDATA, bootstrap and cmd launcher.
+triggers: Windows deploy; APPDATA; two-phase install; LOCALAPPDATA versions; PowerShell bootstrap; cmd launcher; install on Windows; update on Windows; Windows remote CLI
+always: false
+budget_lines: 603
+-->
+
+OS overlay for Variants A and C of `deploy_standards.md` (shared core): installing a Python project as a system CLI tool (Variant A) and installing a remote-distributed self-updating CLI (Variant C). Apply it together with the core and `project_standards.md`. This document contains Windows specifics only; general deploy rules live in the core. Sections 01-05 cover Variant A, section 06 covers Variant C, and the solution runtime (Variant B, section 06 of the core) needs no overlay.
 
 The document applies to Windows 10/11 and Windows Server 2016+. The Windows version does not matter - every mechanism used (PowerShell 5.1+, pathlib, uv) behaves identically.
 
@@ -41,7 +48,7 @@ A user without administrative rights can install and use the tool entirely indep
 
 | Component | Installed by | Why |
 |-----------|--------------|-----|
-| Python 3.12+ (minimum tested project version - core standard 01.07) | Administrator | System package, requires writing to Program Files and PATH |
+| Python 3.12+ (minimum supported baseline - core standard 01.07) | Administrator | System package, requires writing to Program Files and PATH |
 | uv | User | Installs into the user profile, no admin needed |
 | Encoding UTF-8 | Administrator (optional) | Registry change for system encoding |
 | Project (tool-name) | User | Installed from the archive via `python install.py` |
@@ -63,7 +70,7 @@ The user sends the administrator the following text unchanged (replace `TOOL-NAM
 > Для работы нужен Python-проект (TOOL-NAME). Сам проект я установлю самостоятельно.
 > Прошу установить на мою машину один компонент:
 >
-> **1. Python 3.12 или новее (минимальная тестированная версия проекта)**
+> **1. Python 3.12 или новее (базовая версия проекта)**
 >
 > Скачать: https://www.python.org/downloads/
 >
@@ -282,7 +289,7 @@ The archive is ready for transfer to the Windows machine. The source repository 
 | `run/deploy/install.py` | Windows (from the archive) | First installation from the wheel |
 | `run/deploy/update.py` | Windows (from the archive) | Update from a new wheel |
 
-Each script performs exactly one task, with no command-line arguments or subcommands. `install.py` and `update.py` are copied into the archive root unchanged.
+Each script performs exactly one task and no subcommands. The only supported command-line option is `--dry-run` (`deploy_standards.md`, 03.01); any other argument exits `2`. `install.py` and `update.py` are copied into the archive root with the platform constants substituted (this document, 04.04); the code is unchanged - each script detects the archive layout itself (no `pyproject.toml` two levels up) and takes the wheel from `dist/`.
 
 ---
 
@@ -386,9 +393,10 @@ File `run/deploy/package.py`. Runs on Linux from the repository. The diagnostic 
 
 **Contract:**
 
-- Input: project repository (`pyproject.toml` in the root), installed `uv`
+- Input: project repository (`pyproject.toml` in the root), installed `uv`; optional `--dry-run` only
 - Output: archive `<tool-name>-<version>-install.zip` in the repository root (structure - 03.02); the archive path is printed to the console
-- Exit codes: 0 - archive created; 1 - `uv` or `pyproject.toml` missing, `uv build` failed
+- Dry run: `--dry-run` validates `pyproject.toml`, `uv`, and the wheel sources, prints the planned wheel build and archive path and contents without building or writing, and exits `0`
+- Exit codes: 0 - archive created or dry run; 1 - `uv` or `pyproject.toml` missing, `uv build` failed; 2 - invalid arguments
 - The script is isolated (`deploy_standards.md`, 03.01): no imports from `src/`, output through `print()`
 - Constants: `TOOL_NAME`, `TOOL_VERSION` (synchronized with the project), `REPO_ROOT = Path(__file__).resolve().parents[2]`
 
@@ -396,7 +404,9 @@ File `run/deploy/package.py`. Runs on Linux from the repository. The diagnostic 
 
 ```
 main():
+    parse args: only optional --dry-run (otherwise exit 2)
     check pyproject.toml and uv (otherwise print a message and exit 1)
+    if --dry-run: print planned wheel build, archive path and contents; exit 0
     uv build                                  # wheel into dist/
     create temporary directory <tool>-<version>-install/
     copy: install.py, update.py, dist/*.whl,
@@ -419,7 +429,8 @@ Reference code - `deploy_standards.md`, 03.03 and 03.04; this section defines pl
 
 | Constant / step | Windows value |
 |-----------------|---------------|
-| `PROJECT_ROOT` | `SCRIPT_DIR` (archive root, instead of the repository `parents[2]`) |
+| `PROJECT_ROOT` | `SCRIPT_DIR` (archive root, instead of the repository `parents[2]`); detected by the script |
+| Install source | the single wheel in `dist/` (detected by the script) |
 | `APP_DIR` | `%APPDATA%\tool-name` |
 | Installation | `uv tool install <wheel>` from the archive `dist/` |
 | Command path | `uv` shim in `%USERPROFILE%\.local\bin` |
@@ -436,10 +447,10 @@ Run scripts as `python install.py` (first installation) and `python update.py` (
 
 *Mandatory.*
 
-1. Check for `pyproject.toml` and `uv`.
+1. Check for `pyproject.toml` and `uv`; on `--dry-run` print the planned steps and stop without writing.
 2. Run `uv build` - build the wheel into `dist/`.
 3. Create a temporary directory `tool-name-1.0.0-install/`.
-4. Copy into it: `install.py`, `update.py`, the wheel from `dist/`, `config/config.ini.example`, `config/translations.json`, `.env.example`.
+4. Copy into it: `install.py` and `update.py` with the platform constants substituted (04.04), the wheel from `dist/`, `config/config.ini.example`, `config/translations.json`, `.env.example`.
 5. Generate `README.txt` with instructions (text from section 1).
 6. Pack into the ZIP archive `tool-name-1.0.0-install.zip`.
 7. Remove the temporary directory.
@@ -546,7 +557,7 @@ Variant C separates configuration from versions and runtime state on Windows:
 - `PROJECT_ROOT` in installed mode remains `APPDATA / "tool-name"` as in 02.02; `DATA_DIR` is `LOCALAPPDATA / "tool-name"` and `STATE_DIR` is `LOCALAPPDATA / "tool-name" / "state"`. `templates/config.py` documents these constants for Variant C.
 - The stable launcher is an ASCII batch file only. It calls the recorded Python interpreter; UTF-8 standard input and output are configured by the Python process, not by the batch file. The batch file contains no non-ASCII text.
 - Paths with spaces are quoted; long paths and paths with non-ASCII user profile names are covered by tests.
-- `bootstrap.ps1` adds `%USERPROFILE%\.local\bin` to the user `PATH` when absent and prints the PATH hint. The documented invocation uses `powershell -ExecutionPolicy ByPass -File run\deploy\bootstrap.ps1`; it does not change the system execution policy.
+- `bootstrap.ps1` adds `%USERPROFILE%\.local\bin` to the user `PATH` when absent and prints the PATH hint. The documented invocation uses `powershell -ExecutionPolicy ByPass -File run\deploy\bootstrap.ps1`; it does not change the system execution policy. With `--dry-run` it validates the channel and prerequisites and prints the planned version directory, launcher and state writes without downloading or mutating (`deploy_standards.md`, 07.01); other arguments exit `2`.
 
 ---
 
@@ -554,9 +565,9 @@ Variant C separates configuration from versions and runtime state on Windows:
 
 *Mandatory.*
 
-`run/deploy/bootstrap.ps1` is a PowerShell 5.1-safe thin fetch script: it resolves the configured channel, downloads the archive with `Invoke-WebRequest -UseBasicParsing` over HTTPS with certificate validation, verifies it per `deploy_standards.md` (08.02), checks archive entries for path traversal and symlinks before `Expand-Archive`, creates the isolated per-version Python environment with `uv` or `venv`, installs the package into the version directory, switches `current` atomically, writes `state.json` and installs the `.cmd` launcher. No repository checkout remains after bootstrap.
+`run/deploy/bootstrap.ps1` is a PowerShell 5.1-safe thin fetch script: it resolves the configured channel, downloads the archive with `Invoke-WebRequest -UseBasicParsing` over HTTPS with certificate validation, verifies it per `deploy_standards.md` (07.02), checks archive entries for path traversal and symlinks before `Expand-Archive`, creates the isolated per-version Python environment with `uv` or `venv`, installs the package into the version directory, switches `current` atomically, writes `state.json` and installs the `.cmd` launcher. No repository checkout remains after bootstrap.
 
-The installed tool runs the update lifecycle of `deploy_standards.md` (08.04) and the non-interactive behavior of 08.05: `update --check` is read-only, manual and automatic updates share the lock, cooldown, staging smoke check, rollback and sanitized journal, and update failures leave the current version working. The update never replaces files held open by a running process; it stages the new version and switches `current` for the next process. Uninstall removes only recorded package files and the launcher and keeps configuration, secrets and data.
+The installed tool runs the update lifecycle of `deploy_standards.md` (07.04) and the non-interactive behavior of 07.05: `update --check` is read-only, manual and automatic updates share the lock, cooldown, staging smoke check, rollback and sanitized journal, and update failures leave the current version working. The update never replaces files held open by a running process; it stages the new version and switches `current` for the next process. Uninstall removes only recorded package files and the launcher and keeps configuration, secrets and data.
 
 Supported prerequisites are PowerShell 5.1+, `Expand-Archive` (or an equivalent archive tool) and `uv` or Python 3 with `venv`; a missing prerequisite stops the script with the installation command for that prerequisite.
 
@@ -566,7 +577,7 @@ Supported prerequisites are PowerShell 5.1+, `Expand-Archive` (or an equivalent 
 
 *Mandatory.*
 
-Add to the common Variant C checklist (`deploy_standards.md`, 08.08):
+Add to the common Variant C checklist (`deploy_standards.md`, 07.08):
 
 1. `bootstrap.ps1` runs under PowerShell 5.1 with `-UseBasicParsing` and `Expand-Archive`; it needs no Linux preparation phase and leaves no repository checkout.
 2. The `.cmd` launcher is ASCII, resolves through `current`, handles paths with spaces and reports the installed version; UTF-8 payloads survive the Windows console code page.

@@ -1,4 +1,11 @@
-# Repository Navigation Documents: Indexes and AGENTS.md. Version 5.4.2
+# Repository Navigation Documents: Indexes and AGENTS.md. Version 5.4.3
+
+<!-- standard-meta
+summary: Canon for repository navigation documents: directory indexes, routing maps, AGENTS.md skeleton and guides index.
+triggers: navigation index; index skeleton; index registry; routing map; AGENTS.md skeleton; AGENTS.md sections; CLAUDE.md mirror; session entry points; index auto-update; skill index; specifications index; SQL index; diag index; test index; guides index; index tagging
+always: false
+budget_lines: 566
+-->
 
 Canon for repository navigation documents: directory indexes and the agent instruction file `AGENTS.md`. Purpose - fast and accurate AI agent routing: in one pass over an index the agent determines which files to open for a task and does not load whole directories. The document supplements `project_standards.md` and applies on top of it. Decision order when a rule is missing or ambiguous - `project_standards.md`, 07.06.
 
@@ -124,6 +131,8 @@ Additional sections are allowed after the mandatory ones (for example "Versionin
 ## 03.02. Heading and versions
 
 *Mandatory.*
+
+Package documents may carry a machine-readable metadata comment block immediately after the H1 and before the intro; it is body metadata, not part of the header, and the header format `# <document_name>. Version X.Y.Z` stays first. The block schema and finder usage are defined in `_index_standards.md`.
 
 Two versioning modes:
 
@@ -266,9 +275,9 @@ The generator owns the canonical skeleton and the registry and map cells; sectio
 
 ## 06.04. SQL file index (reference template)
 
-*Mandatory when SQL files exist.*
+*Mandatory when the default `sql/` layout exists.*
 
-The file `sql/_index_sql.md` is the registry of all project SQL files. Column specifics: parameters (variables substituted into the query) and consumer scripts. Reference template:
+The file `sql/_index_sql.md` is the registry of all project SQL files in the default `sql/` layout (`cli_data_standards.md`, 04.01). Column specifics: parameters (variables substituted into the query) and consumer scripts. Subsystem overrides follow their standards: `web/sql/` keeps the same index and layout (`web_standards.md`, 02.01); Variant A and C deployable tools in `src/sql/` keep `_index_sql.md` inside the package (`deploy_standards.md`, 01.03); Grafana uses its migration streams and inline panel SQL without `_index_sql.md` (`grafana_standards.md`, 03.04). Reference template:
 
 ```markdown
 # SQL Files Index - <repo-name>
@@ -364,7 +373,7 @@ The indexes `diag/_index_diag.md` and `test/_index_test.md` follow the skeleton 
 
 *Mandatory when the `doc/guides/` directory exists.*
 
-`doc/guides/_index_guides.md` is the entry point to the guides directory (`project_standards.md`, 01.01; `software_doc_standards.md`). The guides themselves are human documents written in Russian; the index is an agent document and follows the skeleton of 03.01 in English - it routes the agent to a guide and never retells the guide (04.04). Composition: a registry (one section per thematic subfolder) and a routing map.
+`doc/guides/_index_guides.md` is the entry point to the guides directory (`project_standards.md`, 01.01; `software_doc_standards.md`). The guides themselves are human documents written in English (`project_standards.md`, 04.03); the index is an agent document and follows the skeleton of 03.01 in English - it routes the agent to a guide and never retells the guide (04.04). Composition: a registry (one section per thematic subfolder) and a routing map.
 
 Registry columns: Guide (path relative to `doc/guides/`), Purpose (the application or component and what the guide sets up), Automation (the skill that applies the same setup automatically - `data/skills/<name>/` or `-` when the guide is manual only). Every guide file is present in the registry; subfolders are not separate rows.
 
@@ -441,7 +450,7 @@ The order and names of sections are fixed; language - English.
 | Section | Layer | Purpose |
 | ------- | ----- | ------- |
 | Session Entry Points | static | session entry points (standards, skills, specifications indexes); agent memory `data/memory/memory.md` when the directory exists; the newest session ledger when ledgers exist (the handoff of the previous session); the debt registry `data/registries/debts.md` when it exists; ignored directories; index auto-update on tagging without a task |
-| Language & Typography Matrix | static | Russian human contour (chat, README, user guides and installation documents in `doc/guides/`) versus English documentation (machine overrides, memory records, specs, plans, CR; Russian opt-in on request) versus Russian report artifacts (Markdown report and its HTML render, checkup, audit, benchmark, battery, tuning and sync summaries, `lang="ru"`) versus user-facing output (English default, Russian opt-in: console, `report`, `menu`/`rich`, GUI, `--help` via `t()`) versus English agent and code contour (code, comments, docstrings, technical logs, commits, agent documents, standards, skills); typography rules; duplication follows from static-block self-sufficiency (07.04); optional machine layer; takes precedence when present; no contradiction between the machine layer and the static block for typography and the language split; references to `~/.config/opencode/AGENTS.md` and `human_text_standards.md` |
+| Language & Typography Matrix | static | Russian human contour (chat, README) versus English documentation (machine overrides, memory records, specs, plans, CR, `doc/guides/` installation and service documents; Russian opt-in on request) versus Russian report artifacts (Markdown report and its HTML render, checkup, audit, benchmark, battery, tuning and sync summaries, `lang="ru"`) versus user-facing output (English default, Russian opt-in: console, `report`, `menu`/`rich`, GUI, `--help` via `t()`) versus English agent and code contour (code, comments, docstrings, technical logs, commits, agent documents, standards, skills); typography rules; duplication follows from static-block self-sufficiency (07.04); optional machine layer; takes precedence when present; no contradiction between the machine layer and the static block for typography and the language split; references to `~/.config/opencode/AGENTS.md` and `human_text_standards.md` |
 | Development Process | static | mandatory superpowers skills; task classification (Spike / Bounded / Architectural); English specs and plans; isolated task delegation; fact-checking cascade |
 | Safety, Git & Boundaries | static | approval gate; `.trash/` quarantine; sudo levels; git branch, commits, authorship; no AI mention; no package version bump without a request; `CLAUDE.md` mirror policy |
 | Repository Specifics | repo-specific | all repository-specific subsections: purpose, structure, skills, commit scopes, specifics |
@@ -464,7 +473,7 @@ This file contains instructions for AI agents working with this project.
 ## Session Entry Points
 
 - `@doc/standards/_index_standards.md` - standards package index (registry, routing map, package version); read it first
-- `@doc/skills/_index_skills_hub.md` (hub) or `@doc/skills/_index_skills_repo.md` (derivative repositories) - skill index
+- `@doc/skills/_index_skills_hub.md` - hub skills index; in derived repositories `doc/skills/_index_skills_repo.md`
 - `@doc/specs/_index_specs.md` - specifications index
 - `data/memory/memory.md`, `data/memory/decisions.md`, `data/memory/env.md` - agent memory minimum when `data/memory/` exists; update it after significant decisions
 - `data/memory/ledger-YYYYMMDD.md` (the newest) - the session handoff when ledgers exist; a user request to update the ledger means the session compact: update the ledger, then commit and push (canon - `doc/standards/memory_standards.md`, 04.03 and 05)
@@ -476,13 +485,13 @@ This file contains instructions for AI agents working with this project.
 
 | Contour | Artifacts | Language |
 | --- | --- | --- |
-| Human | Chat responses, `README.md`, user guides and installation documents (`doc/guides/`) | Russian |
-| Documentation | Machine overrides, memory records, `doc/specs/`, implementation plans, `doc/change_requests/` | English by default; Russian opt-in on request |
+| Human | Chat responses, `README.md` | Russian |
+| Documentation | Machine overrides, memory records, `doc/specs/`, implementation plans, `doc/change_requests/`, installation and service documents (`doc/guides/`) | English by default; Russian opt-in on request |
 | Report artifact | `*-report-YYYY-MM-DD.md` and its HTML render, checkup, audit, benchmark, battery, tuning and sync summaries (`lang="ru"`) | Russian |
 | User-facing output | Console strings, `report`, `menu`/`rich`, GUI widgets, `--help` through `t()` | English by default; Russian opt-in |
 | Agent and code | `AGENTS.md`, `CLAUDE.md`, standards, indexes, skills, code, comments, docstrings, technical logs (`logger.*`), commit messages, subagent communication | English |
 
-Typography applies to all contours: hyphen-minus `-` only (no em dash or en dash), letter `е` without diaeresis in Russian text, no ellipsis, no emoji, no exclamation marks, no non-breaking or narrow spaces. User-facing output defaults to English; Russian is allowed through `t()`, `[app] language`, `LANGUAGE`, or a project override. Report artifacts, `README.md`, chat and user guides (`doc/guides/`) are Russian; documentation, specifications and change requests default to English with Russian opt-in on request. User-facing text follows `doc/standards/human_text_standards.md`; the machine override is `~/.config/opencode/AGENTS.md`; the core rule is `project_standards.md` (04.03). This block is self-sufficient and keeps the rules for sessions where the machine layer is absent. When the machine layer is present, it takes precedence over this block; the two texts must not contradict. Do not remove the rules as duplicates.
+Typography applies to all contours: hyphen-minus `-` only (no em dash or en dash), letter `е` without diaeresis in Russian text, no ellipsis, no emoji, no exclamation marks, no non-breaking or narrow spaces. User-facing output defaults to English; Russian is allowed through `t()`, `[app] language`, `LANGUAGE`, or a project override. Report artifacts, `README.md`, and chat are Russian; documentation, `doc/guides/` installation and service documents, specifications and change requests default to English with Russian opt-in on request. User-facing text follows `doc/standards/human_text_standards.md`; the machine override is `~/.config/opencode/AGENTS.md`; the core rule is `project_standards.md` (04.03). This block is self-sufficient and keeps the rules for sessions where the machine layer is absent. When the machine layer is present, it takes precedence over this block; the two texts must not contradict. Do not remove the rules as duplicates.
 
 The language split in the table above is self-sufficient and applies when the machine layer is absent. When the machine layer is present, its `## Language` section takes precedence on conflict; the two texts must not contradict.
 

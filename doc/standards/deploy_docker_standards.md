@@ -1,4 +1,11 @@
-# Docker Deploy Standards. Version 5.4.2
+# Docker Deploy Standards. Version 5.4.3
+
+<!-- standard-meta
+summary: Rules for Docker service deployment: compose, ports, firewall, logs, backups and service documentation.
+triggers: Docker; compose; container deployment; ports; ufw; DOCKER-USER; iptables; Docker logs; Docker backups; service documentation; host overrides
+always: false
+budget_lines: 471
+-->
 
 This document defines rules and conventions for deploying services in Docker. It supplements `doc/standards/project_standards.md` and applies on top of it. All core requirements remain in force unless this document explicitly overrides them.
 
@@ -306,7 +313,7 @@ Direct internet publication without a proxy (`"0.0.0.0:<host_port>:<container_po
 - If a service uses several ports, describe each port with a separate commented rule
 - Do not create `ufw` rules for published Docker ports: the daemon inserts its own iptables chains before ufw chains, so the INPUT rules have no effect (02.06). Port access is governed in the `DOCKER-USER` chain, the only chain Docker preserves
 - When at least one port is published on a routable interface, the `DOCKER-USER` chain is managed through `/etc/ufw/after.rules` in a marker-managed block (`# --- cfg-ufw: docker-user ---` ... end): the chain declaration `:DOCKER-USER - [0:0]`, a RETURN for `ESTABLISHED,RELATED`, a RETURN for traffic entering from the Docker bridges (`-i br-+` and `-i docker+`), one RETURN per known local subnet, a final DROP. The bridge RETURNs keep container originated traffic (image pulls, API calls) out of the final DROP: `DOCKER-USER` is the first chain of the FORWARD path for every forwarded packet, and the source of container originated traffic is a Docker bridge subnet, never a known local subnet. The managed block sits inside the existing `*filter` table before its COMMIT - a second `*filter` section in the same restore file flushes the table ufw just built. The block is rewritten idempotently, content outside the markers is untouched
-- Apply of the block is one batched root program per run (05.04): timestamped backup of `after.rules`, install, `ufw reload` with backup restore on failure, then `iptables -S DOCKER-USER` as the objective check. A host without published ports carries no managed block
+- Apply of the block is one batched root program per run (`project_standards.md`, 05.04): timestamped backup of `after.rules`, install, `ufw reload` with backup restore on failure, then `iptables -S DOCKER-USER` as the objective check. A host without published ports carries no managed block
 
 ### 03.02. Setup order
 
@@ -384,7 +391,7 @@ Section order: `Preparation` -> `Installation` -> `Location` -> `Management` -> 
 
 **Root level (`##`):** only the sections listed above are allowed at the document root (`Preparation`, `Installation`, `Location`, `Management`, `Firewall`, `Base setup`, `Configuration`, `Verification`). No other sections may exist at `##` level. Put any additional material in lower-level subsections (`###` and deeper) inside one of the standard sections.
 
-**Installation documents.** A document written to `software_doc_standards.md` instead of this template keeps that catalog, which additionally allows `Dependencies`, `Launch`, `Removal`, `Troubleshooting`, `Update`, `Usage` and `References` at the root. Do not mix the two catalogs in one document.
+**Document families.** Installation guides in `doc/guides/<topic>/<app>.md` follow `software_doc_standards.md` (English catalog: Description, Dependencies, Installation, Launch, Verification, Removal, Configuration, Troubleshooting, Update, Usage, References). Service documents in `install/` of a Docker documentation repository follow this template. Web service documents in `doc/guides/` follow this template with the web deltas of `web_standards.md` (12.01). Do not mix catalogs in one document.
 
 ### 05.03. Run-based services (ephemeral tools)
 

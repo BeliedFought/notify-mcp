@@ -47,4 +47,6 @@ smtp_port =
 smtp_security = ssl
 from =
 to =
+; one subject_<kind> key per message kind, placeholders in braces
+; subject_summary = [{channel}] {title}
 ; store SMTP credentials (SMTP_USER, SMTP_PASSWORD) in .env only, never here

@@ -1,4 +1,11 @@
-# Agent Memory (data/memory). Version 5.4.2
+# Agent Memory (data/memory). Version 5.4.3
+
+<!-- standard-meta
+summary: Canon for agent memory data/memory: scopes, closed file list, memory index, topic files, session ledger and lifecycle.
+triggers: agent memory; data memory; memory.md; decisions.md; env.md; preferences.md; session ledger; ledger status; ledger lifecycle; session compact; handoff; memory criterion; memory admission
+always: false
+budget_lines: 211
+-->
 
 Canon for persistent AI agent memory: two scopes (project and session), a closed file list, strict structure, and rules for reading and updating. The document supplements `project_standards.md` and applies on top of it. Decision order when a rule is missing or ambiguous - `project_standards.md`, 07.06.
 
@@ -154,9 +161,11 @@ The session ledger is the handoff of one long session that runs through compacts
 - The sections: a one-line outcome; facts that must not be relearned; the work done (dated stage subsections); checks; debts (identifiers and the next action, not the debt text); next steps; the session commits.
 - The ledger is an agent document: English strictly; quoted labels of user decisions and interface options stay in the original language as data.
 - A debt is registered in `data/registries/debts.md` (`debt_standards.md`); the ledger section `## Debts` carries `- D-... - <status> - <next action>` and the open count computed by the CLI. The ledger is a handoff, not a second debt registry.
+- A `## Debts` section made only of identity lines, counts and markers needs no marker. Any other debt-like list under `data/memory/` carries `<!-- debts: historical -->` (immutable history) or `<!-- debts: generated -->` (a CLI view); a `<!-- debts: pointer -->` marker must name a concrete `D-...` identity. A debt-like section without a marker is a second editable debt source and fails `debt_check.py` (`debt_standards.md`, 06.01, 07.02, 08.05).
 - The compact updates the ledger and nothing else: it never starts new stage work.
 - The ledger status stands in the `memory.md` registry: `active` - the long session is running and the file is its current handoff; `superseded` - an earlier file of the same session, replaced by a newer file of that session; `closed` - the work is finished and the user has confirmed the completion
 - The first compact of a session opens the file with `active`. A compact on a later date opens the new file and sets the previous file of that session to `superseded`. After the user confirms completion, the agent sets every ledger of that session to `closed` in the same change and never on its own judgement
+- A new work batch on a date that already has a closed ledger of the same session appends a new numbered stage to that dated file and sets its status line back to `active`; the earlier stages stay unchanged
 - A `closed` or `superseded` ledger contributes no current state. A fact that must outlive the session moves to its home before the close. An open debt stays in the registry and does not keep a ledger open: the ledger is a handoff, not a second debt registry. A ledger stays a dated record source where a standard or a skill names it as one
 - The `Session machine:` line carries the stable identity of the machine the session ran on: host, machine class, OS, desktop. The current network and other session-scoped state are never written there; the network is read at session start from the project registries and the live machine, never from a ledger
 

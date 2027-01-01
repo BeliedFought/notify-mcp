@@ -5,11 +5,17 @@ English is the default user-facing language; Russian is an optional translation
 selected through [app] language, LANGUAGE, or a project override.
 Loads translations from config/translations.json (sections: meta, translations).
 Fallback chain: active language -> default_lang -> !KEY!.
+Plural resolution for t(key, count=n): `key.zero` for n = 0 when present, then
+`key.<suffix>` for the active language, then the base key; `!KEY!` only when the
+base key is absent from the catalog.
 
 Usage:
-    from src.localization import t
+    import logging
 
-    print(t("msg.items_found", count=5))
+    from src.localization import t
+    from src.logger import console_message
+
+    console_message(logging.INFO, t("msg.items_found", count=5))
 """
 
 import json
@@ -20,6 +26,8 @@ from typing import Any
 
 from src.config import PROJECT_ROOT, config
 
+__all__ = ["init", "reload", "t"]
+
 _LOCK = threading.Lock()
 # Global translation cache; access only via t(), init(), and reload()
 _CACHE: dict[str, str] = {}
@@ -27,19 +35,31 @@ _DEFAULT_LANG = "en"
 _LANG = _DEFAULT_LANG
 
 
+def _language_code(name: str) -> str:
+    """Language part of a locale name: the code before the codeset and the modifier.
+
+    `C`, `POSIX` and an empty name carry no language; `C.UTF-8` and `ru_RU.UTF-8`
+    are cut to their language part.
+    """
+    code = name.split("@", 1)[0].split(".", 1)[0].strip().lower()
+    if code in ("", "c", "posix"):
+        return ""
+    return code[:2]
+
+
 def _detect_language() -> str:
     """Detect active language: config.ini [app] language -> LANGUAGE env -> locale -> en."""
-    value = config.get("app", "language", fallback="").strip().lower()
+    value = _language_code(config.get("app", "language", fallback=""))
     if value:
         return value
-    env = os.environ.get("LANGUAGE", "").split(":")[0].lower()
+    env = _language_code(os.environ.get("LANGUAGE", "").split(":")[0])
     if env:
-        return env[:2]
+        return env
     try:
         code = locale.getlocale()[0] or ""
     except ValueError:
         code = ""
-    return code[:2].lower() or _DEFAULT_LANG
+    return _language_code(code) or _DEFAULT_LANG
 
 
 def _load(language: str) -> None:

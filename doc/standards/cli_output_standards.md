@@ -1,4 +1,11 @@
-# CLI Output Standards. Version 5.4.2
+# CLI Output Standards. Version 5.4.3
+
+<!-- standard-meta
+summary: Canon for script and CLI output: report, agent, plain and porcelain formats, color, key-value blocks, result classes and language.
+triggers: CLI output; script output; report output; agent output; plain output; porcelain output; color control; key-value block; result classes; error output; output language; progress output; batch report
+always: false
+budget_lines: 558
+-->
 
 This document is the canon for console output of scripts, command-line tools, and skills. It defines the named output formats, the structured `report`, the compact `agent` stream, the clean `plain` stream, the machine-readable `--porcelain` mode, color control, and the language default. It supplements `project_standards.md` and `console_ui_standards.md` and applies on top of them. Core requirements remain in force unless this document explicitly overrides them.
 
@@ -74,6 +81,7 @@ Rules for the message text of every console line: after the marker in `plain`, a
 
 - Sentence case: the first word of a message is capitalized; identifiers, paths, and tool names keep their own case.
 - No trailing period, no exclamation marks, no emoji.
+- No separator lines (`=====`, `-----`, `---`).
 - Headers and statuses use the `Label: value` pattern: capitalized label, colon, space, value (`Project: vpn_list`, `Package version: 5.2.0`; `Проект: vpn_list`, `Версия пакета: 5.2.0`).
 - Labels inside dash list items stay lowercase (`- suggestion: update (python run/deploy/update.py)`, `- предложение: обновить (python run/deploy/update.py)`).
 - Reasons go lowercase after a colon: `Commit skipped: merge in progress` / `Коммит пропущен: merge в процессе`.
@@ -429,6 +437,7 @@ Rules:
 - Blank lines: exactly one before every section title, table title, and the `Result` line; none inside a block. This is the only exception to 02.01.
 - The table follows `console_ui_standards.md` 03.02 for column alignment and status columns.
 - The report is human-only: the log gets `plain` records, never the report (03.02).
+- Interactive rich batch frames are `console_ui_standards.md` 04.04; this section owns the structured report form.
 - `Result DONE in <n> s` is the clean run; `Result PARTIAL` is a completed run with problem sections; `Result FAILED` is a fatal error; `Result SKIPPED` is a no-op with a reason row.
 - A project records the key column width, table columns, status map, problem section order, and result words in `spec_ui.html`.
 
@@ -458,8 +467,10 @@ Archiving
 - Line: `YYYY-MM-DD HH:MM:SS [marker] message`.
 - Marker: `[!]` for error or critical, `[i]` for info or debug, `[*]` for warning.
 - Monochrome. No ANSI, no frames, no separator lines, no screen clearing, no progress bar.
-- One record per line. A list uses one `- item` line per record; a table uses `tabulate` only when a tabular structure is required (`project_standards.md`, 04.04.04).
-- English by default. A Russian record is allowed only through the project locale (`05.01`).
+- One record per line. The traceback of `logger.exception()` is the one multi-line record: the first line carries the prefix, the traceback lines follow without one (`project_standards.md`, 04.06). A list uses a localized section title followed immediately by `- item` lines, no leading spaces, no blank line between the title and the items, exactly one blank line between adjacent blocks, and an optional summary line.
+- Separate logical stages in `plain` console and log files with one blank line (`\n\n`).
+- A table prefers lines, lists, and summaries; use `tabulate` only when a tabular structure is required (`grid`, `simple`, `pipe`, `outline`; text left, numbers right) with a localized title line immediately before the table.
+- English by default. A Russian line is allowed only through the project locale (`05.01`) on the console stream; a log file record is English (`project_standards.md`, 04.06).
 - No trailing period on a record.
 - The timestamp is the output moment. A script inserts it itself when it has no logger.
 
@@ -474,7 +485,7 @@ Archiving
 
 ## 03.03. Progress
 
-- Long loops may use `\r` progress on stdout (`project_standards.md`, 04.07.01).
+- Long loops may use `\r` progress on stdout (`project_standards.md`, 04.07.01). The progress line and its erase sequence `\r\033[K` are the single exception to the ban on screen clearing in 03.01, and only while stdout is a terminal; a piped or redirected stream receives no progress output.
 - Clear the progress line before the final summary and on `SIGINT` or `SIGTERM`.
 - Progress is never written to the log.
 - Progress is not part of `report`; use `report` steps for a stage snapshot.
@@ -514,7 +525,7 @@ result=up
 
 - English is the default language for all user-facing output: scripts, CLI, `report`, `menu`, `rich`, `--help`, and GUI widgets.
 - Russian is allowed through `t()`, `[app] language`, `LANGUAGE`, or a project override (`project_standards.md`, 04.01, 04.03). It is an option, not a forbidden language.
-- Documentation, specifications, and change requests default to English with Russian opt-in on request; chat, `README.md` and user guides (`doc/guides/`) stay Russian (`project_standards.md`, 04.03).
+- Documentation, specifications, `doc/guides/` installation and service documents, and change requests default to English with Russian opt-in on request; chat and `README.md` stay Russian (`project_standards.md`, 04.03).
 - A report artifact written to a file for a person - a Markdown report and its HTML render - is Russian (`project_standards.md`, 04.03); the console `report`, the `plain` stream, and the `agent` facts stay English.
 - The package does not cement a single language: a project may ship Russian UI, but the default catalog and the examples are English.
 - Skill scripts follow the same rule: English default, Russian allowed by project override, except `agent` output, which is English strictly with no `t()` and no override (01.04).

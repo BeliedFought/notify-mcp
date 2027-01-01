@@ -1,4 +1,11 @@
-# Code Standards. Version 5.4.2
+# Code Standards. Version 5.4.3
+
+<!-- standard-meta
+summary: Coding canon for Python, JavaScript, HTML, CSS, Shell, PowerShell, batch, data formats and linters.
+triggers: code style; naming; Python; JavaScript; HTML; CSS; shell; bash; PowerShell; Windows batch; JSON; TOML; YAML; SQL; comments; docstrings; linting; ruff; mypy; line length; encoding
+always: false
+budget_lines: 566
+-->
 
 Canonical coding requirements by language: Python, JavaScript, HTML and CSS, Shell, Windows (PowerShell and batch); data formats; shared rules (comments, TODO, line length, encoding); and linters. This document supplements `project_standards.md` and applies on top of it: project structure, configuration, output and UI, security, git, and workflow live in the core standard. For decision priority when a rule is missing or ambiguous, see `project_standards.md` (Section 07.06).
 
@@ -91,7 +98,7 @@ Rules apply to Python project code and Python skill scripts; skill script output
 | Private attributes | _snake_case | `_session`, `_config`       |
 | Modules / files    | snake_case  | `data_loader.py`            |
 
-**Naming language.** Identifiers are written in English (meaningful English words and established abbreviations: `id`, `url`, `api`, `db`, `config`). Transliterating Russian words into Latin is forbidden: use `data`, `writeoff`, `turnover`, not `dannye`, `spisanie`, `oborot`. Cyrillic in technical naming is not allowed (see also core standard Section 04.03). Human-readable user strings (UI) default to English via `t()`; Russian is allowed through the locale or a project override. Documentation stays Russian. User strings are not code identifiers.
+**Naming language.** Identifiers are written in English (meaningful English words and established abbreviations: `id`, `url`, `api`, `db`, `config`). Transliterating Russian words into Latin is forbidden: use `data`, `writeoff`, `turnover`, not `dannye`, `spisanie`, `oborot`. Cyrillic in technical naming is not allowed (see also core standard Section 04.03). Human-readable user strings (UI) default to English via `t()`; Russian is allowed through the locale or a project override. Documentation follows the language split (`project_standards.md`, Section 04.03). User strings are not code identifiers.
 
 **Hierarchy in compound names (general to specific).** When a file, module, key, or other identifier name consists of several meaningful parts, the parts run left to right from the larger context to the narrower detail: domain / section / block / detail. Do not start with a small detail and do not put a common prefix at the end. Examples: `log_export_summary.txt` (log -> export section -> summary block), `db_init.py`, `api_sync_users.py`. Domain prefixes defined in the core standard (`db_`, `api_`, `ai_`, `email_`, `orch_`, and similar) are the first level of this hierarchy.
 
@@ -115,7 +122,7 @@ Rules apply to Python project code and Python skill scripts; skill script output
   - letter е without a diacritic mark; the diaeresis variant is forbidden (core standard Section 04.03)
   - 2-4 words
 
-The boundary between types follows the purpose of the name (core standard Section 04.03): a name used by code as an identifier (search pattern, glob, literal) is built from a Latin slug; a human-readable artifact name for the user is built from a Russian slug.
+The boundary between types follows the purpose of the name (core standard Section 04.03): a name used by code as an identifier (search pattern, glob, literal) is built from a Latin slug; a human-readable artifact name for the user is built from a Russian slug only in the exceptions listed in Section 04.03 (session folder names and user content filenames in `output/`, `data/`, `input/`, `backup/`); every other name uses a Latin slug.
 
 ## 02.02. Constants and Global State
 
@@ -215,7 +222,7 @@ Construct rules are in this section; the handling policy (specific classes, no s
 
 - Write `logger.*` calls in English with lazy `%s` arguments passed separately from the template: `logger.info("Loaded %s items from %s", count, path)`. Never use `t()` or f-strings inside a logger call (`project_standards.md`, Section 04.06)
 - Exception - skill scripts: they have their own output canon without a logger (`skill_anthropic_standards.md`, Section 03.03); this rule does not apply to them
-- Logger canon, levels, and formats - `project_standards.md` (Sections 04.06 and 04.04)
+- Logger canon, levels, and formats - `project_standards.md` (Section 04.06); output formats - `cli_output_standards.md` (01-03)
 
 ---
 
@@ -368,7 +375,7 @@ Rules apply to repository shell scripts, including skill scripts (`scripts/` in 
 - A script does not depend on the current directory: use an explicit `cd` with a check (`cd "$dir" || exit 1`) or absolute paths from a known variable
 - Build paths without hardcoded separators
 - Line length target is 80-100 (01.03); write long messages and commands via heredoc or arrays
-- Do not use separator lines (`=====`, `-----`) (`project_standards.md`, 04.04.02)
+- Do not use separator lines (`=====`, `-----`) (`cli_output_standards.md`, 01.03)
 
 ## 05.06. busybox ash (Embedded Environments)
 
@@ -426,7 +433,7 @@ Rules apply to Windows scripts: `.ps1` (PowerShell) and `.bat` / `.cmd` (batch).
 - Header: `@echo off` on the first line; with delayed expansion, `setlocal enabledelayedexpansion` and a matching `endlocal` at the end
 - Quote variables and paths: `"%VAR%"`, `"C:\path with spaces"`; assign without spaces around `=`
 - Return codes: check `if errorlevel 1` or `%ERRORLEVEL%`; exit with `exit /b <code>`; code convention - 0 / 1 / 2 (`project_standards.md`, Section 05.03)
-- File encoding is ASCII: write comments and messages in English (an exception to the text-language rule in `project_standards.md` 04.03 - a technical limitation of the cmd OEM console encoding; Russian text in batch is unreliable). If Russian output is required, use `chcp 65001` with UTF-8 without BOM and verify on the target system; line endings are CRLF
+- File encoding is ASCII: write comments and messages in English (the language split in `project_standards.md` 04.03; ASCII is required by the cmd OEM console encoding, and Russian text in batch is unreliable). If Russian output is required, use `chcp 65001` with UTF-8 without BOM and verify on the target system; line endings are CRLF
 - Break long commands with `^` at the end of the line; a space after `^` breaks the continuation
 
 ## 06.03. Windows Specifics in Code

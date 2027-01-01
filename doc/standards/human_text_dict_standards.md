@@ -1,4 +1,11 @@
-# Human Text Dictionary Standards. Version 5.4.2
+# Human Text Dictionary Standards. Version 5.4.3
+
+<!-- standard-meta
+summary: Russian stop-word dictionary: officialese, filler, amplifiers, evaluations and pleonasms.
+triggers: Russian stop words; officialese; bureaucratic wording; filler words; amplifiers; pleonasm; wordy text; text dictionary
+always: false
+budget_lines: 437
+-->
 
 Denylist of Russian text: officialese, filler, amplifiers, evaluations without evidence, pleonasms. This document supplements `human_text_standards.md` and applies on top of it together with the other package dictionaries. Decision order when a rule is missing or ambiguous - `project_standards.md`, 07.06.
 

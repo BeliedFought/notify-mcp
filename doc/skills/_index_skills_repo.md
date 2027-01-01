@@ -1,4 +1,4 @@
-# Repository Skills Index. Version 5.4.2
+# Repository Skills Index. Version 5.4.3
 
 Entry point for `doc/skills/` in `notify-mcp`: lists global (`glob-*`, `glob_*`) and project (`pg-*`, `pg_*`) skills. Load this index rather than the full directory and use the routing map to open relevant skills. Decision order when norms are absent - `project_standards.md`, Section 07.06.
 

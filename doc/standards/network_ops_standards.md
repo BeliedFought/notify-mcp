@@ -1,4 +1,11 @@
-# Network & Operations Standards. Version 5.4.2
+# Network & Operations Standards. Version 5.4.3
+
+<!-- standard-meta
+summary: Rules for retries, liveness probes, SSH configuration, embedded targets, DPI routing, SMB shares and system configuration mutations.
+triggers: connection retries; channel liveness; SSH client config; SSH host key alias; embedded device; DPI; DNS spoofing; selective routing; SOCKS5; IPv6; CDN routing; SMB; Samba; system config mutation; reboot migration; watchdog
+always: false
+budget_lines: 181
+-->
 
 Rules for connection retries, channel liveness probes, SSH client configuration, embedded SSH targets, DPI-filtered networks, selective routing, SMB shares, and system configuration mutation patterns. Apply on top of `project_standards.md`. For decision priority, see `project_standards.md` (Section 07.06).
 

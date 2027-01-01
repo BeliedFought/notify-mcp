@@ -1,4 +1,11 @@
-# Debt Registry. Version 5.4.2
+# Debt Registry. Version 5.4.3
+
+<!-- standard-meta
+summary: Canon for repository debt registry: storage, identity, schema, statuses, evidence, links, CLI, gate and legacy migration.
+triggers: debt registry; debts.md; debt id; debt status; debt lifecycle; debt evidence; debt CLI; debt gate; debt duplicate; debt migration; legacy debts; manifest; debt triage; debt close
+always: false
+budget_lines: 519
+-->
 
 Canon for the repository debt registry: one committed file, one identity space, one lifecycle, one checker. A debt is a known deferred item with evidence, impact, and a decision or a recorded deferral reason. The registry is the only editable list of actionable debts in a repository. The document supplements `project_standards.md` and applies on top of it. Decision order when a rule is missing or ambiguous - `project_standards.md`, 07.06.
 
@@ -87,7 +94,7 @@ One registry per repository, one identity space, one lifecycle. A debt exists as
   # Registry: debts
   ```
 
-- The registry is a domain of `data/registries/`; when the repository maintains `_index_registries.md`, the file is listed there. The index covers every domain of the directory and has one section per domain (`index_nav_standards.md`, 03.03); the directory index maps files, it is not a second registry.
+- The registry is a domain of `data/registries/`; the directory index `data/registries/_index_registries.md` is mandatory when the directory exists, lists the registry, covers every domain of the directory with one section per domain, and maps files without duplicating the registry (`index_nav_standards.md`, 03.03, 05.01).
 - The migration manifest `data/registries/debts-migration-<YYYYMMDD>.md` is committed next to the registry; it proves that every legacy source row was processed (08).
 - The registry never lives in `tmp/`, `data/reports/`, `doc/change_requests/.arch/`, or `.arch/`: those paths are untracked or git-ignored and do not reach another machine.
 

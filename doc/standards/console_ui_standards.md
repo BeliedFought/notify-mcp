@@ -1,4 +1,11 @@
-# Console UI Standards. Version 5.4.2
+# Console UI Standards. Version 5.4.3
+
+<!-- standard-meta
+summary: Visual and navigation contract for interactive console UI menu and rich modes and the spec_ui.html mockup.
+triggers: console UI; menu mode; rich mode; interactive console; frame; keys; roles; tables; batch progress; UI mockup; spec_ui.html; colors; interactive terminal
+always: false
+budget_lines: 449
+-->
 
 This document fixes the visual and navigation contract of the interactive console UI (`menu` / `rich` modes) and the mandatory reference `doc/specs/spec_ui.html`. It supplements `doc/standards/project_standards.md` and applies on top of it. All core standard requirements remain in force unless this document explicitly states otherwise.
 
@@ -228,15 +235,15 @@ UI color is always on in an interactive `menu`/`rich` scenario. The log file has
 *Required when tables are printed in `menu` / `rich`.*
 
 - **Console:** only through `src/console_table.py` (rich, `rounded` border); domain code and `src/menu.py` never import rich for tables directly. Other rich output in `rich` mode (Live, progress) goes through `src/rich_console.py` (`project_standards.md`, Section 04.07.03).
-- **Log:** the hierarchy for tabular data - `project_standards.md` (Section 04.04.04): prefer lines, lists (Section 03.03), and summaries (Section 03.04); `tabulate` only when a tabular structure is required.
+- **Log:** the hierarchy for tabular data - prefer lines and lists (`cli_output_standards.md`, Section 03.01), then summaries (`console_ui_standards.md`, Section 03.04); `tabulate` only when a tabular structure is required.
 - Dual render: one module `src/console_table.py` produces the console view and (when a tabular structure is required) the file view from a single data source.
 - **Console title:** `Table.title` via `t()`, justify left, section/title role style (cyan without bold); do not duplicate it with a separate caption line above the border.
-- **Title before log `tabulate`:** per core standard Section 04.04.04 - a line via `t()` immediately before the table; exactly one blank line before the title is the rule of Section 02.01 here.
+- **Title before log `tabulate`:** per `cli_output_standards.md` 03.01 - a line via `t()` immediately before the table; exactly one blank line before the title is the rule of Section 02.01 here.
 - **Column headers:** column header role (th) - gray bold; visually separated from data cells. In rich: `header_style="bold bright_black"` or an equivalent dim bold.
 - The status column uses semantic coloring: active presence - add; inactive - neutral; refusal - error.
 - **`status_col` + map pattern:** `print_table` accepts the status column index (0-based, e.g. `status_col=4`) and a `status -> role/style` dictionary (keys are normalized strings from `t()`, including ru/en variants such as `ок`/`ok`, `пропуск`/`skip`, `ошибка`/`fail`). Color only cells in that column; in log `tabulate` use the same texts without ANSI. Domain code passes the index and data, never duplicates the style map.
 - **Role names in the map:** `success`, `attention`, `failure`, `neutral`. The presentation module maps roles to styles; it keeps no domain strings. Domain code builds the map from `t()`.
-- Alignment: numbers and sizes right; text and paths left; statuses consistent within a column. `colalign` for log `tabulate` follows core standard Section 04.04.04.
+- Alignment: numbers and sizes right; text and paths left; statuses consistent within a column. `colalign` for log `tabulate` follows `cli_output_standards.md` 03.01.
 - Table row numbers = numeric menu keys.
 - Empty list: the same title, no table border - an empty message line under the section title (via `print_section_title` + empty message).
 - Optional `to_console` / `to_log` flags on `print_table` when a table is needed in one channel only.
@@ -250,9 +257,9 @@ UI color is always on in an interactive `menu`/`rich` scenario. The log file has
 
 - Block: section title (section/title role) -> item lines -> summary when needed.
 - Item: `- item` (hyphen, space, text); a translation template (for example `msg.list_item`). The title and item texts go through `t()`.
-- Block structure and blank lines in the log (no leading spaces, no blank line between the title and items, exactly one between adjacent blocks) - `project_standards.md` (Section 04.04.05).
+- Block structure and blank lines in the log (no leading spaces, no blank line between the title and items, exactly one between adjacent blocks) - `cli_output_standards.md` (03.01).
 - On a menu frame, a list/summary from an action goes into the pending body (above the main screen table, if any).
-- Logging a list by mode (`console_message()` in `plain`, `log_file_only` in `menu` / `rich`) - `project_standards.md` (Section 04.04.05); on the frame - pending body.
+- Logging a list by mode (`console_message()` in `plain`, `log_file_only` in `menu` / `rich`) - `project_standards.md` (04.06); on the frame - pending body.
 
 ---
 
@@ -261,7 +268,7 @@ UI color is always on in an interactive `menu`/`rich` scenario. The log file has
 *Required when summaries are printed.*
 
 - A dedicated summary module (for example `src/console_summary.py`: `emit_summary` / `emit_summary_from_template` or equivalent).
-- One-line format - `project_standards.md` (Section 04.04.06): `prefix: key: N, key: M`, keys via `t()` / template. The prefix uses the item text role, the separator ", " uses the neutral role.
+- One-line format: `prefix: key: N, key: M`, keys via `t()` / template. The prefix uses the item text role, the separator ", " uses the neutral role.
 - Metric color follows the **direction of change** (delta), not "operation success" and not field order:
   - **add** (green): more / appeared;
   - **remove** (pink): fewer / removed / deleted;
@@ -307,7 +314,7 @@ UI color is always on in an interactive `menu`/`rich` scenario. The log file has
 *Required.*
 
 - **Console:** clear, color, rich tables, menu frame through the presentation channel (`src/menu.py`, `print` / ANSI clear), not through the info logger to the console. Session messages (Section 04.03) also go through `print` / `emit_session_notice`.
-- **Log file:** plain; format `YYYY-MM-DD HH:MM:SS [marker] message` (`project_standards.md` 04.04.01); English by default, Russian allowed through the locale; tables per the hierarchy in Section 03.02; summaries and commands without ANSI; no clear.
+- **Log file:** plain; format `YYYY-MM-DD HH:MM:SS [marker] message` (`cli_output_standards.md` 03.01); English (`project_standards.md`, 04.06); tables per the hierarchy in Section 03.02; summaries and commands without ANSI; no clear.
 - User actions and results are written to the log even when the console shows only the current frame.
 - Service hints outside the frame body may go to the log only (`log_file_only`).
 - Entry-point logger: `mode="menu"` or `mode="rich"` (`project_standards.md`, Sections 04.06, 04.07). The `mode` parameter disables `console_message()`; the frame is rendered only by the presentation channel. Non-interactive signs (no TTY, `CI`, `TERM=dumb`) - `project_standards.md` (Section 04.07).
@@ -422,16 +429,16 @@ The illustrative batch frame order and two-line progress are in the `doc/specs/s
 | Topic | Normative location |
 |-------|--------------------|
 | i18n `t()`, translations | `project_standards.md` 04.01 |
-| Markers, text style | 04.02, 04.03 |
-| Log line format, plain | 04.04.01, 04.06 |
+| Markers, text style | `project_standards.md` 04.02, 04.03 |
+| Log line format, plain | `cli_output_standards.md` 03.01; `project_standards.md` 04.06 |
 | Script output formats, `report`, `plain`, `--porcelain`, color, language | `cli_output_standards.md` |
-| Logger mode selection, progress, rich Live, interactive context | 04.07, 04.07.01, 04.07.03, 04.07.04 |
-| `log_file_only`, `console_message` | 04.06 |
-| `--dry-run` for CLI mutations | 03.01 |
-| GUI | 04.08; screens in `spec_ui.html` |
+| Logger mode selection, progress, rich Live, interactive context | `project_standards.md` 04.07, 04.07.01, 04.07.03; `cli_output_standards.md` 01.01 |
+| `log_file_only`, `console_message` | `project_standards.md` 04.06 |
+| `--dry-run` for CLI mutations | `project_standards.md` 03.01 |
+| GUI | `project_standards.md` 04.08; screens in `spec_ui.html` |
 | Menu frame, roles, keys, UI tables, summaries, session messages, spec_ui | **this document** |
 | Menu in README | `repo_info_doc_standards.md` 02.03: the map is not duplicated, README links to `spec_ui.html` |
-| Rollout order / verification | 07.03, 07.04 |
+| Rollout order / verification | `project_standards.md` 07.03, 07.04 |
 
 `print()` / screen clearing in `src/menu.py` is a permitted exception to the ban on direct output outside the logger (`project_standards.md` 04.06). ANSI cursor tricks (CUP, CSI s/u, DECSTBM) are not used: the frame is built with ordinary output + `input()`.
 

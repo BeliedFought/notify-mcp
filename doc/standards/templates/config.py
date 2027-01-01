@@ -5,7 +5,7 @@ Loads config/config.ini and .env relative to PROJECT_ROOT.
 In development mode, PROJECT_ROOT is the repository root (parent of src/).
 For deployed CLI tools, uncomment the appropriate platform block below.
 Variants A use PROJECT_ROOT only; Variant C blocks also define DATA_DIR
-and STATE_DIR (deploy_standards.md, section 08).
+and STATE_DIR (deploy_standards.md, section 07).
 
 Usage:
     from src.config import (
@@ -20,6 +20,8 @@ Usage:
     db_server = config.get("db", "server")
     output_dir = Path(config.get("paths", "output_folder"))
 """
+
+__all__ = ["APP_NAME", "APP_VERSION", "CONFIG_PATH", "ENV_PATH", "PROJECT_ROOT", "config"]
 
 import configparser
 import os  # noqa: F401 - used by the commented deploy blocks below
@@ -53,8 +55,9 @@ PROJECT_ROOT: Path = Path(__file__).resolve().parent.parent
 
 # --- Deploy mode: Linux XDG (Variant C) ---
 # Replaces both Variant A deploy blocks above when the tool uses Variant C
-# (deploy_standards.md, section 08): versions live under DATA_DIR, state under
+# (deploy_standards.md, section 07): versions live under DATA_DIR, state under
 # STATE_DIR, and configuration stays under PROJECT_ROOT.
+# Uncommenting a Variant C block also extends __all__ with DATA_DIR and STATE_DIR.
 # _repo_root = Path(__file__).resolve().parent.parent
 # if (_repo_root / ".git").exists():
 #     PROJECT_ROOT = _repo_root

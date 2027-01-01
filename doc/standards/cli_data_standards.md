@@ -1,4 +1,11 @@
-# CLI & Data Architecture Standards. Version 5.4.2
+# CLI & Data Architecture Standards. Version 5.4.3
+
+<!-- standard-meta
+summary: Rules for local SQLite data marts, diagnostic and test scripts, session subprojects, SQL migrations and run entry points.
+triggers: SQLite mart; data mart; local mode; refresh mode; diag scripts; tmp scratch; reference tests; SESSION.md; session subproject; SQL files; schema migrations; schema version; run entry points; CLI contract; argparse
+always: false
+budget_lines: 258
+-->
 
 Architecture, storage, and entry-point rules for CLI pipelines, local SQLite data marts, diagnostic/test harnesses, session subprojects, SQL layout/migrations, and `run/` scripts. Apply on top of `project_standards.md`. For decision priority, see `project_standards.md` (Section 07.06).
 
@@ -103,7 +110,8 @@ Architecture, storage, and entry-point rules for CLI pipelines, local SQLite dat
 ## 02.04. Agent Reference Tests (`test/<domain>/` and `_index_test.md`)
 
 - `test/` holds permanent, reusable verification scripts that agents run to verify project behavior after modifications (`project_standards.md`, Section 06.04). Scripts may use `pytest` or standalone executable scripts. Commit `test/` and `test/_index_test.md` to git.
-- **No separate confirmation:** adding, updating, or removing reference tests in `test/` is regular task work covered by the task execution trigger (`ДЕЛАЙ`/`GO`); removal also follows the deletion policy (`project_standards.md`, Section 06.01).
+- **Skill packages:** the cases of a skill's `scripts/` live in the skill directory (`<skill>/tests/`), never under `test/<domain>/`; the rule and the package runner are in `skill_anthropic_standards.md` (01.04, 05.04).
+- **No separate confirmation:** adding, updating, or removing reference tests in `test/` is regular task work covered by the task execution trigger (`ДЕЛАЙ`/`GO`); removal also follows the deletion policy (`project_standards.md`, Section 01.01.06).
 - **Layout, naming, and index:** group files under `test/<domain>/<domain>_<type>_<action>.<ext>` using the same domain and `<type>` vocabulary as `diag/` (Section 02.01), e.g., `test/env/env_check_python.py`, `test/db/db_check_migrations.py`. Maintain `test/_index_test.md` per `index_nav_standards.md` (Sections 03, 04, 06.05) and update it in the same commit whenever `test/` changes.
 
 ---
@@ -117,7 +125,7 @@ Architecture, storage, and entry-point rules for CLI pipelines, local SQLite dat
 - **Definition:** a session is any repository subdirectory explicitly designated by the user that contains a `SESSION.md` marker file at its root (e.g., under `doc/change_requests/<id>/` or `doc/specs/<project>/`). A directory without `SESSION.md` is not a session. A session acts as a self-contained mini-repository with its own optional `src/`, `data/`, `sql/`, `log/`, `doc/`, and `run/` directories governed by all project standards, sharing the root git repository.
 - **Prohibitions:** never create nested sessions (`SESSION.md` inside an existing session tree) and never place `SESSION.md` at the repository root.
 - **Session root discovery:** search upward from the current working directory to the repository root for `SESSION.md`; the first match defines the active session root.
-- **Artifact localization:** keep session-specific `doc/agent_questions/`, `doc/specs/`, `log/`, `data/`, and session memory `data/memory/` (`memory_standards.md`) inside the session folder rather than the repository root. Place one-off scratch files in the root `tmp/` (Section 02.03). Use `<session>/config/config.ini` if custom settings are needed, or fall back to the root `config/config.ini`. Place the session orchestrator at `<session>/run/orch_<action>.py`.
+- **Artifact localization:** keep session-specific `doc/agent_questions/`, `doc/specs/`, `log/`, `data/`, and session memory `data/memory/` (`memory_standards.md`) inside the session folder rather than the repository root. Place one-off scratch files in the root `tmp/` (`cli_data_standards.md`, Section 02.03). Use `<session>/config/config.ini` if custom settings are needed, or fall back to the root `config/config.ini`. Place the session orchestrator at `<session>/run/orch_<action>.py`.
 - **Session ID:** `YYYY-MM-DD_<slug>` where `<slug>` is an English kebab-case slug without transliteration (`code_standards.md`, Section 02.01), e.g., `2026-07-21_setup-db`. Use the Session ID in commit scopes (`feat(2026-07-21_setup-db): add export module`), orchestrator references, and links. Verify repository-wide uniqueness (including `.arch/` folders) before creating a new `SESSION.md`.
 - **Session folder name:** independent of the canonical Session ID in `SESSION.md`. Recommend naming the folder `YYYY-MM-DD_<Russian-Summary-Slug>` (date, underscore, capitalized Cyrillic words joined by hyphens, 2-4 words, e.g., `2026-07-21_Настройка-выгрузки`), which is an explicit human-readable exception to Latin technical naming (`project_standards.md`, Section 04.03).
 
@@ -126,45 +134,46 @@ Architecture, storage, and entry-point rules for CLI pipelines, local SQLite dat
 - **Creation and maintenance:** create `SESSION.md` only when the user explicitly designates a session directory (or propose a draft header and wait for confirmation if a folder looks like an unmarked session). Update `SESSION.md` whenever the session structure, entry point, outputs, status, or version changes.
 - **Session version:** independent SemVer (`MAJOR.MINOR.PATCH`) tracked in `SESSION.md`, bumped on user request or significant session changes.
 - **Session overrides:** deviations from global standards require explicit user agreement and a row in the `SESSION.md` overrides section (standard section reference, deviation, rationale, approval date). Priority order (`project_standards.md`, Section 07.06): current dialogue instructions > `SESSION.md` overrides > repository `doc/specs/overrides.md` > global standards.
-- **Lifecycle statuses:** `активна` (active), `приостановлена` (paused), `завершена` (completed), `отменена` (cancelled). Never modify files in a session whose status is not `активна` without explicit user instruction.
+- **Language and transition:** the template and status values are English (`project_standards.md`, 04.03). An existing Russian `SESSION.md` keeps its language and its Russian status value until it is next rewritten; readers accept both status tokens while such files exist, and new or rewritten files use the template below.
+- **Lifecycle statuses:** `active`, `paused`, `completed`, `cancelled`. Never modify files in a session whose status is not `active` without explicit user instruction.
 
 **`SESSION.md` template:**
 
 ```markdown
-# Сессия: <title>. Версия X.Y.Z
+# Session: <title>. Version X.Y.Z
 
-Маркер сессионной структуры. Папка с этим файлом - самостоятельный подпроект: на нее распространяются все требования стандарта (именование, структура, конфигурация, логирование, требования к тексту), кроме отдельного git. Агент при любых изменениях в сессии поддерживает этот файл актуальным - как README корневого проекта.
-
----
-
-Идентификатор: 2026-07-21_setup-db
-Дата создания: 2026-07-21
-Статус: активна
-Версия: 0.1.0
-Цель: <goal>
+Marker of the session structure. A folder with this file is a self-contained subproject: all standard requirements apply to it (naming, structure, configuration, logging, text requirements), except a separate git repository. On any change in the session the agent keeps this file current - like the README of the root project.
 
 ---
 
-## Структура сессии
+ID: 2026-07-21_setup-db
+Created: 2026-07-21
+Status: active
+Version: 0.1.0
+Goal: <goal>
+
+---
+
+## Session Structure
 
 <structure_description>
 
-## Точка входа
+## Entry Point
 
 <entry_point_path>
 
-## Результаты
+## Results
 
 <expected_results>
 
-## Оверрайды стандарта
+## Standard Overrides
 
 <overrides>
 ```
 
 ## 03.03. Archiving Sessions to `.arch/`
 
-- Apply the repository archiving rules (`project_standards.md`, Section 01.01): move completed (`завершена`) or cancelled (`отменена`) session directories intact into the `.arch/` subdirectory of their parent folder (e.g., `doc/change_requests/.arch/<session_folder>/`).
+- Apply the repository archiving rules (`project_standards.md`, Section 01.01): move sessions whose status is `completed` or `cancelled` intact into the `.arch/` subdirectory of their parent folder (e.g., `doc/change_requests/.arch/<session_folder>/`).
 - Include archived sessions in `.arch/` when checking Session ID and folder name uniqueness.
 
 ---
@@ -175,7 +184,7 @@ Architecture, storage, and entry-point rules for CLI pipelines, local SQLite dat
 
 ## 04.01. `sql/` Directory Layout, `_index_sql.md`, and Placement Rules
 
-- Store all SQL queries and DDL schemas in `.sql` files under `sql/` and load them at runtime; never embed raw SQL strings or table names in Python code. Always use parameterized queries (`project_standards.md`, Section 05.01).
+- Store all SQL queries and DDL schemas in `.sql` files under `sql/` and load them at runtime; never embed raw SQL strings or table names in Python code except the documented subsystem overrides (`grafana_standards.md`: SQL constants in Python modules and inline panel `rawSql` in dashboard resources). Always use parameterized queries (`project_standards.md`, Section 05.01).
 
 | Subdirectory | Contents | Example |
 |--------------|----------|---------|
@@ -186,6 +195,7 @@ Architecture, storage, and entry-point rules for CLI pipelines, local SQLite dat
 
 - **SQL index (`sql/_index_sql.md`):** required whenever `sql/` contains files. Follow the skeleton and template in `index_nav_standards.md` (Section 06.04), listing each file, purpose, query parameters, and consumer scripts per subdirectory. Agents read `sql/_index_sql.md` first and load only the relevant `.sql` files. Update `sql/_index_sql.md` in the same commit whenever SQL files change.
 - **Placement rules:** `run/db` scripts read `sql/ddl/` recursively to determine expected tables and columns. Evolve live databases exclusively through `sql/migrations/`, never by editing `sql/ddl/` and re-running destructive initialization.
+- **Subsystem overrides:** this layout is the default for repository and session `sql/` directories. Subsystem standards own their deltas: Variant A and C deployable tools place runtime SQL in `src/sql/` (`deploy_standards.md`, 01.03); a web subsystem uses `web/sql/` with the same subfolders (`web_standards.md`, 02.01, 03.06); Grafana uses per-stream `migrations/NNNN_<slug>.sql` files, Python SQL constants, and inline panel `rawSql` with `meta.migration_history` instead of `schema_version` (`grafana_standards.md`, 01.01, 03.04). A subsystem override excludes `_index_sql.md` where its own standard says so.
 
 ## 04.02. Schema Migrations (`schema_version`, `sql/migrations/`, and Live Data Protection)
 
@@ -203,15 +213,15 @@ Architecture, storage, and entry-point rules for CLI pipelines, local SQLite dat
 ## 05.01. Entry Points (`run/{db,api,ai,email}`) and Domain Verification Scripts
 
 - Group user-invocable scripts under `run/<domain>/` with filename prefix `<domain>_<action>.py`. Keep the repository orchestrator at root `main.py` and session orchestrators at `<session>/run/orch_*.py` (`project_standards.md`, Section 01.01).
-- Create the standard verification scripts below whenever the project uses the corresponding domain (output messages use `t()` in English by default with Russian opt-in, plus automatic logger markers `[i]` / `[*]` / `[!]`, `project_standards.md`, Section 04.04.01):
+- Create the standard verification scripts below whenever the project uses the corresponding domain (output messages use `t()` in English by default with Russian opt-in, plus automatic logger markers `[i]` / `[*]` / `[!]`, `project_standards.md`, Section 04.02; line format - `cli_output_standards.md`, Section 03.01):
 
 | Domain | Script | Behavior |
 |--------|--------|----------|
-| `run/db/` | `db_check_connection.py` | Connect using `config.ini` / `.env`; log `[i] Соединение с БД установлено` on success or `[!]` and `exit(1)` on failure |
-| `run/db/` | `db_check_schema.py` | Recursively read `CREATE TABLE` definitions from `sql/ddl/` and verify all tables and columns exist; log `[i] Схема соответствует` or `[*] Схема не соответствует - рекомендуется выполнить db_init` |
-| `run/db/` | `db_init.py` | For non-live/dev databases only (Section 04.02). Check schema: if matching, prompt `Очистить таблицы? 1 - да, 0 - нет` (`TRUNCATE` or SQLite `DELETE FROM` + reset `sqlite_sequence`); if mismatched, prompt `Пересоздать таблицы по схеме? 1 - да, 0 - нет` (`CREATE` missing tables, `DROP + CREATE` mismatched tables). Require explicit confirmation; abort in non-interactive mode |
+| `run/db/` | `db_check_connection.py` | Connect using `config.ini` / `.env`; log `[i] Database connection established` on success or `[!]` and `exit(1)` on failure |
+| `run/db/` | `db_check_schema.py` | Recursively read `CREATE TABLE` definitions from `sql/ddl/` and verify all tables and columns exist; log `[i] Schema matches` or `[*] Schema does not match - run db_init` |
+| `run/db/` | `db_init.py` | For non-live/dev databases only (Section 04.02). Check schema: if matching, prompt `Clear tables? 1 - yes, 0 - no` (`TRUNCATE` or SQLite `DELETE FROM` + reset `sqlite_sequence`); if mismatched, prompt `Recreate tables from schema? 1 - yes, 0 - no` (`CREATE` missing tables, `DROP + CREATE` mismatched tables). Require explicit confirmation; abort in non-interactive mode |
 | `run/db/` | `db_migrate.py` | Read `schema_version`, list pending `sql/migrations/M<N>_*.sql` files in numerical order, apply each in a transaction with its `schema_version` row, and print a summary |
-| `run/api/` | `api_check_connection.py` | Call API health/ping or base URL from `config.ini` / `.env`; log `[i] Соединение с API установлено` or `[!]` and `exit(1)` |
+| `run/api/` | `api_check_connection.py` | Call API health/ping or base URL from `config.ini` / `.env`; log `[i] API connection established` or `[!]` and `exit(1)` |
 | `run/api/` | `api_test_requests.py` | Send configured test requests and log HTTP method, URL, status code, and response excerpt |
 | `run/ai/` | `ai_ollama_check.py` | Verify Ollama API reachability and send a test prompt; log prompt, model response, and status or `[!]` and `exit(1)` |
 | `run/ai/` | `ai_ollama_pull_models.py` | Pull all models listed in `[ollama] model` (`config.ini`) and run a test prompt against each |
