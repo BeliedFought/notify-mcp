@@ -10,7 +10,7 @@ This file contains instructions for AI agents working with this project.
 - `@doc/standards/_index_standards.md` - standards package index (registry, routing map, package version); read it first
 - `@doc/skills/_index_skills_repo.md` - repository skills index
 - `@doc/specs/_index_specs.md` - specifications index
-- `data/memory/memory.md`, `data/memory/decisions.md`, `data/memory/env.md` - agent memory minimum when `data/memory/` exists; update it after significant decisions
+- `data/memory/memory.md`, `data/memory/decisions.md`, `data/memory/env.md` - agent memory minimum when `data/memory/` exists and the project override does not define another memory model; update it after significant decisions
 - `data/memory/ledger-YYYYMMDD.md` (the newest) - the session handoff when ledgers exist; a user request to update the ledger means the session compact: update the ledger, then commit and push (canon - `doc/standards/memory_standards.md`, 04.03 and 05)
 - `data/registries/debts.md` - the project debt registry when the repository keeps one; read active rows (open, triaged, in-work, blocked) before work, write only through the debt CLI (canon - `doc/standards/debt_standards.md`)
 - Ignore `.backup/`, `.trash/`, `.arch/`, `.opencode/` unless the user explicitly asks
