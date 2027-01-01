@@ -614,5 +614,86 @@ class SubprocessTest(McpTestBase):
         self.assertEqual(responses[3]["result"], {})
 
 
+class ConnectionCheckTest(unittest.TestCase):
+    def test_verify_connection_succeeds_against_own_server(self):
+        with tempfile.TemporaryDirectory() as tmp_name:
+            tmp = Path(tmp_name)
+            env = {
+                "NOTIFY_MCP_CONFIG_DIR": str(tmp / "config"),
+                "NOTIFY_MCP_STATE_DIR": str(tmp / "state"),
+                "NOTIFY_MCP_DATA_DIR": str(tmp / "data"),
+                "HOME": str(tmp / "home"),
+                "USERPROFILE": str(tmp / "home"),
+                "APPDATA": str(tmp / "appdata"),
+            }
+            with mock.patch.dict(os.environ, env, clear=True):
+                payload = mcp_server.verify_connection()
+        self.assertTrue(payload["ok"])
+        self.assertEqual(payload["protocol_version"], mcp_server.PROTOCOL_VERSION)
+        self.assertEqual(payload["server"]["name"], "notify-mcp")
+        self.assertEqual(payload["tools"], list(mcp_server._TOOL_NAMES))
+
+    def test_verify_connection_rejects_wrong_protocol_and_missing_tools(self):
+        wrong_protocol = [
+            sys.executable,
+            "-c",
+            (
+                "import json;"
+                "print(json.dumps({'jsonrpc': '2.0', 'id': 1, 'result': "
+                "{'protocolVersion': '1999-01-01', 'serverInfo': {'name': 'notify-mcp'}}}));"
+                "print(json.dumps({'jsonrpc': '2.0', 'id': 2, 'result': {'tools': []}}))"
+            ),
+        ]
+        payload = mcp_server.verify_connection(command=wrong_protocol)
+        self.assertFalse(payload["ok"])
+        self.assertIn("protocol version", payload["error"])
+
+        missing_tools = [
+            sys.executable,
+            "-c",
+            (
+                "import json;"
+                "print(json.dumps({'jsonrpc': '2.0', 'id': 1, 'result': "
+                "{'protocolVersion': '2024-11-05', 'serverInfo': {'name': 'notify-mcp'}}}));"
+                "print(json.dumps({'jsonrpc': '2.0', 'id': 2, 'result': {'tools': []}}))"
+            ),
+        ]
+        payload = mcp_server.verify_connection(command=missing_tools)
+        self.assertFalse(payload["ok"])
+        self.assertIn("tool names", payload["error"])
+
+    def test_verify_connection_rejects_malformed_output_and_nonzero_exit(self):
+        malformed = [sys.executable, "-c", "print('not-json')"]
+        payload = mcp_server.verify_connection(command=malformed)
+        self.assertFalse(payload["ok"])
+        self.assertIn("malformed response", payload["error"])
+
+        crashing = [
+            sys.executable,
+            "-c",
+            "import sys; sys.stderr.write('boom\\n'); sys.exit(3)",
+        ]
+        payload = mcp_server.verify_connection(command=crashing)
+        self.assertFalse(payload["ok"])
+        self.assertIn("exited with code 3", payload["error"])
+        self.assertIn("boom", payload["error"])
+
+    def test_verify_connection_rejects_response_to_notification(self):
+        rogue = [
+            sys.executable,
+            "-c",
+            (
+                "import json;"
+                "print(json.dumps({'jsonrpc': '2.0', 'id': 1, 'result': "
+                "{'protocolVersion': '2024-11-05', 'serverInfo': {'name': 'notify-mcp'}}}));"
+                "print(json.dumps({'jsonrpc': '2.0', 'result': {}}));"
+                "print(json.dumps({'jsonrpc': '2.0', 'id': 2, 'result': {'tools': []}}))"
+            ),
+        ]
+        payload = mcp_server.verify_connection(command=rogue)
+        self.assertFalse(payload["ok"])
+        self.assertIn("notification", payload["error"])
+
+
 if __name__ == "__main__":
     unittest.main()

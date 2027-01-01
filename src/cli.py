@@ -143,6 +143,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("init", help="create config, state and address-book layout")
     sub.add_parser("validate", help="validate config and address book")
+    sub.add_parser("check", help="verify MCP stdio handshake and tools/list")
     sub.add_parser("list-channels", help="print configured channel status as JSON")
     sub.add_parser("list-directory", help="print address book summaries as JSON")
 
@@ -226,6 +227,12 @@ def _cmd_validate() -> int:
     payload = {"ok": not errors, "errors": errors}
     _print_json(payload)
     return 0 if not errors else 1
+
+
+def _cmd_check() -> int:
+    payload = mcp_server.verify_connection()
+    _print_json(payload)
+    return 0 if payload.get("ok") else 1
 
 
 def _cmd_list_channels() -> int:
@@ -417,6 +424,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "validate":
         return _cmd_validate()
+    if args.command == "check":
+        return _cmd_check()
     if args.command == "list-channels":
         return _cmd_list_channels()
     if args.command == "list-directory":

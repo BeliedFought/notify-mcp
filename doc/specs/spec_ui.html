@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<title>Спецификация UI: notify-mcp</title>
+<style>
+:root {
+  --bg:#1e1e1e; --fg:#d4d4d4; --dim:#808080; --title:#4ec9b0; --key:#dcdcaa;
+  --cmd:#6a9955; --text:#d4d4d4; --prompt:#dcdcaa; --svc:#ce9178; --border:#333; --err:#f44747;
+}
+*{box-sizing:border-box}
+body{margin:0;padding:24px;background:#111;color:#ccc;font-family:system-ui,sans-serif;line-height:1.4}
+h1{font-size:1.4rem;margin:0 0 8px;color:#eee}
+h2{font-size:1.1rem;margin:36px 0 8px;padding-top:12px;border-top:1px solid #2a2a2a;color:#ddd}
+h2:first-of-type{border-top:none;padding-top:0}
+h3{font-size:.95rem;margin:16px 0 8px;color:#bbb}
+p.note,p.meta{color:#888;margin:0 0 16px;max-width:1100px}
+.spec-footer{margin-top:32px}
+.toc{max-width:1100px;margin-bottom:20px;padding:12px 16px;background:#181818;border:1px solid var(--border);border-radius:8px;font-size:.9rem}
+.toc a{color:#9cdcfe;text-decoration:none}
+.toc ul{margin:6px 0 0;padding-left:1.2em;columns:2;column-gap:24px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(480px,1fr));gap:14px}
+.card{background:#181818;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.card.wide{grid-column:1/-1}
+.card header{padding:8px 12px;border-bottom:1px solid var(--border);font-size:.85rem;color:#aaa}
+.term{background:var(--bg);color:var(--fg);padding:14px 16px;overflow-x:auto}
+.menu,.body{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;line-height:1.45;white-space:pre}
+.menu{margin:0}
+.body{margin:0 0 10px}
+pre.log,pre.nav-map,pre.fill{margin:0;padding:14px 16px;background:var(--bg);border:1px solid var(--border);border-radius:8px;font-family:ui-monospace,Consolas,monospace;font-size:12.5px;line-height:1.45;white-space:pre;color:var(--fg);overflow-x:auto;max-width:1100px}
+pre.log{color:#d4d4d4}
+.c-breadcrumb{color:var(--title);font-weight:bold}.c-nav{color:var(--title)}.c-title{color:var(--title)}.c-key{color:var(--key);font-weight:bold}.c-cmd{color:var(--cmd);font-weight:bold}.c-text{color:var(--text)}.c-prompt{color:var(--prompt);font-weight:bold}.c-svc{color:var(--svc)}.c-dim{color:var(--dim)}.c-err{color:var(--err)}.c-ok{color:var(--title)}
+code{color:#ce9178}
+.tag{display:inline-block;font-size:.75rem;padding:1px 6px;border-radius:4px;background:#2a2a2a;color:#aaa;margin-left:6px}
+.method{max-width:900px;margin:0 0 24px;line-height:1.55;color:#ccc;font-size:.92rem}
+.method p{margin:0 0 12px}
+.method ol,.method ul{margin:0 0 14px;padding-left:1.4em}
+.method li{margin:0 0 6px}
+.method h3{margin:20px 0 8px;color:#bbb;font-size:1rem;border:none;padding:0}
+.agent{max-width:1100px;padding:14px 16px;background:#1a2220;border:1px solid #2a4a3a;border-radius:8px;margin:0 0 24px;font-size:.92rem;color:#c8d8d0}
+.agent h3{margin:0 0 8px;color:#9cdcfe;font-size:1rem}
+.agent ol{margin:0;padding-left:1.4em}
+.agent li{margin:0 0 6px}
+</style></head><body>
+<h1>Спецификация UI: notify-mcp</h1>
+<p class="meta">Версия макета: 1.0.0. Репозиторий: <code>notify-mcp</code>.</p>
+<p class="note">Пользовательский вывод notify-mcp - batch CLI без меню: JSON в stdout UTF-8, строка версии для <code>version</code> и JSON-RPC 2.0 по stdio для <code>mcp</code>. Интерактивное меню, rich-кадры, цветной TTY-вывод и прогресс-бар не используются. Приоритет: (1) <code>doc/standards/console_ui_standards.md</code>, (2) раздел 06 «Методика проекта» ниже, (3) код (<code>src/cli.py</code>, <code>src/mcp_server.py</code>). Примеры иллюстративны, доменные строки берите из кода.</p>
+
+<nav class="toc"><strong>Содержание</strong>
+<ul>
+<li><a href="#agent-howto">01. Как читать макет</a></li>
+<li><a href="#nav-map">02. Карта точек вывода</a></li>
+<li><a href="#palette">03. Палитра ролей</a></li>
+<li><a href="#console">04. Кадры консоли (JSON)</a></li>
+<li><a href="#log">05. Журнал событий</a></li>
+<li><a href="#methodology">06. Методика проекта</a></li>
+</ul></nav>
+
+<!-- ========== 01 AGENT HOWTO ========== -->
+<div class="agent" id="agent-howto">
+<h3>01. Как читать макет</h3>
+<ol>
+<li>Нормативный контракт кадра, клавиш и ролей - <code>doc/standards/console_ui_standards.md</code>; этот файл фиксирует проектную карту, форматы вывода и методику.</li>
+<li>В <code>notify-mcp</code> нет меню и rich-режима: пользовательский вывод - JSON-объекты <code>src/cli.py</code> и построчный JSON-RPC 2.0 сервера <code>src/mcp_server.py</code>. Разделы 02-06 описывают фактические точки вывода, роли и методику.</li>
+<li>При любом изменении команд, JSON-полей, карты вывода или методики обновите этот файл и версию макета в том же изменении.</li>
+</ol>
+</div>
+
+<!-- ========== 02 NAV MAP ========== -->
+<h2 id="nav-map">02. Карта точек вывода</h2>
+<p class="note">Режим вывода один: <code>plain</code> (stdout, UTF-8, без ANSI). Меню, rich, GUI и прогресс отсутствуют.</p>
+<pre class="nav-map">notify-mcp (main.py -> src/cli.py; установленный лаунчер notify-mcp)
+├── init                 → JSON: каталоги конфигурации, состояния и адресной книги
+├── validate             → JSON: {"ok", "errors"} конфигурации и адресной книги
+├── check                → JSON: {"ok", "protocol_version", "server", "tools"} рукопожатия MCP
+├── list-channels        → JSON: {"channels": [...]}
+├── list-directory       → JSON: {"recipients", "targets", "lists"}
+├── send --to ID         → JSON: {"ok", "results", "attachments"}
+├── broadcast preview    → JSON: предпросмотр рассылки и broadcast_id
+├── broadcast send ID    → JSON: результаты доставки сохраненного предпросмотра
+├── secret --set|--status|--clear → JSON: статус файла секрета без значения
+├── setup                → JSON: итог интерактивного мастера каналов и секретов
+├── update [--check|--auto] → JSON: статус обновления
+├── version              → строка версии: notify-mcp X.Y.Z (dev | sha <sha>)
+└── mcp                  → stdio JSON-RPC 2.0, по одному JSON-объекту на строку</pre>
+<p class="note">Коды возврата: 0 - успех, 1 - ошибка операции или доставки, 2 - ошибка аргументов, конфигурации или мастера. Диагностика argparse и <code>setup</code>/<code>secret</code> может печатать JSON <code>{"ok": false, "error": ...}</code>; <code>validate</code> возвращает <code>{"ok": false, "errors": [...]}</code>.</p>
+
+<!-- ========== 03 PALETTE ========== -->
+<h2 id="palette">03. Палитра ролей</h2>
+<p class="note">Проект работает в режиме <code>plain</code>: цвета, ANSI-роли и hex не применяются. Имена ролей канона сохранены; ниже - их фактическое представление в JSON и кодах возврата.</p>
+<pre class="fill">заголовок       поле "server.name" / "type" / имя команды в JSON
+навигация       не применяется (меню нет)
+секция/title    ключи верхнего уровня JSON: "channels", "results", "tools"
+ключ-цифра      числовые поля: "destinations", "addresses", "members", "targets"
+ключ-служба     имена каналов и идентификаторы: "mail-01", "telegram-01", "broadcast_id"
+текст пункта    поля "name", "detail", "error", "problem"
+команда         подкоманда CLI в строке версии и --help
+prompt          интерактивный ввод мастера setup и подтверждение secret --clear
+статус успех    "ok": true, "status": "ok", "configured": true
+статус нейтраль "status": "skipped", "configured": false, код 0
+статус ошибка   "ok": false, "error": "...", "isError": true, код 1 или 2</pre>
+
+<!-- ========== 04 CONSOLE ========== -->
+<h2 id="console">04. Кадры консоли (JSON)</h2>
+<p class="note">Каждый кадр - фактический JSON-ответ команды. Форматирование: <code>json.dumps(..., indent=2, ensure_ascii=False)</code> и завершающий перевод строки; ошибки <code>validate</code> перечисляют строки в массиве <code>errors</code>.</p>
+<div class="grid">
+<article class="card wide"><header>notify-mcp validate <span class="tag">plain JSON</span></header><div class="term"><div class="body">{
+  "ok": true,
+  "errors": []
+}</div></div></article>
+
+<article class="card wide"><header>notify-mcp check <span class="tag">plain JSON</span></header><div class="term"><div class="body">{
+  "ok": true,
+  "protocol_version": "2024-11-05",
+  "server": {
+    "name": "notify-mcp",
+    "version": "0.1.0"
+  },
+  "tools": [
+    "list_channels",
+    "list_directory",
+    "send",
+    "preview_broadcast",
+    "send_broadcast"
+  ]
+}</div></div></article>
+
+<article class="card wide"><header>notify-mcp check (ошибка) <span class="tag">plain JSON</span> <span class="tag">exit 1</span></header><div class="term"><div class="body">{
+  "ok": false,
+  "error": "MCP server exited with code 3: boom"
+}</div></div></article>
+
+<article class="card wide"><header>notify-mcp send --to owner (ошибка идентификатора) <span class="tag">plain JSON</span> <span class="tag">exit 1</span></header><div class="term"><div class="body">{
+  "ok": false,
+  "error": "unknown recipient or target id: missing; available ids: owner"
+}</div></div></article>
+
+<article class="card wide"><header>notify-mcp list-channels <span class="tag">plain JSON</span></header><div class="term"><div class="body">{
+  "channels": [
+    {
+      "name": "mail-01",
+      "type": "mail",
+      "configured": true,
+      "problem": null,
+      "capabilities": {
+        "subject": true,
+        "attachments": true,
+        "formatting": "plain,markdown,html",
+        "url": false
+      },
+      "limits": {
+        "max_file_bytes": 26214400,
+        "max_total_bytes": 26214400
+      }
+    }
+  ]
+}</div></div></article>
+
+<article class="card wide"><header>notify-mcp version <span class="tag">plain</span></header><div class="term"><div class="body">notify-mcp 0.1.0 (dev)
+notify-mcp 0.1.0 (sha 0123456789abcdef0123456789abcdef01234567)</div></div></article>
+
+<article class="card wide"><header>MCP stdio: initialize, notifications/initialized, tools/list <span class="tag">stdin -> stdout</span></header><div class="term"><div class="body">{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"notify-mcp-check","version":"0.1.0"}}}
+{"jsonrpc":"2.0","method":"notifications/initialized"}
+{"jsonrpc":"2.0","id":2,"method":"tools/list"}
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2024-11-05","capabilities":{"tools":{"listChanged":false}},"serverInfo":{"name":"notify-mcp","version":"0.1.0"}}}
+{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"list_channels","description":"...","inputSchema":{"type":"object","properties":{},"additionalProperties":false}}]}}</div></div></article>
+</div>
+
+<!-- ========== 05 LOG ========== -->
+<h2 id="log">05. Журнал событий</h2>
+<p class="note">Плоского лог-файла с ANSI/clear у проекта нет. События отправки, рассылки и обновления пишутся append-only в JSONL <code>STATE_DIR/events.jsonl</code> (права 0600, UTF-8, одна строка JSON на событие, поля отсортированы, ключ <code>ts</code> - UTC ISO-8601 с суффиксом <code>Z</code>). Секреты и содержимое файлов в журнал не попадают.</p>
+<pre class="log">{"attachments":[],"channel":"mail-01","destination":"owner@example.org","entity":"recipient","id":"owner","message_ids":["&lt;msg-1@example.org&gt;"],"status":"ok","to":"owner","ts":"2026-12-19T21:00:00.123456Z","type":"send_destination"}
+{"attachments":[],"destinations":1,"ok":true,"status_counts":{"ok":1},"to":"owner","ts":"2026-12-19T21:00:00.234567Z","type":"send_summary"}
+{"attachments":[],"broadcast_id":"0123456789abcdef","destinations":2,"list_id":"clients","ok":true,"status_counts":{"ok":2},"ts":"2026-12-19T21:01:00.000000Z","type":"broadcast_summary"}
+{"installed":"0123456789abcdef0123456789abcdef01234567","remote":"89abcdef0123456789abcdef0123456789abcdef","status":"current","ts":"2026-12-19T21:02:00.000000Z","type":"update"}</pre>
+
+<!-- ========== 06 METHODOLOGY ========== -->
+<h2 id="methodology">06. Методика проекта</h2>
+<div class="method">
+<p>Универсальные правила кадра, клавиш, ролей, таблиц и двух каналов - в <code>doc/standards/console_ui_standards.md</code>. Ниже только проектные слоты <code>notify-mcp</code>.</p>
+
+<h3>06.01. Источник истины рантайма</h3>
+<ul>
+<li>CLI и JSON-вывод: <code>main.py</code>, <code>src/cli.py</code>; сервис и результаты доставки - <code>src/service.py</code>; каналы - <code>src/channels/</code>.</li>
+<li>MCP stdio и проверка подключения: <code>src/mcp_server.py</code> (константы <code>PROTOCOL_VERSION</code>, <code>SERVER_NAME</code>, <code>_TOOL_NAMES</code>); журнал - <code>src/journal.py</code>.</li>
+<li>Приоритет: методика пакета + раздел 06 этого файла + код выше примеров раздела 04.</li>
+</ul>
+
+<h3>06.02. Контракт после действий</h3>
+<ul>
+<li>Меню нет; после каждой команды процесс завершается с JSON или строкой версии. Интерактивен только <code>setup</code> (диалог в терминале) и подтверждение <code>secret --clear</code> без <code>--yes</code>; их итог также печатается JSON в stdout.</li>
+<li><code>mcp</code> читает строки stdin до EOF и пишет по ответу на строку; уведомления без <code>id</code> ответа не получают.</li>
+</ul>
+
+<h3>06.03. Условные пункты меню</h3>
+<ul>
+<li>Нет меню; подкоманды фиксированы парсером <code>argparse</code> в <code>src/cli.py</code>. Флаги <code>--channel</code>, <code>--var</code>, <code>--attach</code> повторяемые.</li>
+</ul>
+
+<h3>06.04. Статусы, единицы, хардкоды</h3>
+<ul>
+<li>Статусы доставки: <code>ok</code>, <code>failed</code>, <code>skipped</code>; <code>ok: true</code> только если все направления в <code>ok</code> или <code>skipped</code>. Наличие канала: <code>configured</code> и <code>problem</code>.</li>
+<li>Единицы лимитов вложений - байты (<code>max_file_bytes</code>, <code>max_total_bytes</code>); формат содержимого - <code>plain</code>, <code>markdown</code>, <code>html</code>.</li>
+<li>Пользовательские строки CLI и сообщения об ошибках - английские; README - русский (человеческий контур).</li>
+<li>Секреты не выводятся: ошибки проходят через <code>sanitize_text</code>, значения секретов в JSON и журнал не попадают.</li>
+</ul>
+
+<h3>06.05. Временные исключения цифр</h3>
+<ul>
+<li>Меню и таблиц с клавишами-цифрами нет; исключений нет.</li>
+</ul>
+
+<h3>06.06. Batch / non-menu CLI</h3>
+<ul>
+<li>Все команды - batch CLI в режиме <code>plain</code>; rich и прогресс не рисуются. Баннер и таблицы отсутствуют, результат - один JSON-объект или строка версии.</li>
+<li><code>send</code>: JSON <code>{"ok", "results": [{"channel", "destination", "status", "detail", "message_ids"}], "attachments"}</code>. <code>broadcast preview</code> сохраняет предпросмотр в <code>STATE_DIR/previews/&lt;broadcast_id&gt;.json</code>; <code>broadcast send &lt;id&gt;</code> повторно отправляет только неуспешные направления.</li>
+<li><code>check</code> запускает <code>main.py mcp</code> дочерним процессом и проверяет <code>initialize</code>, <code>notifications/initialized</code>, <code>tools/list</code>; внешняя сеть не используется. При ошибке JSON <code>{"ok": false, "error": "..."}</code> и код 1.</li>
+<li><code>update --check</code> сравнивает установленный и удаленный SHA и печатает <code>installed</code>, <code>remote</code>, <code>update_available</code>; <code>update</code> без флага запускает обновление, <code>--auto</code> учитывает интервал и отключение.</li>
+</ul>
+
+<h3>06.07. Синхронизация</h3>
+<ul>
+<li>При изменении команд, JSON-полей, карты вывода или методики обновляйте разделы 02, 04, 05, 06 и версию макета в одном изменении.</li>
+<li>При расхождении README и раздела 02 побеждает этот файл; при расхождении с кодом - код и раздел 06.</li>
+</ul>
+</div>
+
+<p class="note spec-footer">Файл: <code>/home/u1/Dev/Scripts/notify-mcp/doc/specs/spec_ui.html</code>. Открыть: <code>xdg-open /home/u1/Dev/Scripts/notify-mcp/doc/specs/spec_ui.html</code> или <code>file:///home/u1/Dev/Scripts/notify-mcp/doc/specs/spec_ui.html</code></p>
+</body></html>

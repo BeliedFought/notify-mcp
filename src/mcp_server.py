@@ -5,7 +5,9 @@ from __future__ import annotations
 import copy
 import json
 import re
+import subprocess
 import sys
+from pathlib import Path
 from typing import Any, Callable
 
 from . import __version__, service
@@ -401,6 +403,120 @@ def _parse_line(line: Any) -> tuple[Any, str | None]:
 
 def _binary_stream(stream: Any) -> Any:
     return getattr(stream, "buffer", stream)
+
+
+def verify_connection(
+    command: list[str] | None = None, timeout: float = 30.0
+) -> dict[str, Any]:
+    """Connect to the stdio server and verify initialize, initialized and tools/list."""
+    root = Path(__file__).resolve().parents[1]
+    argv = list(command) if command is not None else [sys.executable, str(root / "main.py"), "mcp"]
+    lines = [
+        json.dumps(
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": PROTOCOL_VERSION,
+                    "capabilities": {},
+                    "clientInfo": {"name": "notify-mcp-check", "version": __version__},
+                },
+            },
+            ensure_ascii=False,
+        ),
+        json.dumps(
+            {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            ensure_ascii=False,
+        ),
+        json.dumps(
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+            ensure_ascii=False,
+        ),
+    ]
+    payload = "\n".join(lines) + "\n"
+    try:
+        completed = subprocess.run(
+            argv,
+            input=payload,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+            cwd=str(root),
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return {
+            "ok": False,
+            "error": f"MCP connection check timed out after {timeout:g} seconds",
+        }
+    except OSError as exc:
+        return {
+            "ok": False,
+            "error": sanitize_text(f"cannot start MCP server: {type(exc).__name__}: {exc}"),
+        }
+    if completed.returncode != 0:
+        detail = (completed.stderr or "").strip().splitlines()
+        message = detail[-1] if detail else f"exit code {completed.returncode}"
+        return {
+            "ok": False,
+            "error": sanitize_text(
+                f"MCP server exited with code {completed.returncode}: {message}"
+            ),
+        }
+    responses: dict[Any, dict[str, Any]] = {}
+    order: list[Any] = []
+    for raw_line in completed.stdout.splitlines():
+        if not raw_line.strip():
+            continue
+        try:
+            message = json.loads(raw_line)
+        except json.JSONDecodeError:
+            return {"ok": False, "error": "MCP server returned a malformed response"}
+        if not isinstance(message, dict) or "id" not in message:
+            return {"ok": False, "error": "MCP server returned a response to a notification"}
+        response_id = message.get("id")
+        if response_id in responses:
+            return {
+                "ok": False,
+                "error": f"MCP server returned duplicate response id {response_id!r}",
+            }
+        responses[response_id] = message
+        order.append(response_id)
+    if order != [1, 2]:
+        return {
+            "ok": False,
+            "error": "MCP server did not answer initialize and tools/list in order",
+        }
+    init = responses[1]
+    if "error" in init:
+        return {"ok": False, "error": "initialize returned an error response"}
+    init_result = init.get("result")
+    if not isinstance(init_result, dict):
+        return {"ok": False, "error": "initialize returned no result object"}
+    if init_result.get("protocolVersion") != PROTOCOL_VERSION:
+        return {"ok": False, "error": "initialize returned an unexpected protocol version"}
+    server_info = init_result.get("serverInfo")
+    if not isinstance(server_info, dict) or server_info.get("name") != SERVER_NAME:
+        return {"ok": False, "error": "initialize returned an unexpected server name"}
+    tools_response = responses[2]
+    if "error" in tools_response:
+        return {"ok": False, "error": "tools/list returned an error response"}
+    tools_result = tools_response.get("result")
+    tools = tools_result.get("tools") if isinstance(tools_result, dict) else None
+    if not isinstance(tools, list):
+        return {"ok": False, "error": "tools/list returned no tools array"}
+    names = [tool.get("name") for tool in tools if isinstance(tool, dict)]
+    if names != list(_TOOL_NAMES):
+        return {"ok": False, "error": "tools/list returned unexpected tool names"}
+    return {
+        "ok": True,
+        "protocol_version": PROTOCOL_VERSION,
+        "server": {"name": SERVER_NAME, "version": server_info.get("version")},
+        "tools": names,
+    }
 
 
 def serve(stdin=None, stdout=None, stderr=None) -> int:

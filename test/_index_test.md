@@ -1,4 +1,4 @@
-# Test Index. Version 1.0.0
+# Test Index
 
 Entry point to `test/` in `notify-mcp`. The tests are offline unit suites with temporary directories and isolated environment variables; they use the standard library `unittest` classes and run under pytest in CI and locally.
 
@@ -19,12 +19,12 @@ Tagging this file or changing code in a covered area means: pick the suites from
 | `core/test_attachments.py` | Attachment path, root, size and SHA-256 validation | Changes to `src/attachments.py`, channel attachment handling |
 | `core/test_broadcast.py` | Broadcast preview, idempotency, partial retry and state files | Changes to `src/service.py` broadcast paths, `src/journal.py` |
 | `core/test_channel_contract.py` | Channel registry, capabilities and adapter contract | Changes to `src/channels/`, channel contract |
-| `core/test_cli.py` | CLI parser, commands, JSON output and errors | Changes to `src/cli.py`, `main.py` |
+| `core/test_cli.py` | CLI parser, commands, MCP connection check, JSON output and errors | Changes to `src/cli.py`, `main.py` |
 | `core/test_cli_init.py` | `init` layout/config creation and version output | Changes to `src/cli.py`, `src/config.py`, `src/paths.py` |
 | `core/test_directory.py` | Address book parsing, validation and cross-references | Changes to `src/directory.py`, address-book schema |
 | `core/test_journal.py` | JSONL event journal append and read | Changes to `src/journal.py` |
 | `core/test_formatting.py` | Plain, Markdown and HTML rendering for channel content | Changes to `src/formatting.py`, mail HTML multipart output |
-| `core/test_mcp_server.py` | MCP stdio JSON-RPC handshake, tools, schemas, errors and UTF-8 | Changes to `src/mcp_server.py`, tool contract |
+| `core/test_mcp_server.py` | MCP stdio JSON-RPC handshake, connection check, tools, schemas, errors and UTF-8 | Changes to `src/mcp_server.py`, tool contract |
 | `core/test_paths_config.py` | Variant C paths, `config.ini` parsing, legacy JSON fallback and secret resolution | Changes to `src/paths.py`, `src/config.py`, secret handling |
 | `core/test_secret_setup.py` | Numbered channel schema, counters, secret provisioning CLI/API and setup wizard | Changes to `src/config.py`, `src/secret_store.py`, `src/setup_wizard.py` |
 | `core/test_service_send.py` | Direct send routing, channel selection, templates and validation | Changes to `src/service.py` send paths |

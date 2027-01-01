@@ -302,10 +302,11 @@ Firefox должен быть закрыт во время записи в пр�
 
 ## CLI
 
-Команда `notify-mcp --help` выводит список команд, а `notify-mcp <команда> --help` - параметры конкретной команды. Команды `init`, `validate`, `list-channels`, `list-directory`, `send`, `broadcast preview`, `broadcast send` и `update` печатают JSON; команда `version` печатает строку версии, а `mcp` обслуживает JSON-RPC 2.0 по stdio. Команды возвращают 0 при успехе, 1 при ошибке или неуспешной доставке, 2 при ошибке аргументов.
+Команда `notify-mcp --help` выводит список команд, а `notify-mcp <команда> --help` - параметры конкретной команды. Команды `init`, `validate`, `check`, `list-channels`, `list-directory`, `send`, `broadcast preview`, `broadcast send` и `update` печатают JSON; команда `version` печатает строку версии, а `mcp` обслуживает JSON-RPC 2.0 по stdio. Команды возвращают 0 при успехе, 1 при ошибке или неуспешной доставке, 2 при ошибке аргументов.
 
 - `init` - создать каталоги конфигурации, состояния и адресной книги, записать `config/config.ini` и `config/config.ini.example` при отсутствии.
 - `validate` - проверить конфигурацию и адресную книгу.
+- `check` - проверить подключение MCP: запустить stdio-сервер, выполнить рукопожатие `initialize`, `notifications/initialized` и `tools/list`, проверить версию протокола, имя сервера и список инструментов; печатает JSON `ok`, `protocol_version`, `server` и `tools`.
 - `list-channels` - показать каналы, их настроенность, возможности и лимиты.
 - `list-directory` - показать получателей, цели и списки без сырых адресов.
 - `send --to <id>` - отправить сообщение получателю или цели по идентификатору.
@@ -318,6 +319,7 @@ Firefox должен быть закрыт во время записи в пр�
 Примеры:
 
 ```bash
+notify-mcp check
 notify-mcp list-channels
 notify-mcp list-directory
 notify-mcp send --to owner --text "Сборка готова" --subject "Статус" --attach /home/user/report.pdf
@@ -334,6 +336,8 @@ notify-mcp version
 ## MCP
 
 Сервер запускается командой `notify-mcp mcp` и общается по stdio сообщениями JSON-RPC 2.0, по одному объекту на строку. Поддерживаются методы `initialize`, `notifications/initialized`, `ping`, `tools/list` и `tools/call`. Сервер отвечает на `initialize` и `tools/list` при отсутствующей или пустой конфигурации и пустой адресной книге.
+
+Проверка подключения `notify-mcp check` запускает `notify-mcp mcp` отдельным процессом и проверяет реальное рукопожатие stdio: ответ `initialize` с версией протокола и именем сервера, отсутствие ответа на `notifications/initialized` и непустой `tools/list` с ожидаемым списком инструментов. Проверка не обращается к внешней сети и не зависит от настроенных каналов; при успехе печатает JSON с `ok: true` и завершается кодом 0, при ошибке - JSON с `ok: false` и `error` и кодом 1.
 
 Пример регистрации в OpenCode:
 

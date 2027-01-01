@@ -62,7 +62,7 @@ Sources: `README.md`, `pyproject.toml`, `.github/workflows/tests.yml`; the repos
 - Check bootstrap syntax on POSIX: `bash -n run/deploy/bootstrap.sh`
 - Install from a checkout on Linux: `bash run/deploy/bootstrap.sh`; on Windows: `powershell -ExecutionPolicy Bypass -File .\run\deploy\bootstrap.ps1`
 - Local installer invocation: `python3 run/deploy/install.py --source <repo-root> --sha <commit-sha>`
-- Installed CLI: `notify-mcp init|setup|secret|validate|list-channels|list-directory|send|broadcast|mcp|update|version`; update check `notify-mcp update --check`; MCP client command is `<launcher> mcp`
+- Installed CLI: `notify-mcp init|setup|secret|validate|check|list-channels|list-directory|send|broadcast|mcp|update|version`; update check `notify-mcp update --check`; MCP connection check `notify-mcp check`; MCP client command is `<launcher> mcp`
 - Activate pre-commit after cloning (before the first commit, on every machine): `git config core.hooksPath .githooks`
 - Sync `doc/standards/` and `.githooks/pre-commit` only from the `project-standards` hub with `hub-sync-standards`; never edit `doc/standards/` here
 <!-- END generated-commands -->
@@ -75,6 +75,7 @@ Sources: `README.md`, `pyproject.toml`, `.github/workflows/tests.yml`; the repos
 - Packaged agent skill source is `src/data/skills/notify-mcp/SKILL.md`; the installer materializes `~/.agents/skills/notify-mcp/` and records a per-file manifest in `STATE_DIR/state.json`. Updates preserve user-modified files and report conflicts; uninstall removes only unchanged package-owned files.
 - Installed layout: immutable `DATA_DIR/versions/<sha>/` with flat `src/` and per-version `venv/`; atomic `DATA_DIR/current` pointer; `STATE_DIR/state.json` in the platform state root; stable launchers `~/.local/bin/notify-mcp` (Linux) and `%USERPROFILE%\.local\bin\notify-mcp.cmd` (Windows, ASCII wrapper calling a recorded Python interpreter).
 - `run/deploy/bootstrap.sh` and `run/deploy/bootstrap.ps1` are thin fetch scripts; `run/deploy/install.py` copies the version tree, creates its environment, installs the skill and registers the client entry. Tests live in `test/<domain>/`; `test/_index_test.md` is the routing index.
+- Change requests live in `doc/change_requests/`; `doc/change_requests/_index_change_requests.md` is the manual routing index of incoming CRs.
 - `cfg-opencode` in `arch-desktop-setup` owns the mandatory `mcp-notify` item and expects the launcher path, `STATE_DIR/state.json` (`source_commit`), skill path and `run/deploy/bootstrap.*` URLs above.
 
 ### Specifics

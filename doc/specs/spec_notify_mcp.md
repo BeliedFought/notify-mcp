@@ -28,6 +28,7 @@ Standalone local MCP server and CLI for notifications and broadcasts through Tel
 ## Verification
 
 - `python3 -m unittest discover -s test -v` (pytest also collects `test/<domain>/` in CI on Linux and Windows Python 3.11 and 3.13).
+- MCP connection check: `notify-mcp check` starts the stdio server as a child process (`main.py mcp`), sends `initialize`, `notifications/initialized` and `tools/list`, and validates the echoed protocol version, server name, absence of a notification response and the expected tool names. It prints JSON (`ok`, `protocol_version`, `server`, `tools` on success; `ok: false` and `error` on failure) and exits 0 or 1 without external network access; offline tests cover success, wrong protocol, missing tools, malformed output, nonzero exit and a response to a notification.
 - Bootstrap syntax: `bash -n run/deploy/bootstrap.sh`.
 - Hub gate: `.githooks/pre-commit` (activated with `git config core.hooksPath .githooks`) and `doc/standards/` synced read-only from the hub.
 - `cfg-opencode` integration tests: `python3 -m unittest discover -s data/skills/cfg-opencode/tests -v` in `arch-desktop-setup`.

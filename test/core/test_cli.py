@@ -95,6 +95,7 @@ class CliParserTest(unittest.TestCase):
 
     def test_other_commands_parse(self):
         self.assertEqual(self.parser.parse_args(["validate"]).command, "validate")
+        self.assertEqual(self.parser.parse_args(["check"]).command, "check")
         self.assertEqual(
             self.parser.parse_args(["list-channels"]).command, "list-channels"
         )
@@ -179,6 +180,33 @@ class CliCommandTest(unittest.TestCase):
         self.assertIn("cannot read", joined)
         self.assertIn("owner.json", joined)
         self.assertIn("must not be empty", joined)
+
+    def test_check_verifies_mcp_handshake_and_tools(self):
+        rc, out, _ = self.run_cli(["check"])
+        self.assertEqual(rc, 0)
+        payload = json.loads(out)
+        self.assertTrue(payload["ok"])
+        self.assertEqual(payload["protocol_version"], mcp_server.PROTOCOL_VERSION)
+        self.assertEqual(payload["server"]["name"], "notify-mcp")
+        self.assertEqual(
+            payload["tools"],
+            [
+                "list_channels",
+                "list_directory",
+                "send",
+                "preview_broadcast",
+                "send_broadcast",
+            ],
+        )
+
+    def test_check_failure_returns_json_and_exit_1(self):
+        failure = {"ok": False, "error": "initialize returned an error response"}
+        with mock.patch.object(
+            mcp_server, "verify_connection", return_value=failure
+        ):
+            rc, out, _ = self.run_cli(["check"])
+        self.assertEqual(rc, 1)
+        self.assertEqual(json.loads(out), failure)
 
     def test_list_channels_outputs_json(self):
         rc, out, _ = self.run_cli(["list-channels"])
