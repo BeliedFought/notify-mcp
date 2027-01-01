@@ -67,17 +67,42 @@ def emit(
         print(f"Result: {len(findings)} findings, {len(errors)} errors")
 
 
-def git_lines(root: Path, *args: str) -> list[str] | None:
+def staged_changes(root: Path) -> dict[str, str] | None:
+    """Return the staged status per path, including deletions and type changes."""
     result = subprocess.run(
-        ["git", "-C", str(root), *args], capture_output=True, text=True, check=False
-    )
+        ["git", "-C", str(root), "diff", "--cached", "--name-status", "-z", "--no-renames"],
+        capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
     if result.returncode != 0:
         return None
-    return result.stdout.splitlines()
+    changes: dict[str, str] = {}
+    parts = result.stdout.split("\0")
+    for index in range(0, len(parts) - 1, 2):
+        status = parts[index].strip()
+        path = parts[index + 1]
+        if status and path:
+            changes[path] = status[:1]
+    return changes
 
 
-def staged_files(root: Path) -> list[str] | None:
-    return git_lines(root, "diff", "--cached", "--name-only", "--diff-filter=ACMR")
+def staged_modes(root: Path) -> dict[str, str]:
+    """Return the git index mode per stage-0 path."""
+    result = subprocess.run(
+        ["git", "-C", str(root), "ls-files", "--stage", "-z"],
+        capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
+    modes: dict[str, str] = {}
+    if result.returncode != 0:
+        return modes
+    for record in result.stdout.split("\0"):
+        if not record:
+            continue
+        meta, _, path = record.partition("\t")
+        fields = meta.split()
+        if len(fields) >= 3 and fields[2] == "0":
+            modes[path] = fields[0]
+    return modes
+
+
+REGULAR_MODES = ("100644", "100755")
 
 
 def staged_text(root: Path, relative: str) -> str | None:
@@ -182,12 +207,34 @@ def run_full(root: Path) -> tuple[debt_lib.Registry | None, list[debt_lib.Findin
 
 
 def run_staged(root: Path) -> tuple[debt_lib.Registry | None, list[debt_lib.Finding], bool, bool]:
-    staged = staged_files(root)
-    if staged is None:
+    changes = staged_changes(root)
+    if changes is None:
         raise debt_lib.RegistryError("not a git repository")
+    staged = list(changes)
+    modes = staged_modes(root)
+    findings: list[debt_lib.Finding] = []
+    deleted = {relative for relative, status in changes.items() if status == "D"}
+    non_regular = {
+        relative for relative in staged
+        if changes[relative] != "D"
+        and modes.get(relative) is not None
+        and modes[relative] not in REGULAR_MODES
+    }
+
     relative_registry = debt_lib.REGISTRY_REL.as_posix()
+    registry_deleted = relative_registry in deleted
+    registry_non_regular = relative_registry in non_regular
+    if registry_deleted:
+        findings.append(debt_lib.Finding(
+            "debt registry deleted in the staged tree", path=relative_registry))
+    elif registry_non_regular:
+        findings.append(debt_lib.Finding(
+            "not a regular file in the staged tree", path=relative_registry))
+
     registry_text = None
-    if relative_registry in staged:
+    if registry_deleted or registry_non_regular:
+        registry_text = None
+    elif relative_registry in changes:
         registry_text = staged_text(root, relative_registry)
     else:
         registry_text = head_text(root, relative_registry)
@@ -197,33 +244,82 @@ def run_staged(root: Path) -> tuple[debt_lib.Registry | None, list[debt_lib.Find
     registry = None
     if registry_text is not None:
         registry = debt_lib.parse_registry(registry_text, root / debt_lib.REGISTRY_REL)
-    findings: list[debt_lib.Finding] = []
-    absent = registry is None
+    absent = registry is None and not registry_deleted and not registry_non_regular
     legacy = bool(registry and registry.legacy)
+
     memory_relative = debt_lib.MEMORY_INDEX
-    if memory_relative in staged or any(
-        relative.startswith("data/memory/ledger-") for relative in staged
-    ):
-        # Staged mode: the registry text is the staged blob, else the HEAD or
-        # working tree copy; the ledger names come from the git index.
+    memory_deleted = memory_relative in deleted
+    memory_non_regular = memory_relative in non_regular
+    if memory_deleted:
+        findings.append(debt_lib.Finding(
+            "memory registry deleted in the staged tree", path=memory_relative))
+    elif memory_non_regular:
+        findings.append(debt_lib.Finding(
+            "not a regular file in the staged tree", path=memory_relative))
+
+    memory_text = None
+    if memory_deleted or memory_non_regular:
+        memory_text = None
+    elif memory_relative in changes:
         memory_text = staged_text(root, memory_relative)
-        if memory_text is None:
-            memory_text = head_text(root, memory_relative)
+    else:
+        memory_text = head_text(root, memory_relative)
         if memory_text is None:
             memory_path = root / memory_relative
             memory_text = (
                 memory_path.read_text(encoding="utf-8") if memory_path.exists() else None
             )
+
+    manifests = [
+        relative for relative in staged
+        if relative.startswith("data/registries/debts-migration-") and relative.endswith(".md")
+    ]
+    for relative in manifests:
+        if relative in deleted:
+            findings.append(debt_lib.Finding(
+                "debt migration manifest deleted in the staged tree", path=relative))
+        elif relative in non_regular:
+            findings.append(debt_lib.Finding(
+                "not a regular file in the staged tree", path=relative))
+
+    ledgers = [
+        relative for relative in staged
+        if relative.startswith("data/memory/ledger-") and relative.endswith(".md")
+    ]
+    for relative in ledgers:
+        if relative in non_regular:
+            findings.append(debt_lib.Finding(
+                "not a regular file in the staged tree", path=relative))
+
+    deleted_ledgers = [relative for relative in ledgers if relative in deleted]
+    if deleted_ledgers:
+        texts = []
         if memory_text is not None:
-            findings.extend(
-                debt_lib.check_ledger_status(
-                    root, staged=True, memory_text=memory_text
-                )
-            )
+            texts.append(memory_text)
+        head_memory = head_text(root, memory_relative)
+        if head_memory is not None:
+            texts.append(head_memory)
+        listed = set()
+        for text in texts:
+            for match in debt_lib.MEMORY_LEDGER_ROW_RE.finditer(text):
+                listed.add(match.group("file"))
+        for relative in deleted_ledgers:
+            if Path(relative).name in listed:
+                findings.append(debt_lib.Finding(
+                    "ledger deleted in the staged tree", path=relative))
+
+    ledger_related = memory_relative in changes or any(
+        relative.startswith("data/memory/ledger-") for relative in changes)
+    if ledger_related and memory_text is not None:
+        findings.extend(debt_lib.check_ledger_status(
+            root, staged=True, memory_text=memory_text))
+
     if registry is None or not registry.legacy:
         if registry is not None:
             findings.extend(debt_lib.validate_registry(registry, root))
         for relative in staged:
+            if relative in deleted or relative in non_regular:
+                continue
             path = Path(relative)
             if path.suffix in debt_lib.FILE_SUFFIXES:
                 text = staged_text(root, relative)
@@ -235,6 +331,8 @@ def run_staged(root: Path) -> tuple[debt_lib.Registry | None, list[debt_lib.Find
                     findings.extend(check_ledger_text(text, registry, relative))
         # Same condition as the full run: the duplicate gate needs a migrated registry.
         for relative in staged if registry is not None else ():
+            if relative in deleted or relative in non_regular:
+                continue
             if relative == "data/registries/debts.md" or relative.startswith(
                 "data/registries/debts-migration-"
             ):
@@ -255,19 +353,20 @@ def run_staged(root: Path) -> tuple[debt_lib.Registry | None, list[debt_lib.Find
             finding = debt_lib.duplicate_source_finding(relative, text)
             if finding:
                 findings.append(finding)
-    for relative in staged:
-        if relative.startswith("data/registries/debts-migration-") and relative.endswith(".md"):
-            text = staged_text(root, relative)
-            if text is not None:
-                findings.extend(
-                    debt_lib.check_manifest(
-                        root / relative,
-                        root,
-                        require_registry=True,
-                        text=text,
-                        registry=registry,
-                    )
+    for relative in manifests:
+        if relative in deleted or relative in non_regular:
+            continue
+        text = staged_text(root, relative)
+        if text is not None:
+            findings.extend(
+                debt_lib.check_manifest(
+                    root / relative,
+                    root,
+                    require_registry=True,
+                    text=text,
+                    registry=registry,
                 )
+            )
     return registry, findings, absent, legacy
 
 

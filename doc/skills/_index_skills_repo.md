@@ -18,13 +18,14 @@ Tagging this file requires applying relevant skills, not merely reading the inde
 
 | Skill (dir) | Class | Scope | Version | Purpose |
 |-------------|-------|-------|---------|---------|
-| `glob-audit-repository` | global | Audit (`audit`) | 2.6.2 | Performs a two-level audit and repair of a repository against the standard, honoring recorded project overrides - a subagent checks the codebase, the agent classifies deviations, runs the reverse check of doc/specs/spec_ui.html, agrees changes with the user, applies them, and updates documentation |
-| `glob-cfg-pip` | global | Configuration (`cfg`) | 1.2.1 | Finds a working PyPI mirror, measures candidate response times, and writes the selected mirror to pip.conf when pypi.org is unreachable |
-| `glob-debts` | global | - | 0.2.9 | Manages the repository debt registry: one file, one identity space, one lifecycle, and legacy migration. |
-| `glob-mine-lesson` | global | Knowledge Mining (`mine`) | 1.0.2 | Records a lesson in the lesson journal data/lessons.md - transferable experience from project work: a technique, a library or environment trap, a non-obvious solution and its reason |
-| `glob-skill-deploy` | global | Skills (`skill`) | 1.3.1 | Deploys an Anthropic Agent Skills skill from doc/skills/<name>/ to live tool directories - opencode, Cursor (project or personal), by copy or symlink (--link) |
-| `glob-skill-migrate-anthropic` | global | Skills (`skill`) | 1.9.4 | Validates and repairs Anthropic Agent Skills packages (a <name>/SKILL.md directory with scripts and data templates), converts legacy plain skills found in sibling repositories into SKILL.md packages, and checks repository-wide package completeness - type, category, prefix, location, frontmatter fields |
-| `glob-update-indexes` | global | Update (`update`) | 1.8.2 | Rebuilds the repository local indexes by the index_nav_standards.md canon - the skills index _index_skills_repo.md, the specifications index doc/specs/_index_specs.md, and the local skills index data/skills/_index_skills_pl.md (when the directory exists) |
+| `glob-audit-repository` | global | Audit (`audit`) | 2.6.4 | Performs a two-level audit and repair of a repository against the standard, honoring recorded project overrides - a subagent checks the codebase, the agent classifies deviations, runs the reverse check of doc/specs/spec_ui.html, agrees changes with the user, applies them, and updates documentation |
+| `glob-audit-skeptic-review` | global | Audit (`audit`) | 1.0.2 | Sends a design, plan, or proposed edit to a fresh strict skeptic subagent and applies its verdicts before implementation or reporting |
+| `glob-cfg-pip` | global | Configuration (`cfg`) | 1.2.4 | Finds a working PyPI mirror, measures candidate response times, and writes the selected mirror to pip.conf when pypi.org is unreachable |
+| `glob-debts` | global | - | 0.2.10 | Manages the repository debt registry: one file, one identity space, one lifecycle, and legacy migration. |
+| `glob-mine-lesson` | global | Knowledge Mining (`mine`) | 1.0.3 | Records a lesson in the lesson journal data/lessons.md - transferable experience from project work: a technique, a library or environment trap, a non-obvious solution and its reason |
+| `glob-skill-deploy` | global | Skills (`skill`) | 1.3.3 | Deploys an Anthropic Agent Skills skill from doc/skills/<name>/ to live tool directories - opencode, Cursor (project or personal), by copy or symlink (--link) |
+| `glob-skill-migrate-anthropic` | global | Skills (`skill`) | 1.9.6 | Validates and repairs Anthropic Agent Skills packages (a <name>/SKILL.md directory with scripts and data templates), converts legacy plain skills found in sibling repositories into SKILL.md packages, and checks repository-wide package completeness - type, category, prefix, location, frontmatter fields |
+| `glob-update-indexes` | global | Update (`update`) | 1.8.4 | Rebuilds the repository local indexes by the index_nav_standards.md canon - the skills index _index_skills_repo.md, the specifications index doc/specs/_index_specs.md, and the local skills index data/skills/_index_skills_pl.md (when the directory exists) |
 
 ---
 
@@ -35,6 +36,7 @@ Maps task topics to skills (`index_nav_standards.md`, Section 04).
 | Task Topic | Skill |
 |------------|-------|
 | Audit a repo against the standard, find gaps, check compliance, reverse spec_ui, audit before release | `glob-audit-repository` |
+| Sends a design, plan, or proposed edit to a fresh strict skeptic subagent and applies its verdicts before implementation or reporting | `glob-audit-skeptic-review` |
 | Configure pip, choose a PyPI mirror, fix package download errors, speed up dependency installation | `glob-cfg-pip` |
 | debt registry, open debts, triage a debt, close a debt, review a debt, verify debts, migrate legacy debts | `glob-debts` |
 | Records a lesson in the lesson journal data/lessons.md - transferable experience from project work | `glob-mine-lesson` |
@@ -46,4 +48,9 @@ Maps task topics to skills (`index_nav_standards.md`, Section 04).
 
 ## Index Auto-Update
 
-On any change to `doc/skills/` (adding, removing, renaming, or updating skill frontmatter), rebuild this index with `glob-update-indexes` and report added, updated, and removed entries. Refine purposes and routing map topics in the skill frontmatter (`metadata.purpose`, `metadata.topic`), not in the generated cells - the next rebuild replaces them; wording rules - `index_nav_standards.md` (Sections 03.03, 04). Sections outside the canonical skeleton are preserved and appended after this section.
+On any change to `doc/skills/` (adding, removing, renaming, or updating skill
+frontmatter), rebuild this index with `glob-update-indexes` and report added, updated,
+and removed entries. Refine purposes and routing map topics in the skill frontmatter
+(`metadata.purpose`, `metadata.topic`), not in the generated cells - the next rebuild
+replaces them; wording rules - `index_nav_standards.md` (Sections 03.03, 04). Sections
+outside the canonical skeleton are preserved and appended after this section.

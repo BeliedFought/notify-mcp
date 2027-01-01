@@ -2,8 +2,9 @@
 name: glob-skill-migrate-anthropic
 description: Validates and repairs Anthropic Agent Skills packages (a <name>/SKILL.md directory with scripts and data templates), converts legacy plain skills found in sibling repositories into SKILL.md packages, and checks repository-wide package completeness - type, category, prefix, location, frontmatter fields. Use when the user asks to migrate, convert, or move a skill to the SKILL.md / Anthropic / opencode format, validate or repair an existing SKILL.md skill, check all skills, or run a completeness check (мигрировать, конвертировать или перенести навык в формат SKILL.md, Anthropic или opencode, проверить или исправить существующий SKILL.md-навык, проверить все навыки или провести проверку полноты навыков)
 allowed-tools: Bash(${CLAUDE_SKILL_DIR}/scripts/check_package.py *), Bash(${CLAUDE_SKILL_DIR}/scripts/check_all_skills.py *)
+disable-model-invocation: true
 metadata:
-  version: 1.9.4
+  version: 1.9.6
   status: stable
   type: hub_glob
   category: skill
@@ -41,7 +42,7 @@ The completeness check (section 9) is the only mode that works without a named s
 2. Extract the frontmatter: `id`, `type`, `description`, `auto_apply`, `version`, `status`, `category`, `category_name`.
 3. Record the section composition and order (Description, When to use, Prerequisites, Instructions, Completion criteria, Examples, Restrictions, and so on).
 4. Determine destructiveness: deletion, overwrite, DB migration, deploy operations - from the Restrictions section and the instruction commands.
-5. Estimate the volume: if the source body is over ~500 lines, plan in advance to move material into `reference.md` / `examples.md`.
+5. Estimate the volume: if the source body is over ~500 lines, plan in advance to move material into `references/<topic>.md` / `examples/`.
 
 ### 2. Inventory links and code
 
@@ -49,12 +50,12 @@ Walk the source body and collect every external entity. For each one, check that
 
 | Category | What to look for | Fate on migration |
 | -------- | ---------------- | ----------------- |
-| Project file references | `../../src/<path>`, `run/`, `data/`, `sql/`, `doc/specs/`, `output/` | Rewrite from the repository root; the contract (purpose, format, modes) goes to `reference.md` |
+| Project file references | `../../src/<path>`, `run/`, `data/`, `sql/`, `doc/specs/`, `output/` | Rewrite from the repository root; the contract (purpose, format, modes) goes to `references/<topic>.md` |
 | Invocation commands | `python -m src.tools.<module>`, bash blocks calling modules | Do not carry over as is: the operation code goes to the package `scripts/` (adapted to `${CLAUDE_SKILL_DIR}`); the body holds the invocation command of the new script |
 | Inline code | fenced code blocks in the body | All of it goes to `scripts/<name>.<ext>` with an invocation from the body, no length threshold; non-executable schemes (frontmatter structure, directory trees, markup templates) stay in the body |
 | External project scripts | `run/<script>.py`, `src/tools/<module>.py` used only by the skill | Move into the package `scripts/` via `git mv` (history preserved), then adapt to `${CLAUDE_SKILL_DIR}` and arguments; if other consumers exist outside the skill - stop and ask the user |
-| External URLs | internet sources, APIs | Keep in the body if the instruction uses them; reference material goes to `reference.md` |
-| Templates and example files | artifact blanks | `templates/` (data templates and blanks only) or `examples.md` |
+| External URLs | internet sources, APIs | Keep in the body if the instruction uses them; reference material goes to `references/<topic>.md` |
+| Templates and example files | artifact blanks | `templates/` (data templates and blanks only) or `examples/` |
 
 Broken paths - record them for the report; do not silently discard or "fix" them.
 
@@ -84,7 +85,7 @@ Source field mapping:
 | `id` | `name` (snake_case -> kebab-case) |
 | `description` | `description` (check that WHAT and WHEN are present) |
 | `auto_apply: true` | not carried over; automatic application by `description` is the default behavior |
-| `auto_apply: false` | the "explicit invocation by name only" rule goes to the body; for Claude Code, `disable-model-invocation: true` is allowed (extension, standard section 02.01) - only if the skill is not distributed under a strict specification |
+| `auto_apply: false` | `disable-model-invocation: true` in frontmatter for a destructive skill (standard section 02.01 and 04.01); the "explicit invocation by name only" rule also goes to the body |
 | `version`, `status` | `metadata.version`, `metadata.status` |
 | `type` | `metadata.type` (taxonomy slug: `hub_loc` / `hub_glob` / `pr_glob` / `pr_loc`; carried over from the source and maintained afterwards, `skill_anthropic_standards.md` section 01.04) |
 | `category`, `category_name` | `metadata.category`, `metadata.category_name` (slug and name from the closed dictionary; filled as a pair) |
@@ -103,19 +104,19 @@ Section mapping:
 | Examples | `## Examples` |
 | Restrictions | `## Restrictions` |
 | Root commands and execution confirmation | `## Root commands and execution confirmation` |
-| Script, Result example | `scripts/` invocation, `examples.md` |
+| Script, Result example | `scripts/` invocation, `examples/` |
 | References to standards and neighboring skills | `## References` |
 
 Body requirements - per sections 03.01 and 03.03 of `skill_anthropic_standards.md`:
 
-- imperative, up to 500 lines; overflow goes to `reference.md` / `examples.md` with reading conditions;
+- imperative, up to 500 lines; overflow goes to `references/<topic>.md` / `examples/` with reading conditions;
 - the body is text only: package script invocation commands (paths from `${CLAUDE_SKILL_DIR}`) and non-executable schemes are allowed; all executable operation code goes to `scripts/`;
 - transfer the full text of sections, including the introductory text between a section heading and the first subsection; silently discard nothing;
 - when migrating several skills in one session, update references to already migrated skills to the new names (`id` snake_case -> `name` kebab-case); list the renames in the report;
 - if applying the skill later would delete the migration result (for example, an index rebuild does not see the new `SKILL.md` directories), minimally adjust the wording and record the adaptation in the report;
 - project file paths are from the repository root: the source was deeper (usually `doc/skills/<repo-name>/`), and old relative `../../` paths do not work from the new directory;
 - package script invocation goes through the skill directory variable (`${CLAUDE_SKILL_DIR}` or the tool equivalent);
-- package scripts print `agent` per `cli_output_standards.md` 01.04: English, one fact per line, no timestamp, no markers, no color, no blank lines, errors as `error:` on stderr, and a human report as an artifact with `Report: <path>`; exit codes 0 / 1 / 2 (`project_standards.md` 04.02-04.04, 05.03);
+- package scripts print `agent` per `cli_output_standards.md` 01.04: English, one fact per line, no timestamp, no markers, no color, no blank lines, errors as `error:` on stderr, and a human report as an artifact with `Report: <path>`; exit codes 0 / 1 / 2 (`project_standards.md` 05.03);
 - body language - English for `doc/skills/**` (standard 03.01); user-facing templates, examples, and report blocks may stay in the project language; a legacy Russian body is translated during migration unless the user asks otherwise;
 - `templates/` holds data templates and artifact blanks only; do not put a legacy skill copy, a parallel source, or an editable format pair there.
 
@@ -131,7 +132,7 @@ ${CLAUDE_SKILL_DIR}/scripts/check_package.py doc/skills/<kebab-id>
 
 Additional checks:
 
-- [ ] frontmatter has no `id` / `auto_apply` or other legacy fields
+- [ ] frontmatter has allowlist keys only (`name`, `description`, `allowed-tools`, `license`, `metadata`, `compatibility`, `disable-model-invocation`): no `id` / `auto_apply` or other legacy fields; `metadata.version` is `X.Y.Z`, `metadata.status` is `draft` / `optional` / `stable` (the package check reports each violation by name)
 - [ ] `name` matches the directory name, kebab-case, up to 64 characters
 - [ ] `description` - WHAT + WHEN, up to 1024 characters
 - [ ] skill type is carried over: `metadata.type` from the source `type` field (taxonomy slug `hub_loc` / `hub_glob` / `pr_glob` / `pr_loc`), matches the directory name prefix; there is no top-level `type` field in frontmatter (strict allowlist)
@@ -196,13 +197,13 @@ The script checks for every skill:
 
 - storage by type: legacy flat `hub_*` / `glob_*` - at the `doc/skills/` root, `pg_*` - in `doc/skills/<repo-name>/`; Anthropic packages `hub-` / `glob-` / `pg-` - in `doc/skills/`; local (`pr_loc`) - only in `data/skills/`, both forms: `pl-` or prefixless directories and `pl_` or prefixless flat files;
 - legacy plain format - required frontmatter fields: `id` (matches the file name), `type`, `description`, `auto_apply`;
-- Anthropic format - required fields: `name` (matches the directory name), `description`, `metadata.type`; a top-level `type` is a violation (strict allowlist);
+- Anthropic format - required fields: `name` (matches the directory name), `description`, `metadata.type` (a packaged skill under `src/data/skills/<name>/` omits the type); frontmatter keys from the allowlist only (`name`, `description`, `allowed-tools`, `license`, `metadata`, `compatibility`, `disable-model-invocation`), `metadata.version` as `X.Y.Z`, `metadata.status` from the closed vocabulary; a top-level `type` is a violation (strict allowlist);
 - the type slug is valid: `hub_loc`, `hub_glob`, `pr_glob`, `pr_loc`;
 - application category (when present): slug and name from the closed dictionary, the second name segment matches the slug (for a local skill without a type prefix - the first segment), the `category` / `category_name` fields (or `metadata.category` / `metadata.category_name`) are filled as a pair; without a category, the corresponding name segment matches no dictionary slug (`skill_anthropic_standards.md`, section 01.04);
 - the name prefix matches the slug: `hub_` / `hub-` - `hub_loc`, `glob_` / `glob-` - `hub_glob`, `pg_` / `pg-` - `pr_glob`; for `pr_loc` the prefix is optional: `pl_` / `pl-` or no prefix;
 - skills without a type prefix in `doc/skills/` are a violation (rename candidates); for local `data/skills/` skills a name without a prefix is allowed;
-- the walk covers `doc/skills/` (including `<repo-name>/` subfolders, except the `ext/` aggregate) and `data/skills/` in both formats; index files `_index*.md` are skipped - they are not skills;
-- the `doc/skills/ext/` aggregate is skipped - its content is checked in the source repositories.
+- the walk covers `doc/skills/` (including `<repo-name>/` subfolders) and `data/skills/` in both formats; index files `_index*.md`, resource files inside a package and payloads under `assets/` are skipped - they are not skills;
+- the `doc/skills/ext/` aggregate is skipped by default; `--ext` checks its copies with the same rules, exits 1 and lists the findings to fix in the source repositories.
 
 Procedure:
 
@@ -213,7 +214,7 @@ Procedure:
 
 ## Examples
 
-1. «мигрируй @doc/skills/<repo-name>/pg_<name>.md на формат SKILL» -> study the skill; inventory: `src/` modules, commands, report paths; create `doc/skills/pg-<name>/SKILL.md` and `scripts/` (all code goes there, project paths become arguments), put the path contract in `reference.md`; move the external script `run/<script>.py` into `scripts/`; archive the legacy source; register in the index; report.
+1. «мигрируй @doc/skills/<repo-name>/pg_<name>.md на формат SKILL» -> study the skill; inventory: `src/` modules, commands, report paths; create `doc/skills/pg-<name>/SKILL.md` and `scripts/` (all code goes there, project paths become arguments), put the path contract in `references/path-contract.md`; move the external script `run/<script>.py` into `scripts/`; archive the legacy source; register in the index; report.
 2. «перенеси pg_<name> в opencode» -> package `doc/skills/pg-<name>/`, inline code entirely in `scripts/`, description based on the source description and "When to use"; the legacy source is archived; deploy to `.opencode/skills/` is a separate operation, not part of migration.
 3. «проверь и поправь pg-render-chart, он не по стандарту» -> `check_package.py`: code blocks in the body, dependency on `run/render.sh`; move the code and the script into `scripts/`; edit `SKILL.md` in place (there is no format pair); rerun without errors; "before and after" report.
 4. «проверь все навыки на соответствие стандарту» -> `check_all_skills.py`: a skill without the `type` field and a `pl-` directory in `doc/skills/` are found; report with target names; after confirmation, fill in `type` and move `pl-` to `data/skills/`; rerun - no errors.
@@ -228,8 +229,8 @@ The cycle stage names are identifiers: `state` and its synonym `recon`, `plan`, 
 
 - `doc/standards/skill_anthropic_standards.md` - target format: frontmatter, body structure, progressive disclosure, package self-sufficiency, code rules and root commands (sections 01.03, 01.04, 03.01, 03.03, 03.04), author checklist (05.03), legacy migration (04.02)
 - `superpowers:writing-skills` - skill authoring and review guidance
-- `scripts/check_package.py` - single package checks: frontmatter (`name`, `metadata.type` and prefix match, `metadata.category` / `metadata.category_name` and second name segment match), script executability, compilation, executable body blocks, and the agent helper (a script that imports `agent_output` or sources `agent_output.sh` must ship a byte-identical copy of `doc/standards/templates/<name>`)
-- `scripts/check_all_skills.py` - completeness check: all repository skills in canonical locations, including legacy flat files when present, against the requirements (type, prefix, location, frontmatter fields)
+- `scripts/check_package.py` - single package checks: frontmatter (key allowlist, `metadata.version` as `X.Y.Z`, `metadata.status` from the closed vocabulary, `name`, `metadata.type` and prefix match, `metadata.category` / `metadata.category_name` and second name segment match; a packaged skill under `src/data/skills/<name>/` omits the type and the category), script executability, compilation, executable body blocks, and the agent helper (a script that imports `agent_output` or sources `agent_output.sh` must ship a byte-identical copy of `doc/standards/templates/<name>`)
+- `scripts/check_all_skills.py [--ext]` - completeness check: all repository skills in canonical locations, including legacy flat files when present, against the requirements (type, prefix, location, frontmatter key allowlist, version, status); `--ext` adds the `ext/` aggregate
 - `scripts/skill_common.py` - shared constants and checker helpers (type taxonomy, name prefixes, category dictionary, frontmatter parsing, index file predicate, and the optional-prefix policy for local skills); the single point of truth that keeps `check_package.py` and `check_all_skills.py` checks aligned
 - Repository skill index (`_index_skills_repo.md`; in the hub - `_index_skills_hub.md`) - result registration
 

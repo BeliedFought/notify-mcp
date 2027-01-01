@@ -2,7 +2,7 @@
 name: glob-mine-lesson
 description: Records a lesson in the lesson journal data/lessons.md - transferable experience from project work: a technique, a library or environment trap, a non-obvious solution and its reason. An entry pairs a concrete context with a generalized lesson for a class of situations. Use when the user asks to record a lesson, write down a technique or experience, or when the agent finds knowledge useful for other projects (зафиксировать урок, записать урок, отметить прием или опыт)
 metadata:
-  version: 1.0.2
+  version: 1.0.3
   status: stable
   type: hub_glob
   category: mine
@@ -36,9 +36,9 @@ Adds transferable experience to the repository lesson journal `data/lessons.md` 
 File header on creation:
 
 ```markdown
-# Журнал уроков
+# Lesson journal
 
-Переносимый опыт проекта; канон - project_standards.md, раздел 01.01.07
+Portable project experience; canon - project_standards.md, section 01.01.07
 ```
 
 Entry template:
@@ -46,12 +46,12 @@ Entry template:
 ```markdown
 ## <NN>. <title>
 
-- Дата: <YYYY-MM-DD>
-- Источник: <source>
-- Контекст: <context>
-- Урок: <lesson>
-- Класс: правило | пример | словарь | навык
-- Кандидат в хаб: да | нет
+- Date: <YYYY-MM-DD>
+- Source: <source>
+- Context: <context>
+- Lesson: <lesson>
+- Class: rule | example | dictionary | skill
+- Hub candidate: yes | no
 ```
 
 ## Examples

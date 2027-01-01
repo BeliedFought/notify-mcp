@@ -2,7 +2,7 @@
 name: glob-audit-repository
 description: Performs a two-level audit and repair of a repository against the standard, honoring recorded project overrides - a subagent checks the codebase, the agent classifies deviations, runs the reverse check of doc/specs/spec_ui.html, agrees changes with the user, applies them, and updates documentation. Focus - texts, output, logs, security, obvious errors, package version sync, specification freshness. Use when the user asks to check a repo, run an audit, find gaps against the standard, verify compliance, reverse spec_ui, check specification freshness, fix code, update documentation, audit before release (проверить репо, провести аудит, найти расхождения со стандартом, проверить соответствие, реверс spec_ui, актуальность спецификаций, исправить код, обновить документацию, аудит перед релизом)
 metadata:
-  version: 2.6.2
+  version: 2.6.4
   status: stable
   type: hub_glob
   category: audit
@@ -17,7 +17,7 @@ A two-level process for auditing and repairing any repository built on `project_
 1. **Subagent** - checks the codebase only (no documentation), returns a raw list of deviations
 2. **Agent** - takes the subagent report, classifies deviations into 3 groups, runs the mandatory reverse check of `doc/specs/spec_ui.html` against the code per `console_ui_standards.md`, agrees the changes with the user, applies them, updates documentation
 
-**Audit focus:** texts (04.03), output and frame (`console_ui_standards.md`, 04.04), agent script output (`cli_output_standards.md`, 01.04), logs (04.04.01, 04.06), security (05), obvious errors and logic bugs, standards package version sync (AGENTS/CLAUDE/README vs _index_standards.md), specification freshness (`doc/specs/` of the project and active sessions). Do not nitpick details outside the focus.
+**Audit focus:** texts (04.03), output and frame (`console_ui_standards.md`, 04.04), agent script output (`cli_output_standards.md`, 01.04), logs (`cli_output_standards.md` 03.01, `project_standards.md` 04.06), security (05), obvious errors and logic bugs, standards package version sync (AGENTS/CLAUDE/README vs _index_standards.md), specification freshness (`doc/specs/` of the project and active sessions). Do not nitpick details outside the focus.
 
 **Overrides are not violations.** A project may contain many agreed deviations from the standard (overrides). A deviation explicitly recorded as an override under the standard rules is not a non-compliance and is not flagged as a violation. Overrides are collected before the check and excluded from the noise; only their registration is checked when needed (stage 1, step 2).
 
@@ -52,7 +52,7 @@ The agent starts a subagent instructed to check the codebase only (no documentat
    A registered override contains: a reference to the standard section, the deviation text, a rationale, and a note that the user agreed. Put the registry at the start of the raw report.
 3. Study all sections of `project_standards.md` and other standards in `doc/standards/`. Determine which sections and standards are relevant to the project (by project nature: DB, API, AI, email, and so on). Do not check irrelevant standards in the report.
 4. Build a complete list of codebase files (all files not excluded by `.gitignore`, including `.env.example`, `.python-version`, `pyproject.toml`, `config.ini`, `config.ini.example`). Exclude session folders (with `SESSION.md` at the root) and `.arch/`: the subagent does not check session code or artifacts.
-5. Check every file against the applicable standard requirements. **Main focus:** texts (04.03), output and frame (`console_ui_standards.md`, 04.04), agent script output (`cli_output_standards.md`, 01.04), logs (04.04.01, 04.06), security (05), obvious errors and logic bugs, **package version sync** (`AGENTS.md`, `README.md`, `CLAUDE.md` if present - the `Standard version:` or `Соответствует стандарту:` line must match _index_standards.md). Take requirements from the standard text, not from a hardcoded list. For each deviation, state the exact standard section the requirement comes from. **A deviation covered by a registered override from step 2 is not a violation and is not reported as a deviation**; if the override is incomplete (no rationale, reference, or agreement note), report it separately as "override needs registration", not as a standard violation. **Text deviations in non-console contexts** (web, rich, custom UI) mark as "C: text override - <context>" in the raw report - the agent classifies them into group C, not group A.
+5. Check every file against the applicable standard requirements. **Main focus:** texts (04.03), output and frame (`console_ui_standards.md`, 04.04), agent script output (`cli_output_standards.md`, 01.04), logs (`cli_output_standards.md` 03.01, `project_standards.md` 04.06), security (05), obvious errors and logic bugs, **package version sync** (`AGENTS.md`, `README.md`, `CLAUDE.md` if present - the `Standard version:` line, or `Соответствует стандарту:` in the Russian `README.md`, must match _index_standards.md). Take requirements from the standard text, not from a hardcoded list. For each deviation, state the exact standard section the requirement comes from. **A deviation covered by a registered override from step 2 is not a violation and is not reported as a deviation**; if the override is incomplete (no rationale, reference, or agreement note), report it separately as "override needs registration", not as a standard violation. **Text deviations in non-console contexts** (web, rich, custom UI) mark as "C: text override - <context>" in the raw report - the agent classifies them into group C, not group A.
 
    **Agent-format helper presence:** a script whose stdout an agent reads must import `scripts/agent_output.py` or source `scripts/agent_output.sh`, and the copy must be byte-identical to `doc/standards/templates/` (`cli_output_standards.md`, 01.04). A script whose stdout an agent reads that prints a stamped logger line (`YYYY-MM-DD HH:MM:SS [i]`) is a group A finding; a `plain` log or parse stream, a `report`, a `dump`, a payload, and a `--porcelain` or `--json` contract are not. A package that records an inline exception in its brief (router-side scripts without an argument channel) is checked against that record.
 
@@ -70,7 +70,7 @@ The agent starts a subagent instructed to check the codebase only (no documentat
 ### Stage 2. Agent: classify deviations and reverse the UI mockup
 
 The agent reads the subagent raw report and determines the project baseline standard version:
-- Read `AGENTS.md`, `CLAUDE.md`, or `README.md` (the `Standard version:` or `Соответствует стандарту:` line) - this is the baseline the project was built for
+- Read `AGENTS.md`, `CLAUDE.md`, or `README.md` (the `Standard version:` line; the Russian `README.md` may use `Соответствует стандарту:`) - this is the baseline the project was built for
 - Compare the baseline with the current version from `doc/standards/_index_standards.md`
 - If versions differ, determine which requirements appeared in the current version compared with the baseline (read the standards and extract new or changed requirements)
 - Matching package versions **do not cancel** the UI mockup reverse check and the applicable output rule check
@@ -87,7 +87,7 @@ Reverse-check rules - `doc/standards/console_ui_standards.md` (plus anchors in `
 
 **Specification freshness (after the mockup reverse check):**
 
-Scope: `doc/specs/*.md` at the project root, `doc/specs/init/*.md` (start specifications), and `doc/specs/*.md` of active sessions (status "active" in the session `SESSION.md`). `spec_ui.html` is covered by the reverse check above, `overrides.md` - by the override registry. Sessions with a status other than "active" and `.arch/` are out of scope; the report has one line "skipped: session inactive".
+Scope: `doc/specs/*.md` at the project root, `doc/specs/init/*.md` (start specifications), and `doc/specs/*.md` of active sessions (status "active" in the session `SESSION.md`; an existing Russian session file keeps the Russian status token `активна`, read it as `active` until the file is rewritten - `cli_data_standards.md` 03.02). `spec_ui.html` is covered by the reverse check above, `overrides.md` - by the override registry. Sessions with a status other than "active" and `.arch/` are out of scope; the report has one line "skipped: session inactive".
 
 For each specification, check against the current code and structure:
 - files, modules, and folders mentioned in the specification exist
@@ -142,7 +142,7 @@ The agent builds a classified report and presents it to the user in chat as numb
 ### Группа C: Возможные доработки под новые стандарты (N найдено)
 1. src/localization.py:25 - отсутствует плюрализация через count (новая возможность 04.01)
 2. src/app.py:60 - вывод текста напрямую, минуя систему переводов (04.01)
-3. src/table_view.py:19 - таблица в логе через tabulate, приоритет plain вывода не учтен (новая возможность 04.04)
+3. src/table_view.py:19 - таблица в логе через tabulate, приоритет plain вывода не учтен (новая возможность `cli_output_standards.md` 03.01)
 
 Выберите что исправить:
   1. Группа A: Текстовые проблемы

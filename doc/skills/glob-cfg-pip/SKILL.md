@@ -1,8 +1,9 @@
 ---
 name: glob-cfg-pip
 description: Finds a working PyPI mirror, measures candidate response times, and writes the selected mirror to pip.conf when pypi.org is unreachable. Use when installing dependencies, on package download errors, or when the user asks to configure pip, choose a PyPI mirror, or speed up installation (установка зависимостей, ошибки скачивания пакетов, настроить pip, выбрать зеркало PyPI, ускорить установку)
+disable-model-invocation: true
 metadata:
-  version: 1.2.1
+  version: 1.2.4
   status: stable
   type: hub_glob
   category: cfg

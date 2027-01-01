@@ -1,11 +1,11 @@
 <!-- generated-by: glob-cfg-pip -->
-# Реестр: pip-mirrors
+# Registry: pip-mirrors
 
-Кандидаты зеркала PyPI для выбора при недоступности pypi.org; официальный источник проверяется последним.
+PyPI mirror candidates for selection when pypi.org is unreachable; the official source is checked last.
 
-| Ключ | Значение | Дата | Источник |
-| ---- | -------- | ---- | -------- |
-| https://pypi.ru/simple/ | российское публичное зеркало |  |  |
-| https://mirror.yandex.ru/pypi/simple/ | зеркало Яндекса |  |  |
-| https://mirrors.aliyun.com/pypi/simple/ | зеркало Aliyun (стабильно работает из РФ) |  |  |
-| https://pypi.org/simple/ | официальный источник (проверять последним, часто недоступен напрямую) |  |  |
+| Key | Value | Date | Source |
+| --- | ----- | ---- | ------ |
+| https://pypi.ru/simple/ | Russian public mirror |  |  |
+| https://mirror.yandex.ru/pypi/simple/ | Yandex mirror |  |  |
+| https://mirrors.aliyun.com/pypi/simple/ | Aliyun mirror (stable from Russia) |  |  |
+| https://pypi.org/simple/ | official source (check last, often unreachable directly) |  |  |

@@ -4,8 +4,8 @@ description: Manages the repository debt registry in data/registries/debts.md. U
 allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/debt.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/debt_check.py *)
 disable-model-invocation: true
 metadata:
-  version: 0.2.9
-  status: draft
+  version: 0.2.10
+  status: stable
   type: hub_glob
   purpose: Manages the repository debt registry: one file, one identity space, one lifecycle, and legacy migration.
   topic: debt registry, open debts, triage a debt, close a debt, review a debt, verify debts, migrate legacy debts
@@ -46,7 +46,7 @@ need Python 3.10 or newer.
    python3 ${CLAUDE_SKILL_DIR}/scripts/debt_check.py --format report
    ```
 
-   The checker also validates the ledger statuses and the ledger file set of `data/memory/memory.md` (`memory_standards.md`, 04.01, 04.03), independently of the debt registry.
+   The checker also validates the ledger statuses and the ledger file set of `data/memory/memory.md` (`memory_standards.md`, 04.01, 04.03), independently of the debt registry. Under `--staged` it sees deletions and type changes of the registry, a manifest, `memory.md` and the ledgers named there, and reports a deleted registry, manifest, memory registry or listed ledger and any non-regular index entry as named findings.
 
 6. Never hand-edit the table. The detail blocks may be edited by the owner; the checker validates them.
 7. A legacy registry without the `<!-- debt-registry: schema=1 -->` marker is read-only. Inventory it, verify the migration manifest, and run `migrate import --dry-run` before writing: the import replaces the legacy file in place when every legacy row is named by the `Legacy ID` of a manifest row.

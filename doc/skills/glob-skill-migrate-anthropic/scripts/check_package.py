@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
 """Check an Anthropic-format skill package after assembly or migration.
 
-Checks the package structure, the name field in frontmatter, the skill type
-(metadata.type - a valid slug, conformance to the name prefix), the category
-(metadata.category / metadata.category_name - against the closed reference,
-conformance to the second segment of the directory name, filled as a pair),
-script executability and shebang, compiles scripts/*.py (removes __pycache__
-artifacts), warns about executable fenced blocks in the SKILL.md body without
-calls to package scripts, and enforces the agent output helper: a script that
-imports agent_output or sources agent_output.sh must ship a byte-identical copy
-of doc/standards/templates/<name>. Changes nothing except removing __pycache__.
+Checks the package structure, the frontmatter rules (key allowlist,
+metadata.version as X.Y.Z, metadata.status from the closed vocabulary), the
+name field, the skill type (metadata.type - a valid slug, conformance to the
+name prefix; a packaged skill under src/data/skills/ omits the type and the
+category), the category (metadata.category / metadata.category_name - against
+the closed reference, conformance to the second segment of the directory name,
+filled as a pair), script executability and shebang, compiles scripts/*.py
+(removes __pycache__ artifacts), warns about executable fenced blocks in the
+SKILL.md body without calls to package scripts, and enforces the shared
+helpers: a script that imports agent_output or preflight, or sources
+agent_output.sh, must ship a byte-identical copy of
+doc/standards/templates/<name>, and a skill shipping preflight.py must also
+ship a byte-identical sudo-askpass.sh (the PACKAGED askpass route of
+preflight.py). Changes nothing except removing __pycache__.
 
 Usage:
     check_package.py <skill-dir>
@@ -22,10 +27,10 @@ import shutil
 import sys
 from pathlib import Path
 
-sys.dont_write_bytecode = True  # do not create __pycache__ in the package: the check changes nothing
+sys.dont_write_bytecode = True  # no __pycache__ in the package: the check changes nothing
 
-from agent_output import error, say, summary
-from skill_common import (
+from agent_output import error, say, summary  # noqa: E402  # local helper, path set above
+from skill_common import (  # noqa: E402
     CATEGORY_NAMES,
     CATEGORY_NAMES_EN,
     DIR_PREFIX_TO_SLUG,
@@ -34,6 +39,8 @@ from skill_common import (
     EXIT_USAGE,
     body_text,
     frontmatter_block,
+    frontmatter_findings,
+    is_packaged_skill,
     is_prefix_optional,
     metadata_value,
     name_category,
@@ -45,8 +52,13 @@ SCRIPT_SUFFIXES = {".py", ".sh", ".bash"}
 LIBRARY_SCRIPTS = {"preflight.py", "agent_output.py", "agent_output.sh"}
 FENCE_OPEN_RE = re.compile(r"^\s*(`{3,}|~{3,})\s*(\S*)")
 FENCE_CLOSE_RE = re.compile(r"^\s*(`{3,}|~{3,})\s*$")
-HELPER_PY_RE = re.compile(r"^\s*(?:from\s+agent_output\s+import|import\s+agent_output)\b", re.MULTILINE)
+HELPER_PY_RE = re.compile(
+    r"^\s*(?:from\s+agent_output\s+import|import\s+agent_output)\b", re.MULTILINE
+)
 HELPER_SH_RE = re.compile(r"^\s*(?:source|\.)\s+.*agent_output\.sh", re.MULTILINE)
+PREFLIGHT_PY_RE = re.compile(
+    r"^\s*(?:from\s+preflight\s+import|import\s+preflight)\b", re.MULTILINE
+)
 
 
 def finding(obj: object, reason: str) -> None:
@@ -55,8 +67,11 @@ def finding(obj: object, reason: str) -> None:
 
 
 def check_category(fm: str, skill_dir: Path) -> int:
-    """Check the category: metadata.category / category_name against the reference and directory name."""
+    """Check the category: metadata.category / category_name against the reference
+    and directory name."""
     errors = 0
+    if is_packaged_skill(skill_dir):
+        return 0
     category = metadata_value(fm, "category")
     category_name = metadata_value(fm, "category_name")
     if not category and not category_name:
@@ -65,7 +80,10 @@ def check_category(fm: str, skill_dir: Path) -> int:
         finding("category", "category and category_name must be filled as a pair")
         return 1
     if category not in CATEGORY_NAMES:
-        finding("metadata.category", f"{category} is not in the reference - allowed: {', '.join(CATEGORY_NAMES)}")
+        finding(
+            "metadata.category",
+            f"{category} is not in the reference - allowed: {', '.join(CATEGORY_NAMES)}",
+        )
         errors += 1
     elif category_name not in (CATEGORY_NAMES[category], CATEGORY_NAMES_EN[category]):
         finding(
@@ -78,20 +96,38 @@ def check_category(fm: str, skill_dir: Path) -> int:
     if prefix:
         segment = name_category(skill_dir.name, prefix)
         if segment != category:
-            finding("category", f"second segment of the directory name ({segment}) does not match metadata.category ({category})")
+            finding(
+                rel,
+                f"second segment of the directory name ({segment}) "
+                f"does not match metadata.category ({category})",
+            )
             errors += 1
     return errors
 
 
 def check_type(fm: str, skill_dir: Path) -> int:
-    """Check the skill type: metadata.type - a valid slug matching the prefix."""
+    """Check the skill type: metadata.type - a valid slug matching the prefix.
+
+    A packaged skill (src/data/skills/<name>/, 03.07) is outside the repository
+    taxonomy: it omits metadata.type and the prefix, and only the ban on a
+    top-level `type` applies.
+    """
     errors = 0
     if re.search(r"^type:\s*\S", fm, re.MULTILINE):
-        finding("frontmatter", "top-level field type is not allowed - the type belongs in metadata.type")
+        finding(
+            "frontmatter",
+            "top-level field type is not allowed - the type belongs in metadata.type",
+        )
         errors += 1
+    if is_packaged_skill(skill_dir):
+        return errors
     match_type = re.search(r"^\s+type:\s*(\S+)", fm, re.MULTILINE)
     if not match_type:
-        finding("frontmatter", "metadata.type not found - the type field is required (hub_loc, hub_glob, pr_glob, pr_loc)")
+        finding(
+            "frontmatter",
+            "metadata.type not found - the type field is required "
+            "(hub_loc, hub_glob, pr_glob, pr_loc)",
+        )
         return errors + 1
     mtype = match_type.group(1)
     valid = ", ".join(DIR_PREFIX_TO_SLUG.values())
@@ -104,7 +140,10 @@ def check_type(fm: str, skill_dir: Path) -> int:
     )
     if not prefix_slug:
         if not is_prefix_optional(mtype):  # for local skills (pr_loc) the prefix is optional
-            finding("name", f"directory name without a type prefix ({', '.join(DIR_PREFIX_TO_SLUG)})")
+            finding(
+                "name",
+                f"directory name without a type prefix ({', '.join(DIR_PREFIX_TO_SLUG)})",
+            )
             errors += 1
     elif prefix_slug != mtype:
         finding("name", f"prefix ({prefix_slug}) does not match metadata.type ({mtype})")
@@ -125,9 +164,15 @@ def check_name(skill_dir: Path) -> tuple[int, str]:
         finding("frontmatter", "field name not found")
         errors += 1
     elif match.group(1) != skill_dir.name:
-        finding("frontmatter", f"name ({match.group(1)}) does not match the directory name ({skill_dir.name})")
+        finding(
+            "frontmatter",
+            f"name ({match.group(1)}) does not match the directory name ({skill_dir.name})",
+        )
         errors += 1
     fm = frontmatter_block(text)
+    for item in frontmatter_findings(fm):
+        finding("frontmatter", item)
+        errors += 1
     errors += check_type(fm, skill_dir)
     errors += check_category(fm, skill_dir)
     return errors, text
@@ -159,9 +204,16 @@ def check_fenced_blocks(text: str) -> int:
         match = FENCE_CLOSE_RE.match(line)
         if match and match.group(1)[0] == fence and len(match.group(1)) >= fence_len:
             content = "\n".join(lines)
-            if lang in EXECUTABLE_LANGS and content.strip() and "${CLAUDE_SKILL_DIR}" not in content:
+            if (
+                lang in EXECUTABLE_LANGS
+                and content.strip()
+                and "${CLAUDE_SKILL_DIR}" not in content
+            ):
                 preview = next((item for item in lines if item.strip()), "")
-                say("Warning", f"body: {lang} block without a package script call - check: {preview.strip()}")
+                say(
+                    "Warning",
+                    f"body: {lang} block without a package script call - check: {preview.strip()}",
+                )
                 warnings += 1
             lang = None
             continue
@@ -212,28 +264,39 @@ def package_root(skill_dir: Path) -> Path | None:
     return None
 
 
-def helper_name(path: Path) -> str:
-    """Return the agent helper a script references, or an empty string."""
+def helper_names(path: Path) -> list[str]:
+    """Return the shared helpers a script references: agent_output, preflight."""
     try:
         text = path.read_text(encoding="utf-8", errors="replace")
     except OSError:
-        return ""
+        return []
+    names: list[str] = []
     if path.suffix == ".py":
-        if not HELPER_PY_RE.search(text):
-            return ""
-        try:
-            tree = ast.parse(text)
-        except SyntaxError:
-            return "agent_output.py"
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import) and any(alias.name == "agent_output" for alias in node.names):
-                return "agent_output.py"
-            if isinstance(node, ast.ImportFrom) and node.module == "agent_output":
-                return "agent_output.py"
-        return ""
+        for helper, module_re in (
+            ("agent_output.py", HELPER_PY_RE),
+            ("preflight.py", PREFLIGHT_PY_RE),
+        ):
+            if not module_re.search(text):
+                continue
+            try:
+                tree = ast.parse(text)
+            except SyntaxError:
+                names.append(helper)
+                continue
+            module = helper[:-3]
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import) and any(
+                    alias.name == module for alias in node.names
+                ):
+                    names.append(helper)
+                    break
+                if isinstance(node, ast.ImportFrom) and node.module == module:
+                    names.append(helper)
+                    break
+        return names
     if path.suffix in (".sh", ".bash") and HELPER_SH_RE.search(text):
-        return "agent_output.sh"
-    return ""
+        return ["agent_output.sh"]
+    return []
 
 
 def locate_helper(start: Path, scripts_dir: Path, name: str) -> Path | None:
@@ -248,11 +311,11 @@ def locate_helper(start: Path, scripts_dir: Path, name: str) -> Path | None:
         current = current.parent
 
 
-HELPER_NAMES = ("agent_output.py", "agent_output.sh")
+HELPER_NAMES = ("agent_output.py", "agent_output.sh", "preflight.py", "sudo-askpass.sh")
 
 
 def check_helpers(skill_dir: Path) -> int:
-    """A script that uses the agent helper must ship a canonical copy."""
+    """A script that uses a shared helper must ship a canonical copy."""
     errors = 0
     scripts_dir = skill_dir / "scripts"
     if not scripts_dir.is_dir():
@@ -261,8 +324,7 @@ def check_helpers(skill_dir: Path) -> int:
     for path in sorted(scripts_dir.rglob("*")):
         if not path.is_file() or path.suffix not in SCRIPT_SUFFIXES:
             continue
-        name = helper_name(path)
-        if name:
+        for name in helper_names(path):
             needs.setdefault(name, []).append((str(path.relative_to(skill_dir)), path.parent))
     found: set[Path] = set()
     for name in HELPER_NAMES:
@@ -281,6 +343,15 @@ def check_helpers(skill_dir: Path) -> int:
         if missing:
             finding(f"scripts/{name}", f"missing - required by {', '.join(missing)}")
             errors += 1
+    # The PACKAGED route of preflight.py resolves sudo-askpass.sh in the same
+    # directory: a skill shipping the gate must ship the wrapper too.
+    shipped = {helper.name for helper in found}
+    if "preflight.py" in shipped and "sudo-askpass.sh" not in shipped:
+        finding(
+            "scripts/sudo-askpass.sh",
+            "missing - required alongside scripts/preflight.py (PACKAGED askpass route)",
+        )
+        errors += 1
     for helper in sorted(found):
         relative = helper.relative_to(skill_dir)
         if root is None:
@@ -289,7 +360,10 @@ def check_helpers(skill_dir: Path) -> int:
             continue
         canonical = root / "doc" / "standards" / "templates" / helper.name
         if not canonical.is_file():
-            finding(str(relative), f"canonical template missing: doc/standards/templates/{helper.name}")
+            finding(
+                str(relative),
+                f"canonical template missing: doc/standards/templates/{helper.name}",
+            )
             errors += 1
             continue
         if helper.read_bytes() != canonical.read_bytes():

@@ -7,6 +7,7 @@ import datetime
 import fcntl
 import importlib
 import io
+import os
 import re
 import shutil
 import subprocess
@@ -1898,3 +1899,148 @@ class RegistryLockTests(RegistryTestCase):
         ids = self.registry_ids()
         self.assertEqual(len(ids), self.WRITERS)
         self.assertEqual(len(set(ids)), self.WRITERS)
+
+
+@unittest.skipUnless(shutil.which("git"), "git is not installed")
+class StagedDeletionTests(unittest.TestCase):
+    """The staged checker sees deletions and type changes instead of skipping them."""
+
+    REGISTRY = "data/registries/debts.md"
+    MANIFEST = "data/registries/debts-migration-20261208.md"
+    MEMORY = "data/memory/memory.md"
+    LEDGER = "data/memory/ledger-20261231.md"
+    SCHEMA = (
+        "<!-- debt-registry: schema=1 -->\n"
+        "# Registry: debts\n\n"
+        "Scopes: dash.\n\n"
+        "| ID | Class | Importance | Status | Area | Item | Evidence | Opened | Review | Closed |\n"
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n"
+        "\n## Detail blocks\n"
+    )
+    MANIFEST_TEXT = (
+        "<!-- debt-migration: schema=1 -->\n"
+        "# Debt migration manifest: 2026-12-08\n\n"
+        "Sources found: 0, pending: 0.\n"
+    )
+    MEMORY_TEXT = (
+        "# Memory: test\n\n"
+        "| File | Status |\n"
+        "|------|--------|\n"
+        "| memory.md | maintained |\n"
+        "| ledger-20261231.md | active, session ledger |\n"
+    )
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = self.build_repo(Path(self._tmp.name))
+
+    def build_repo(self, root: Path) -> Path:
+        for relative, content in (
+            (self.REGISTRY, self.SCHEMA),
+            (self.MANIFEST, self.MANIFEST_TEXT),
+            (self.MEMORY, self.MEMORY_TEXT),
+            (self.LEDGER, "# Ledger\n\nSession notes.\n"),
+        ):
+            path = root / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content, encoding="utf-8")
+        self.git(root, "init", "-q")
+        self.git(root, "add", "-A")
+        self.git(root, "commit", "-q", "-m", "baseline")
+        return root
+
+    def git(self, root: Path, *args: str) -> None:
+        subprocess.run(
+            ["git", "-C", str(root), "-c", "user.name=test",
+             "-c", "user.email=test@example.test", *args],
+            check=True, capture_output=True, text=True)
+
+    def run_check(self, root: Path) -> tuple[int, str]:
+        stream = io.StringIO()
+        with contextlib.redirect_stdout(stream), contextlib.redirect_stderr(stream):
+            code = debt_check.main(["--root", str(root), "--staged", "--format", "agent"])
+        return code, stream.getvalue()
+
+    def test_deleted_registry_is_a_named_finding(self) -> None:
+        self.git(self.root, "rm", "-q", self.REGISTRY)
+        code, output = self.run_check(self.root)
+        self.assertEqual(code, 1, output)
+        self.assertIn(self.REGISTRY, output)
+        self.assertIn("debt registry deleted in the staged tree", output)
+        self.assertNotIn("Registry: absent", output)
+        self.assertNotIn("Traceback", output)
+
+    def test_deleted_manifest_is_a_named_finding(self) -> None:
+        self.git(self.root, "rm", "-q", self.MANIFEST)
+        code, output = self.run_check(self.root)
+        self.assertEqual(code, 1, output)
+        self.assertIn(self.MANIFEST, output)
+        self.assertIn("deleted in the staged tree", output)
+        self.assertNotIn("Traceback", output)
+
+    def test_deleted_memory_registry_is_a_named_finding(self) -> None:
+        self.git(self.root, "rm", "-q", self.MEMORY)
+        code, output = self.run_check(self.root)
+        self.assertEqual(code, 1, output)
+        self.assertIn(self.MEMORY, output)
+        self.assertIn("deleted in the staged tree", output)
+        self.assertNotIn("Traceback", output)
+
+    def test_deleted_listed_ledger_is_a_named_finding(self) -> None:
+        self.git(self.root, "rm", "-q", self.LEDGER)
+        code, output = self.run_check(self.root)
+        self.assertEqual(code, 1, output)
+        self.assertIn(self.LEDGER, output)
+        self.assertIn("ledger deleted in the staged tree", output)
+        self.assertNotIn("Traceback", output)
+
+    def test_deleted_ledger_is_a_finding_even_when_its_memory_row_is_removed(self) -> None:
+        memory = self.root / self.MEMORY
+        memory.write_text(
+            memory.read_text(encoding="utf-8").replace(
+                "| ledger-20261231.md | active, session ledger |\n", ""),
+            encoding="utf-8")
+        self.git(self.root, "add", self.MEMORY)
+        self.git(self.root, "rm", "-q", self.LEDGER)
+        code, output = self.run_check(self.root)
+        self.assertEqual(code, 1, output)
+        self.assertIn(self.LEDGER, output)
+        self.assertIn("ledger deleted in the staged tree", output)
+
+    def test_a_non_regular_index_entry_is_a_named_finding(self) -> None:
+        for relative in (self.REGISTRY, self.MANIFEST, self.MEMORY, self.LEDGER):
+            with self.subTest(relative=relative):
+                root = self.build_repo(Path(tempfile.mkdtemp()))
+                self.addCleanup(shutil.rmtree, root, True)
+                path = root / relative
+                path.unlink()
+                os.symlink("target.md", path)
+                self.git(root, "add", relative)
+                code, output = self.run_check(root)
+                self.assertEqual(code, 1, output)
+                self.assertIn(relative, output)
+                self.assertIn("not a regular file", output)
+                self.assertNotIn("Traceback", output)
+
+    def test_git_mv_of_the_registry_out_of_path_is_a_deletion_finding(self) -> None:
+        self.git(self.root, "mv", self.REGISTRY, "archived-registry.md")
+        code, output = self.run_check(self.root)
+        self.assertEqual(code, 1, output)
+        self.assertIn("debt registry deleted in the staged tree", output)
+        self.assertNotIn("Traceback", output)
+
+    def test_deleting_code_or_non_contract_markdown_passes(self) -> None:
+        spec = self.root / "doc" / "specs" / "old.md"
+        spec.parent.mkdir(parents=True)
+        spec.write_text("## Debts\n\n- one table row\n", encoding="utf-8")
+        code_file = self.root / "tools" / "old.py"
+        code_file.parent.mkdir(parents=True)
+        code_file.write_text(
+            "# " + "TODO(owner, " + "D-" + "dash-" + "20990101-01): later\n",
+            encoding="utf-8")
+        self.git(self.root, "add", "-A")
+        self.git(self.root, "commit", "-q", "-m", "add files")
+        self.git(self.root, "rm", "-q", "doc/specs/old.md", "tools/old.py")
+        code, output = self.run_check(self.root)
+        self.assertEqual(code, 0, output)

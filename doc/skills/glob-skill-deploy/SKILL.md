@@ -2,8 +2,9 @@
 name: glob-skill-deploy
 description: Deploys an Anthropic Agent Skills skill from doc/skills/<name>/ to live tool directories - opencode, Cursor (project or personal), by copy or symlink (--link). Use when the user asks to deploy, install, or make a skill available to an agent in opencode / Cursor (задеплоить, развернуть или установить навык в opencode / Cursor, сделать навык доступным агенту)
 allowed-tools: Bash(${CLAUDE_SKILL_DIR}/scripts/deploy.sh *)
+disable-model-invocation: true
 metadata:
-  version: 1.3.1
+  version: 1.3.3
   status: stable
   type: hub_glob
   category: skill
@@ -31,8 +32,8 @@ Deploys a skill directory from the repository source (`doc/skills/<name>/`) to l
 ### 1. Validate the package
 
 - `SKILL.md` (uppercase) is at the root of the skill directory.
-- Frontmatter: `name` matches the directory name (strictly checked in Cursor), `description` is filled.
-- The `allowed-tools` / `disable-model-invocation` fields do not block deploy: opencode ignores them, Cursor reads `disable-model-invocation`.
+- Frontmatter: `name` matches the directory name (strictly checked in Cursor), `description` is filled, `metadata.version` and `metadata.status` are present (`glob-skill-migrate-anthropic` package check).
+- `allowed-tools` and `disable-model-invocation` do not block deploy. Both tools read `disable-model-invocation`: a skill with `true` stays out of the list offered to the model and is invoked by name only; opencode treats it as `metadata.opencode/autoinvoke: false`.
 
 ### 2. Choose deploy targets
 

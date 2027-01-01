@@ -14,8 +14,8 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 
-from agent_output import say, summary
-from preflight import ensure  # local module: bytecode stays off before the import
+from agent_output import say, summary  # noqa: E402  # local helper, path set above
+from preflight import ensure  # noqa: E402  # local module: bytecode stays off before the import
 
 SKILLS_DIR = Path("doc/skills")
 SKILLS_INDEX = SKILLS_DIR / "_index_skills_repo.md"
@@ -57,7 +57,12 @@ SKILLS_MAP_NOTE = """Maps task topics to skills (`index_nav_standards.md`, Secti
 
 SKILLS_AUTO = """## Index Auto-Update
 
-On any change to `doc/skills/` (adding, removing, renaming, or updating skill frontmatter), rebuild this index with `glob-update-indexes` and report added, updated, and removed entries. Refine purposes and routing map topics in the skill frontmatter (`metadata.purpose`, `metadata.topic`), not in the generated cells - the next rebuild replaces them; wording rules - `index_nav_standards.md` (Sections 03.03, 04). Sections outside the canonical skeleton are preserved and appended after this section.
+On any change to `doc/skills/` (adding, removing, renaming, or updating skill
+frontmatter), rebuild this index with `glob-update-indexes` and report added, updated,
+and removed entries. Refine purposes and routing map topics in the skill frontmatter
+(`metadata.purpose`, `metadata.topic`), not in the generated cells - the next rebuild
+replaces them; wording rules - `index_nav_standards.md` (Sections 03.03, 04). Sections
+outside the canonical skeleton are preserved and appended after this section.
 """
 
 SPECS_APPLY = """## Mandatory Application
@@ -83,7 +88,10 @@ SPECS_MAP_NOTE = """Maps task topics to specification files.
 
 SPECS_AUTO = """## Index Auto-Update
 
-On any change to `doc/specs/` (adding, removing, renaming, or changing file purpose), rebuild this index with `glob-update-indexes`, fill in purposes (include layout SemVer for `spec_ui.html`), update the routing map per `index_nav_standards.md` (Sections 03.03, 04), and report added, updated, and removed entries.
+On any change to `doc/specs/` (adding, removing, renaming, or changing file
+purpose), rebuild this index with `glob-update-indexes`, fill in purposes (include
+layout SemVer for `spec_ui.html`), update the routing map per `index_nav_standards.md`
+(Sections 03.03, 04), and report added, updated, and removed entries.
 """
 
 PL_APPLY = """## Mandatory Application
@@ -96,7 +104,12 @@ Tagging this file requires applying relevant local skills, not merely reading th
 
 PL_AUTO = """## Index Auto-Update
 
-On any change to `data/skills/` (adding, removing, renaming, or updating skill frontmatter), rebuild this index with `glob-update-indexes` and report added, updated, and removed entries. Refine purposes and routing map topics in the skill frontmatter (`metadata.purpose`, `metadata.topic`), not in the generated cells - the next rebuild replaces them; wording rules - `index_nav_standards.md` (Sections 03.03, 04). Sections outside the canonical skeleton are preserved and appended after this section.
+On any change to `data/skills/` (adding, removing, renaming, or updating skill
+frontmatter), rebuild this index with `glob-update-indexes` and report added, updated,
+and removed entries. Refine purposes and routing map topics in the skill frontmatter
+(`metadata.purpose`, `metadata.topic`), not in the generated cells - the next rebuild
+replaces them; wording rules - `index_nav_standards.md` (Sections 03.03, 04). Sections
+outside the canonical skeleton are preserved and appended after this section.
 """
 
 
@@ -147,14 +160,15 @@ def first_sentence(description: str) -> str:
 
 
 def purpose_value(meta: dict, fallback: str) -> str:
-    """Purpose: explicit frontmatter value, else the full first sentence, else the old index value."""
+    """Purpose: explicit frontmatter value, else the full first sentence of the description.
+
+    A generated index cell is not a storage for edited wording (index_nav_standards.md, 03.03):
+    the previous index value is never carried forward; a lasting wording goes to `metadata.purpose`.
+    """
     explicit = (meta.get("purpose") or "").strip()
     if explicit:
         return explicit
-    desc = (meta.get("description") or "").strip()
-    if desc:
-        return first_sentence(desc)
-    return fallback
+    return first_sentence((meta.get("description") or "").strip()) or "-"
 
 
 def topic_value(purpose: str, explicit: str | None) -> str:
@@ -174,7 +188,10 @@ def check_row(index_label: str, ident: str, purpose: str, topic: str, explicit_t
     if not purpose or purpose == "-":
         return
     if CYRILLIC.search(purpose):
-        say("Warning", f"{index_label}: purpose of `{ident}` is not English, set `metadata.purpose`")
+        say(
+            "Warning",
+            f"{index_label}: purpose of `{ident}` is not English, set `metadata.purpose`",
+        )
     if CYRILLIC.search(topic):
         say("Warning", f"{index_label}: topic of `{ident}` is not English, set `metadata.topic`")
     tail = purpose.rstrip(" .,;:-").rsplit(" ", 1)[-1].lower()
@@ -220,7 +237,8 @@ def area_value(category: str | None, category_name: str | None) -> str:
 
 
 def get_index_version(index_path: Path) -> str:
-    """Return the standards package version from _index_standards.md, else the existing index H1, else 1.0.0.
+    """Return the standards package version from _index_standards.md, else the
+    existing index H1, else 1.0.0.
 
     A package index carries the standards package version (`index_nav_standards.md`, 03.02),
     so the standards index wins over the existing H1: reading the existing H1 first kept
@@ -269,8 +287,12 @@ def frontmatter(path: Path) -> dict:
                 meta[key] = m.group(1).strip()
                 reason = plain_scalar_problem(meta[key])
                 if reason:
-                    say("Warning", f"{path.as_posix()}: frontmatter `{key}` is not a plain YAML scalar "
-                                   f"({reason}); YAML parsers reject it, replace the separator or quote the value")
+                    say(
+                        "Warning",
+                        f"{path.as_posix()}: frontmatter `{key}` is not a plain YAML "
+                        f"scalar ({reason}); YAML parsers reject it, replace the "
+                        "separator or quote the value",
+                    )
     return meta
 
 
@@ -336,14 +358,6 @@ def old_map_rows(path: Path) -> list[tuple[str, str]]:
     return rows
 
 
-def old_map_by_target(path: Path) -> dict[str, str]:
-    """First old routing-map topic per target object."""
-    by_target: dict[str, str] = {}
-    for topic, target in old_map_rows(path):
-        by_target.setdefault(target, topic)
-    return by_target
-
-
 def split_sections(path: Path) -> list[tuple[str, list[str]]]:
     """Existing sections as (heading, body) pairs; H1 and intro are skipped."""
     sections: list[tuple[str, list[str]]] = []
@@ -403,29 +417,6 @@ def append_foreign_sections(lines: list[str], path: Path, label: str) -> None:
         say(label, f"preserved foreign sections: {', '.join(h for h, _ in preserved)}")
 
 
-def merged_topic(ident: str, purpose: str, explicit: str, old_topics: dict[str, str],
-                 label: str, old_purpose: str | None = None) -> str:
-    """Map topic: explicit frontmatter value, else the old index row, else the purpose head.
-
-    The old row survives only while the source text it describes is unchanged. When
-    the description or the purpose moved, the old topic described the previous
-    text, so the derived one replaces it instead of being migrated forever.
-    """
-    explicit = (explicit or "").strip()
-    if explicit:
-        return explicit
-    derived = topic_value(purpose, None)
-    previous = old_topics.get(ident)
-    if previous and previous != derived:
-        if old_purpose is not None and old_purpose != purpose:
-            say("Warning", f"{label}: topic for `{ident}` rebuilt from the changed description")
-            return derived
-        say("Warning", f"{label}: topic for `{ident}` migrated from the previous index, "
-                           f"set `metadata.topic` in frontmatter")
-        return previous
-    return derived
-
-
 def anthropic_meta(path: Path) -> dict:
     text = path.read_text(encoding="utf-8")
     meta = {"name": "", "description": "", "version": "", "type": "", "category": "",
@@ -446,21 +437,11 @@ def anthropic_meta(path: Path) -> dict:
     return meta
 
 
-def warn_purpose_override(label: str, ident: str, meta: dict, old: str | None,
-                          purpose: str) -> None:
-    """Report a previous index purpose replaced by the description."""
-    if not (meta.get("purpose") or "").strip() and old and old != purpose:
-        say("Warning", f"{label}: previous purpose of `{ident}` replaced with the first sentence "
-                           f"of the description, set `metadata.purpose` in frontmatter")
-
-
 def rebuild_skills_index(root: Path) -> tuple[int, int]:
     if not SKILLS_DIR.exists():
         say("Warning", f"skills index skipped: folder {SKILLS_DIR} not found")
         return 0, 0
     ver = get_index_version(SKILLS_INDEX)
-    purposes = old_purposes(SKILLS_INDEX)
-    old_topics = old_map_by_target(SKILLS_INDEX)
     skills = [p for p in sorted(SKILLS_DIR.glob("*.md")) if not p.name.startswith("_index")]
     sub_skills = []
     for d in sorted(SKILLS_DIR.iterdir()):
@@ -470,7 +451,11 @@ def rebuild_skills_index(root: Path) -> tuple[int, int]:
     lines = [
         f"# Repository Skills Index. Version {ver}",
         "",
-        f"Entry point for `doc/skills/` in `{root.name}`: lists global (`glob-*`, `glob_*`) and project (`pg-*`, `pg_*`) skills. Load this index rather than the full directory and use the routing map to open relevant skills. Decision order when norms are absent - `project_standards.md`, Section 07.06.",
+        f"Entry point for `doc/skills/` in `{root.name}`: lists global (`glob-*`, "
+        f"`glob_*`) and project (`pg-*`, `pg_*`) skills. "
+        "Load this index rather than the full directory and use the routing map to open "
+        "relevant skills. Decision order when norms are absent - "
+        "`project_standards.md`, Section 07.06.",
         "",
         "---",
         "",
@@ -492,20 +477,29 @@ def rebuild_skills_index(root: Path) -> tuple[int, int]:
         m = frontmatter(p)
         cls = class_of(p.stem, m["type"])
         ident = m["id"] or p.stem
-        old = purposes.get(ident)
-        purpose = purpose_value(m, old or "-")
-        warn_purpose_override("skills index", ident, m, old, purpose)
-        topic = merged_topic(ident, purpose, m["topic"] or "", old_topics, "skills index",
-                             purposes.get(ident))
-        check_row("skills index", ident, purpose, topic, bool((m["topic"] or "").strip()), dup_topics)
-        lines.append(f"| `{ident}` | {cls} | {area_value(m['category'], m['category_name'])} | {m['auto_apply'] or '-'} | {m['version'] or '-'} | {purpose} |")
+        purpose = purpose_value(m, "-")
+        topic = topic_value(purpose, m["topic"] or "")
+        check_row(
+            "skills index",
+            ident,
+            purpose,
+            topic,
+            bool((m["topic"] or "").strip()),
+            dup_topics,
+        )
+        lines.append(
+            f"| `{ident}` | {cls} | {area_value(m['category'], m['category_name'])} "
+            f"| {m['auto_apply'] or '-'} | {m['version'] or '-'} | {purpose} |",
+        )
         map_rows.append(f"| {topic} | `{ident}` |")
     if skills or sub_skills:
         lines.append("")
     anthropic = [
         d
         for d in sorted(SKILLS_DIR.rglob("SKILL.md"))
+        # A template directory and a vendored payload under assets/ are not skills.
         if "/templates/" not in d.as_posix()
+        and "assets" not in d.relative_to(SKILLS_DIR).parts
     ]
     if anthropic:
         lines += [
@@ -518,13 +512,20 @@ def rebuild_skills_index(root: Path) -> tuple[int, int]:
             m = anthropic_meta(d)
             name = d.parent.relative_to(SKILLS_DIR).as_posix()
             cls = class_of(name, m["type"])
-            old = purposes.get(name)
-            purpose = purpose_value(m, old or "-")
-            warn_purpose_override("skills index", name, m, old, purpose)
-            topic = merged_topic(name, purpose, m["topic"], old_topics, "skills index",
-                                 purposes.get(name))
-            check_row("skills index", name, purpose, topic, bool((m["topic"] or "").strip()), dup_topics)
-            lines.append(f"| `{name}` | {cls} | {area_value(m['category'], m['category_name'])} | {m['version'] or '-'} | {purpose} |")
+            purpose = purpose_value(m, "-")
+            topic = topic_value(purpose, m["topic"])
+            check_row(
+                "skills index",
+                name,
+                purpose,
+                topic,
+                bool((m["topic"] or "").strip()),
+                dup_topics,
+            )
+            lines.append(
+                f"| `{name}` | {cls} | {area_value(m['category'], m['category_name'])} "
+                f"| {m['version'] or '-'} | {purpose} |",
+            )
             map_rows.append(f"| {topic} | `{name}` |")
         lines.append("")
     lines += [
@@ -553,15 +554,16 @@ def rebuild_local_skills_index(root: Path) -> tuple[int, int]:
     if not LOCAL_SKILLS_DIR.exists():
         say("Warning", f"local skills index skipped: folder {LOCAL_SKILLS_DIR} not found")
         return 0, 0
-    purposes = old_purposes(LOCAL_SKILLS_INDEX)
-    old_topics = old_map_by_target(LOCAL_SKILLS_INDEX)
     flat = [p for p in sorted(LOCAL_SKILLS_DIR.glob("*.md")) if not p.name.startswith("_index")]
     dirs = [d for d in sorted(LOCAL_SKILLS_DIR.iterdir())
             if d.is_dir() and not d.name.startswith(".") and (d / "SKILL.md").is_file()]
     lines = [
         "# Local Repository Skills Index",
         "",
-        f"Entry point for `data/skills/` in `{root.name}`: lists local skills (`pr_loc`) excluded from shared indexes. Load this index rather than the full directory and use the routing map to open relevant skills. Decision order when norms are absent - `project_standards.md`, Section 07.06.",
+        f"Entry point for `data/skills/` in `{root.name}`: lists local skills "
+        f"(`pr_loc`) excluded from shared indexes. Load this index rather than the full "
+        "directory and use the routing map to open relevant skills. "
+        "Decision order when norms are absent - `project_standards.md`, Section 07.06.",
         "",
         "---",
         "",
@@ -582,13 +584,20 @@ def rebuild_local_skills_index(root: Path) -> tuple[int, int]:
     for p in flat:
         m = frontmatter(p)
         ident = m["id"] or p.stem
-        old = purposes.get(ident)
-        purpose = purpose_value(m, old or "-")
-        warn_purpose_override("local skills index", ident, m, old, purpose)
-        topic = merged_topic(ident, purpose, m["topic"] or "", old_topics, "local skills index",
-                             purposes.get(ident))
-        check_row("local skills index", ident, purpose, topic, bool((m["topic"] or "").strip()), dup_topics)
-        lines.append(f"| `{ident}` | local | {area_value(m['category'], m['category_name'])} | {m['auto_apply'] or '-'} | {m['version'] or '-'} | {purpose} |")
+        purpose = purpose_value(m, "-")
+        topic = topic_value(purpose, m["topic"] or "")
+        check_row(
+            "local skills index",
+            ident,
+            purpose,
+            topic,
+            bool((m["topic"] or "").strip()),
+            dup_topics,
+        )
+        lines.append(
+            f"| `{ident}` | local | {area_value(m['category'], m['category_name'])} "
+            f"| {m['auto_apply'] or '-'} | {m['version'] or '-'} | {purpose} |",
+        )
         map_rows.append(f"| {topic} | `{ident}` |")
     if flat:
         lines.append("")
@@ -601,13 +610,20 @@ def rebuild_local_skills_index(root: Path) -> tuple[int, int]:
         ]
         for d in dirs:
             m = anthropic_meta(d / "SKILL.md")
-            old = purposes.get(d.name)
-            purpose = purpose_value(m, old or "-")
-            warn_purpose_override("local skills index", d.name, m, old, purpose)
-            topic = merged_topic(d.name, purpose, m["topic"], old_topics, "local skills index",
-                                 purposes.get(d.name))
-            check_row("local skills index", d.name, purpose, topic, bool((m["topic"] or "").strip()), dup_topics)
-            lines.append(f"| `{d.name}` | local | {area_value(m['category'], m['category_name'])} | {m['version'] or '-'} | {purpose} |")
+            purpose = purpose_value(m, "-")
+            topic = topic_value(purpose, m["topic"])
+            check_row(
+                "local skills index",
+                d.name,
+                purpose,
+                topic,
+                bool((m["topic"] or "").strip()),
+                dup_topics,
+            )
+            lines.append(
+                f"| `{d.name}` | local | {area_value(m['category'], m['category_name'])} "
+                f"| {m['version'] or '-'} | {purpose} |",
+            )
             map_rows.append(f"| {topic} | `{d.name}` |")
         lines.append("")
     lines += [
@@ -627,7 +643,10 @@ def rebuild_local_skills_index(root: Path) -> tuple[int, int]:
         say("Warning", f"local skills index: topic equals purpose, set `metadata.topic`: "
                        f"{', '.join(dup_topics)}")
     write_index(LOCAL_SKILLS_INDEX, lines)
-    say("Local skills index", f"{LOCAL_SKILLS_INDEX}: {len(flat)} skills, {len(dirs)} SKILL.md directories")
+    say(
+        "Local skills index",
+        f"{LOCAL_SKILLS_INDEX}: {len(flat)} skills, {len(dirs)} SKILL.md directories",
+    )
     return len(flat), len(dirs)
 
 
@@ -660,7 +679,10 @@ def rebuild_specs_index(root: Path) -> tuple[int, int, int]:
     lines = [
         "# Specifications Index",
         "",
-        f"Entry point for `doc/specs/` in `{root.name}`. Load this index rather than the full directory and open only relevant files via the registry and routing map. Decision order when norms are absent - `project_standards.md`, Section 07.06.",
+        f"Entry point for `doc/specs/` in `{root.name}`. Load this index rather than "
+        "the full directory and open only relevant files via the registry and routing "
+        "map. Decision order when norms are absent - `project_standards.md`, "
+        "Section 07.06.",
         "",
         "---",
         "",
@@ -685,7 +707,10 @@ def rebuild_specs_index(root: Path) -> tuple[int, int, int]:
         ]
         for p in init_files:
             key = f"init/{p.name}"
-            lines.append(f"| `{key}` | {spec_type(p.name)} | {purposes.get(key, purposes.get(p.name, '-'))} |")
+            lines.append(
+                f"| `{key}` | {spec_type(p.name)} "
+                f"| {purposes.get(key, purposes.get(p.name, '-'))} |",
+            )
         lines.append("")
     if subdirs:
         lines += [
@@ -730,25 +755,47 @@ def rebuild_specs_index(root: Path) -> tuple[int, int, int]:
         SPECS_AUTO,
     ]
     write_index(SPECS_INDEX, lines)
-    say("Specs index", f"{SPECS_INDEX}: {len(root_files)} root files, {len(init_files)} init files, {len(subdirs)} subfolders")
+    say(
+        "Specs index",
+        f"{SPECS_INDEX}: {len(root_files)} root files, {len(init_files)} init files, "
+        f"{len(subdirs)} subfolders",
+    )
     return len(root_files), len(init_files), len(subdirs)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Rebuild local repository indexes (_index_skills_repo.md, _index_specs.md, _index_skills_pl.md)"
+        description="Rebuild local repository indexes "
+        "(_index_skills_repo.md, _index_specs.md, _index_skills_pl.md)"
     )
-    parser.add_argument("--dry-run", action="store_true", help="preview the rebuilt indexes without writing them")
-    parser.add_argument("--skills", action="store_true", help="rebuild only doc/skills/_index_skills_repo.md")
-    parser.add_argument("--specs", action="store_true", help="rebuild only doc/specs/_index_specs.md")
-    parser.add_argument("--local-skills", action="store_true", help="rebuild only data/skills/_index_skills_pl.md")
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="preview the rebuilt indexes without writing them",
+    )
+    parser.add_argument(
+        "--skills",
+        action="store_true",
+        help="rebuild only doc/skills/_index_skills_repo.md",
+    )
+    parser.add_argument(
+        "--specs",
+        action="store_true",
+        help="rebuild only doc/specs/_index_specs.md",
+    )
+    parser.add_argument(
+        "--local-skills",
+        action="store_true",
+        help="rebuild only data/skills/_index_skills_pl.md",
+    )
     args = parser.parse_args()
 
     global DRY_RUN
     DRY_RUN = args.dry_run
 
     # Mandatory prerequisite gate: stops before any index write (spec_sync_preflight.md).
-    ensure("glob-update-indexes", allow_install=True)
+    # A dry run installs nothing: a missing tool is reported with the manual command.
+    ensure("glob-update-indexes", allow_install=not DRY_RUN)
     if DRY_RUN:
         say("Mode", "dry-run, indexes are not written")
 

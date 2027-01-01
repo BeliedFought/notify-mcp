@@ -39,9 +39,41 @@ class IndexVersionTests(unittest.TestCase):
             root = Path(tmp)
             existing = write(root / "doc/skills/_index_skills_repo.md",
                              "# Repository Skills Index. Version 2.1.0\n")
-            with mock.patch.object(update_indexes, "STD_INDEX", root / "doc/standards/_index_standards.md"):
+            with mock.patch.object(
+                update_indexes, "STD_INDEX", root / "doc/standards/_index_standards.md"
+            ):
                 self.assertEqual(update_indexes.get_index_version(existing), "2.1.0")
-                self.assertEqual(update_indexes.get_index_version(root / "doc/skills/absent.md"), "1.0.0")
+                self.assertEqual(
+                    update_indexes.get_index_version(root / "doc/skills/absent.md"),
+                    "1.0.0",
+                )
+
+
+class DryRunInstallTests(unittest.TestCase):
+    """A dry run installs nothing: the prerequisite gate runs without the install route."""
+
+    def run_main(self, *argv: str) -> mock.Mock:
+        with contextlib.redirect_stdout(io.StringIO()), \
+                mock.patch.object(update_indexes, "ensure") as ensure, \
+                mock.patch.object(update_indexes, "rebuild_skills_index", return_value=(0, 0)), \
+                mock.patch.object(update_indexes, "rebuild_specs_index", return_value=(0, 0, 0)), \
+                mock.patch.object(
+                    update_indexes, "rebuild_local_skills_index", return_value=(0, 0)
+                ), \
+                mock.patch.object(
+                    update_indexes.Path, "cwd", return_value=Path("/nonexistent-repo")
+                ), \
+                mock.patch.object(sys, "argv", ["update_indexes.py", *argv]):
+            self.assertEqual(update_indexes.main(), update_indexes.EXIT_OK)
+        return ensure
+
+    def test_dry_run_passes_allow_install_false(self):
+        ensure = self.run_main("--dry-run")
+        ensure.assert_called_once_with("glob-update-indexes", allow_install=False)
+
+    def test_apply_keeps_the_install_route(self):
+        ensure = self.run_main()
+        ensure.assert_called_once_with("glob-update-indexes", allow_install=True)
 
 
 class PlainScalarTests(unittest.TestCase):
@@ -74,11 +106,157 @@ class PlainScalarTests(unittest.TestCase):
     def test_frontmatter_is_silent_on_plain_values(self):
         with tempfile.TemporaryDirectory() as tmp:
             clean = write(Path(tmp) / "clean" / "SKILL.md",
-                          "---\nname: clean\ndescription: Rebuilds the indexes - skills and specs\n---\n\n# Clean\n")
+                          "---\nname: clean\n"
+                          "description: Rebuilds the indexes - skills and specs\n"
+                          "---\n\n# Clean\n")
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
                 update_indexes.frontmatter(clean)
             self.assertEqual(out.getvalue(), "")
+
+
+OLD_SKILLS_INDEX = """# Repository Skills Index. Version 1.0.0
+
+## Anthropic Agent Skills (SKILL.md)
+
+| Skill (dir) | Class | Scope | Version | Purpose |
+|-------------|-------|-------|---------|---------|
+| `pg-demo` | project | - | 1.0.0 | Рендерит диаграмму по данным |
+| `pg-explicit` | project | - | 1.0.0 | Old purpose that must not survive |
+
+## Routing Map
+
+| Task topic | File |
+|------------|------|
+| Старая тема диаграммы | `pg-demo` |
+| Old explicit topic | `pg-explicit` |
+"""
+
+DEMO_SKILL = (
+    "---\nname: pg-demo\n"
+    "description: Renders a chart: from a table. Use when the user asks to draw a chart\n"
+    "metadata:\n  version: 1.0.0\n  status: stable\n  type: pr_glob\n---\n\n# Demo\n"
+)
+EXPLICIT_SKILL = (
+    "---\nname: pg-explicit\ndescription: Syncs the index. Use when the user asks to sync\n"
+    "metadata:\n  version: 1.0.0\n  status: stable\n  type: pr_glob\n"
+    "  purpose: Keeps the index in step with the sources.\n"
+    "  topic: refresh the index after a sync\n---\n\n# Explicit\n"
+)
+
+
+class CarryForwardTests(unittest.TestCase):
+    """A generated index cell is not a storage: the skills indexes derive every cell."""
+
+    def rebuild(self, root: Path, function, names: tuple[str, ...]) -> str:
+        values = {
+            "SKILLS_DIR": root / "doc/skills",
+            "SKILLS_INDEX": root / "doc/skills/_index_skills_repo.md",
+            "SPECS_DIR": root / "doc/specs",
+            "SPECS_INDEX": root / "doc/specs/_index_specs.md",
+            "INIT_DIR": root / "doc/specs/init",
+            "LOCAL_SKILLS_DIR": root / "data/skills",
+            "LOCAL_SKILLS_INDEX": root / "data/skills/_index_skills_pl.md",
+            "STD_INDEX": root / "doc/standards/_index_standards.md",
+        }
+        from contextlib import ExitStack
+        with ExitStack() as stack:
+            for name in names:
+                stack.enter_context(mock.patch.object(update_indexes, name, values[name]))
+            stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+            function(root)
+        is_skills = function is update_indexes.rebuild_skills_index
+        index_name = "SKILLS_INDEX" if is_skills else "LOCAL_SKILLS_INDEX"
+        return values[index_name].read_text(encoding="utf-8")
+
+    def test_skills_index_does_not_carry_old_purpose_or_topic(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            index = write(root / "doc/skills/_index_skills_repo.md", OLD_SKILLS_INDEX)
+            write(root / "doc/skills/pg-demo/SKILL.md", DEMO_SKILL)
+            write(root / "doc/skills/pg-explicit/SKILL.md", EXPLICIT_SKILL)
+            text = self.rebuild(
+                root, update_indexes.rebuild_skills_index,
+                ("SKILLS_DIR", "SKILLS_INDEX", "STD_INDEX"),
+            )
+            self.assertNotIn("Рендерит", text)
+            self.assertNotIn("Old purpose that must not survive", text)
+            self.assertNotIn("Старая тема", text)
+            self.assertIn(
+                "| `pg-demo` | project | - | 1.0.0 | Renders a chart: from a table |", text
+            )
+            self.assertIn("| Renders a chart | `pg-demo` |", text)
+            self.assertIn(
+                "| `pg-explicit` | project | - | 1.0.0 | "
+                "Keeps the index in step with the sources. |",
+                text,
+            )
+            self.assertIn("| refresh the index after a sync | `pg-explicit` |", text)
+            self.assertTrue(index.exists())
+
+    def test_local_skills_index_derives_cells_the_same_way(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            old = OLD_SKILLS_INDEX.replace("pg-demo", "pl-demo")
+            old = old.replace("pg-explicit", "pl-explicit")
+            write(root / "data/skills/_index_skills_pl.md", old)
+            write(root / "data/skills/pl-demo/SKILL.md", DEMO_SKILL.replace("pg-demo", "pl-demo"))
+            write(
+                root / "data/skills/pl-explicit/SKILL.md",
+                EXPLICIT_SKILL.replace("pg-explicit", "pl-explicit"),
+            )
+            text = self.rebuild(
+                root, update_indexes.rebuild_local_skills_index,
+                ("LOCAL_SKILLS_DIR", "LOCAL_SKILLS_INDEX"),
+            )
+            self.assertNotIn("Рендерит", text)
+            self.assertIn("| `pl-demo` | local | - | 1.0.0 | Renders a chart: from a table |", text)
+            self.assertIn("| Renders a chart | `pl-demo` |", text)
+
+    def test_vendored_payloads_under_assets_are_not_indexed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            host = DEMO_SKILL.replace("pg-demo", "pg-host")
+            write(root / "doc/skills/pg-host/SKILL.md", host)
+            write(
+                root / "doc/skills/pg-host/assets/kit/payload/vendor/SKILL.md",
+                "---\nname: vendor\nuser-invocable: true\n---\n\n# Vendor\n",
+            )
+            blank = root / "doc/skills/pg-host/templates/blank/SKILL.md"
+            write(blank, "---\nname: blank\n---\n")
+            names = ("SKILLS_DIR", "SKILLS_INDEX", "STD_INDEX")
+            self.rebuild(root, update_indexes.rebuild_skills_index, names)
+            index = root / "doc/skills/_index_skills_repo.md"
+            text = index.read_text(encoding="utf-8")
+            row = "| `pg-host` | project | - | 1.0.0 | Renders a chart: from a table |"
+            self.assertIn(row, text)
+            self.assertNotIn("vendor", text)
+            self.assertNotIn("blank", text)
+
+    def test_specs_index_keeps_hand_maintained_purposes_and_rows(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(root / "doc/specs/_index_specs.md", (
+                "# Specifications Index\n\n## Root Files Registry\n\n"
+                "| File | Type | Purpose |\n|------|------|---------|\n"
+                "| `spec_demo.md` | Module or task specification | Hand-written purpose kept |\n\n"
+                "## Routing Map\n\n| Task topic | File |\n|------------|------|\n"
+                "| Deploy a demo | `spec_demo.md` |\n"
+            ))
+            write(root / "doc/specs/spec_demo.md", "# Demo spec\n")
+            from contextlib import ExitStack
+            with ExitStack() as stack:
+                for name, value in (
+                    ("SPECS_DIR", root / "doc/specs"),
+                    ("SPECS_INDEX", root / "doc/specs/_index_specs.md"),
+                    ("INIT_DIR", root / "doc/specs/init"),
+                ):
+                    stack.enter_context(mock.patch.object(update_indexes, name, value))
+                stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+                update_indexes.rebuild_specs_index(root)
+            text = (root / "doc/specs/_index_specs.md").read_text(encoding="utf-8")
+            self.assertIn("| `spec_demo.md` | Module/task spec | Hand-written purpose kept |", text)
+            self.assertIn("| Deploy a demo | `spec_demo.md` |", text)
 
 
 if __name__ == "__main__":

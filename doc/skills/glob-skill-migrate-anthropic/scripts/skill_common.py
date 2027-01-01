@@ -103,6 +103,81 @@ def has_top_level_type(fm: str) -> bool:
     return bool(re.search(r"^type:\s*\S", fm, re.MULTILINE))
 
 
+# Agent Skills specification allowlist plus the repository extension (02.01).
+FRONTMATTER_KEYS = ("name", "description", "allowed-tools", "license", "metadata", "compatibility")
+EXTENSION_KEYS = ("disable-model-invocation",)
+SKILL_STATUSES = ("draft", "optional", "stable")
+VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
+TOP_LEVEL_KEY_RE = re.compile(r"^([A-Za-z0-9_-]+):")
+
+
+def top_level_keys(fm: str) -> list[str]:
+    """Keys declared at the top level of the frontmatter, in order.
+
+    Indented lines belong to the key above them (a nested block or a folded
+    scalar), so only column-zero keys count.
+    """
+    keys: list[str] = []
+    for line in fm.splitlines():
+        match = TOP_LEVEL_KEY_RE.match(line)
+        if match:
+            keys.append(match.group(1))
+    return keys
+
+
+def metadata_block(fm: str) -> str:
+    """Lines of the `metadata` block (indented children of the key), without the key."""
+    lines: list[str] = []
+    inside = False
+    for line in fm.splitlines():
+        if TOP_LEVEL_KEY_RE.match(line):
+            inside = line.startswith("metadata:")
+            continue
+        if inside and (line.startswith((" ", "\t"))):
+            lines.append(line)
+    return "\n".join(lines)
+
+
+def is_packaged_skill(skill_dir: Path) -> bool:
+    """True for a skill shipped inside an installed tool: `src/data/skills/<name>/` (03.07).
+
+    A packaged skill omits `metadata.type`, the type prefix and the category
+    segment; the rest of the frontmatter rules apply unchanged.
+    """
+    parts = skill_dir.resolve().parts
+    return len(parts) >= 4 and parts[-4:-1] == ("src", "data", "skills")
+
+
+def frontmatter_findings(fm: str) -> list[str]:
+    """Frontmatter rules shared by both checkers (02.01); each finding is a sentence.
+
+    Allowlist of top-level keys, `metadata.version` as X.Y.Z and
+    `metadata.status` from the closed vocabulary. The type, the category and
+    the name are checked by the caller because they need the directory name.
+    """
+    findings: list[str] = []
+    allowed = FRONTMATTER_KEYS + EXTENSION_KEYS
+    for key in top_level_keys(fm):
+        if key not in allowed:
+            findings.append(
+                f"frontmatter key `{key}` is not allowed - allowed: {', '.join(allowed)}"
+            )
+    meta = metadata_block(fm)
+    version = metadata_value(meta, "version")
+    if not version:
+        findings.append("metadata.version not found - required as X.Y.Z")
+    elif not VERSION_RE.match(version):
+        findings.append(f"metadata.version ({version}) is not X.Y.Z")
+    status = metadata_value(meta, "status")
+    if not status:
+        findings.append(f"metadata.status not found - allowed: {', '.join(SKILL_STATUSES)}")
+    elif status not in SKILL_STATUSES:
+        findings.append(
+            f"metadata.status ({status}) is invalid - allowed: {', '.join(SKILL_STATUSES)}"
+        )
+    return findings
+
+
 def name_category(name: str, prefix: str) -> str:
     """Second name segment after the type prefix (without extension)."""
     return re.split(r"[_\-]", name[len(prefix):], maxsplit=1)[0]
