@@ -132,6 +132,22 @@ class RegistryTestCase(unittest.TestCase):
         manifest.write_text(header + body + "\n\n" + "\n".join(summary) + "\n", encoding="utf-8")
         return manifest
 
+    def init_git(self) -> None:
+        """A repository with an identity: the proof and evidence checks read git."""
+        subprocess.run(["git", "-C", str(self.root), "init", "-q"], check=True)
+        subprocess.run(
+            ["git", "-C", str(self.root), "config", "user.email", "test@example.com"], check=True
+        )
+        subprocess.run(
+            ["git", "-C", str(self.root), "config", "user.name", "test"], check=True
+        )
+
+    def git_output(self, *args: str) -> str:
+        result = subprocess.run(
+            ["git", "-C", str(self.root), *args], check=True, capture_output=True, text=True
+        )
+        return result.stdout.strip()
+
     # --- CLI ---------------------------------------------------------------
 
     def test_open_creates_registry_with_marker_and_identity(self) -> None:
@@ -859,6 +875,220 @@ class RegistryTestCase(unittest.TestCase):
         code, output = self.run_cli(debt_check, "--staged", "--format", "agent")
         self.assertEqual(code, 0, output)
 
+    # --- Legacy identity resolution (canon 03.04, 06.01, 06.03) ------------
+
+    def import_aliased_debt(self) -> None:
+        """A registry row whose `Legacy-ID` alias is `D-old-20250101-01-01`."""
+        manifest = self.write_manifest([self.manifest_row(legacy="D-old-20250101-01-01")])
+        code, output = self.run_cli(debt, "migrate", "import", "--manifest", str(manifest))
+        self.assertEqual(code, 0, output)
+
+    def write_ledger(self, line: str) -> None:
+        ledger = self.root / "data" / "memory" / "ledger-20261208.md"
+        ledger.parent.mkdir(parents=True, exist_ok=True)
+        ledger.write_text(f"## Debts\n\n{line}\n", encoding="utf-8")
+
+    def alias_todo(self, alias: str) -> str:
+        """A TODO line naming a legacy alias; split so this file names no identity."""
+        return "# " + "TODO(owner, " + "D-" + alias + "): later\n"
+
+    def test_ledger_line_naming_a_legacy_identity_passes(self) -> None:
+        self.import_aliased_debt()
+        self.write_ledger("- D-old-20250101-01-01 - open - next action")
+        code, output = self.run_cli(debt_check, "--format", "agent")
+        self.assertEqual(code, 0, output)
+        self.assertNotIn("second editable debt source", output)
+
+    def test_ledger_line_naming_a_legacy_identity_is_status_checked(self) -> None:
+        self.import_aliased_debt()
+        self.write_ledger("- D-old-20250101-01-01 - closed - next action")
+        code, output = self.run_cli(debt_check, "--format", "agent")
+        self.assertEqual(code, 0, output)
+        self.assertIn(
+            "ledger status closed differs from registry open for D-old-20250101-01-01", output
+        )
+
+    def test_ledger_line_naming_an_unknown_legacy_identity_is_an_error(self) -> None:
+        self.import_aliased_debt()
+        self.write_ledger("- D-old-20250101-09-09 - open - next action")
+        code, output = self.run_cli(debt_check, "--format", "agent")
+        self.assertEqual(code, 1, output)
+        self.assertIn("ledger references unknown identity D-old-20250101-09-09", output)
+
+    @unittest.skipUnless(shutil.which("git"), "git is not installed")
+    def test_staged_ledger_line_naming_a_legacy_identity_passes(self) -> None:
+        self.import_aliased_debt()
+        self.write_ledger("- D-old-20250101-01-01 - open - next action")
+        self.init_git()
+        # The evidence file must be tracked for the staged registry check.
+        subprocess.run(["git", "-C", str(self.root), "add", "web/x.html", "data"], check=True)
+        code, output = self.run_cli(debt_check, "--staged", "--format", "agent")
+        self.assertEqual(code, 0, output)
+        self.assertNotIn("second editable debt source", output)
+
+    def test_todo_naming_a_legacy_identity_resolves(self) -> None:
+        self.import_aliased_debt()
+        todo = self.root / "run" / "x.py"
+        todo.parent.mkdir(parents=True)
+        todo.write_text(self.alias_todo("old-20250101-01-01"), encoding="utf-8")
+        code, output = self.run_cli(debt_check, "--format", "agent")
+        self.assertEqual(code, 0, output)
+        # An alias that no row carries is reported with its full identity.
+        todo.write_text(self.alias_todo("old-20250101-09-09"), encoding="utf-8")
+        code, output = self.run_cli(debt_check, "--format", "agent")
+        self.assertEqual(code, 1, output)
+        self.assertIn("TODO references unknown identity D-old-20250101-09-09", output)
+
+    @unittest.skipUnless(shutil.which("git"), "git is not installed")
+    def test_staged_todo_naming_a_legacy_identity_resolves(self) -> None:
+        self.import_aliased_debt()
+        todo = self.root / "run" / "x.py"
+        todo.parent.mkdir(parents=True)
+        todo.write_text(self.alias_todo("old-20250101-01-01"), encoding="utf-8")
+        self.init_git()
+        subprocess.run(
+            ["git", "-C", str(self.root), "add", "web/x.html", "data", "run"], check=True
+        )
+        code, output = self.run_cli(debt_check, "--staged", "--format", "agent")
+        self.assertEqual(code, 0, output)
+
+    # --- Ledger status carriers and retirement (debt_standards.md 06.01) ----
+
+    def close_only_debt(self) -> None:
+        """A registry whose single row `D-dash-<TODAY>-01` is `closed`."""
+        self.open_debt()
+        code, output = self.run_cli(debt, "close", debt_id(), "--test", "test/x.py")
+        self.assertEqual(code, 0, output)
+
+    def commit_baseline(self) -> None:
+        self.init_git()
+        subprocess.run(["git", "-C", str(self.root), "add", "-A"], check=True)
+        subprocess.run(["git", "-C", str(self.root), "commit", "-qm", "baseline"], check=True)
+
+    def test_ledger_line_in_a_closed_ledger_is_not_status_checked(self) -> None:
+        self.close_only_debt()
+        self.write_memory("| ledger-20261208.md | closed |\n", ("ledger-20261208.md",))
+        self.write_ledger(f"- {debt_id()} - open - act")
+        code, output = self.run_cli(debt_check, "--format", "agent")
+        self.assertEqual(code, 0, output)
+        self.assertNotIn("differs from registry", output)
+
+    def test_ledger_line_in_an_active_ledger_is_status_checked(self) -> None:
+        self.close_only_debt()
+        self.write_memory("| ledger-20261208.md | active |\n", ("ledger-20261208.md",))
+        self.write_ledger(f"- {debt_id()} - open - act")
+        code, output = self.run_cli(debt_check, "--format", "agent")
+        self.assertEqual(code, 0, output)
+        self.assertIn(
+            f"ledger status open differs from registry closed for {debt_id()}", output
+        )
+
+    def test_ledger_short_form_line_is_status_checked(self) -> None:
+        self.open_debt()
+        self.write_memory("| ledger-20261208.md | active |\n", ("ledger-20261208.md",))
+        self.write_ledger(f"- {debt_id()} - closed")
+        code, output = self.run_cli(debt_check, "--format", "agent")
+        self.assertEqual(code, 0, output)
+        self.assertIn(
+            f"ledger status closed differs from registry open for {debt_id()}", output
+        )
+
+    def test_ledger_line_broken_across_lines_is_not_a_pointer(self) -> None:
+        self.close_only_debt()
+        self.write_memory("| ledger-20261208.md | active |\n", ("ledger-20261208.md",))
+        # No `## Debts` section: the duplicate-source gate stays out of this case.
+        ledger = self.root / "data" / "memory" / "ledger-20261208.md"
+        ledger.write_text(
+            f"# Session Ledger\n\n- {debt_id()}\n  - open - act\n", encoding="utf-8"
+        )
+        code, output = self.run_cli(debt_check, "--format", "agent")
+        self.assertEqual(code, 0, output)
+        self.assertNotIn("differs from registry", output)
+
+    def test_ledger_without_a_row_still_fails(self) -> None:
+        self.open_debt()
+        self.write_memory("| ledger-20261214.md | active |\n", ("ledger-20261214.md",))
+        (self.root / "data" / "memory" / "ledger-20261215.md").write_text(
+            f"## Debts\n\n- {debt_id()} - closed\n", encoding="utf-8"
+        )
+        code, output = self.run_cli(debt_check, "--format", "agent")
+        self.assertEqual(code, 1, output)
+        self.assertIn("ledger-20261215.md: no row in the memory registry", output)
+
+    def test_ledger_without_carriers_is_checked_as_active(self) -> None:
+        self.close_only_debt()
+        self.write_ledger(f"- {debt_id()} - open - act")
+        code, output = self.run_cli(debt_check, "--format", "agent")
+        self.assertEqual(code, 0, output)
+        self.assertIn(
+            f"ledger status open differs from registry closed for {debt_id()}", output
+        )
+
+    def test_ledger_with_an_active_header_is_checked(self) -> None:
+        self.close_only_debt()
+        ledger = self.root / "data" / "memory" / "ledger-20261208.md"
+        self.write_ledger(f"- {debt_id()} - open - act")
+        header = ledger.read_text(encoding="utf-8")
+        ledger.write_text(f"Status: active\n\n{header}", encoding="utf-8")
+        code, output = self.run_cli(debt_check, "--format", "agent")
+        self.assertEqual(code, 0, output)
+        self.assertIn(
+            f"ledger status open differs from registry closed for {debt_id()}", output
+        )
+
+    @unittest.skipUnless(shutil.which("git"), "git is not installed")
+    def test_staged_retirement_of_a_closed_ledger_passes(self) -> None:
+        self.write_memory(
+            "| ledger-20261231.md | closed, session ledger |\n", ("ledger-20261231.md",)
+        )
+        self.commit_baseline()
+        memory = self.root / "data" / "memory" / "memory.md"
+        memory.write_text(
+            memory.read_text(encoding="utf-8").replace(
+                "| ledger-20261231.md | closed, session ledger |\n", ""
+            ),
+            encoding="utf-8",
+        )
+        subprocess.run(["git", "-C", str(self.root), "add", "data/memory/memory.md"], check=True)
+        subprocess.run(
+            ["git", "-C", str(self.root), "rm", "-q", "data/memory/ledger-20261231.md"],
+            check=True,
+        )
+        code, output = self.run_cli(debt_check, "--staged", "--format", "agent")
+        self.assertEqual(code, 0, output)
+        self.assertNotIn("ledger deleted in the staged tree", output)
+
+    @unittest.skipUnless(shutil.which("git"), "git is not installed")
+    def test_staged_ledger_deletion_with_its_row_present_fails(self) -> None:
+        self.write_memory(
+            "| ledger-20261231.md | closed, session ledger |\n", ("ledger-20261231.md",)
+        )
+        self.commit_baseline()
+        subprocess.run(
+            ["git", "-C", str(self.root), "rm", "-q", "data/memory/ledger-20261231.md"],
+            check=True,
+        )
+        code, output = self.run_cli(debt_check, "--staged", "--format", "agent")
+        self.assertEqual(code, 1, output)
+        self.assertIn("ledger deleted in the staged tree", output)
+
+    def test_archived_ledger_on_disk_yields_no_finding(self) -> None:
+        self.open_debt()
+        self.write_memory("| ledger-20261214.md | active |\n", ("ledger-20261214.md",))
+        archive = self.root / "data" / "memory" / ".arch"
+        archive.mkdir()
+        (archive / "ledger-20261120.md").write_text(
+            "- D-dash-20990101-99 - open - act\n", encoding="utf-8"
+        )
+        code, output = self.run_cli(debt_check, "--format", "agent")
+        self.assertEqual(code, 0, output)
+        self.assertNotIn("unknown identity", output)
+        # The same archive without the memory registry: no ledger finding either.
+        (self.root / "data" / "memory" / "memory.md").unlink()
+        code, output = self.run_cli(debt_check, "--format", "agent")
+        self.assertEqual(code, 0, output)
+        self.assertNotIn("unknown identity", output)
+
     # --- Manifest checks ---------------------------------------------------
 
     def test_manifest_rejects_duplicate_source_locator(self) -> None:
@@ -1349,6 +1579,118 @@ class RegistryTestCase(unittest.TestCase):
         self.assertEqual(code, 1, output)
         self.assertIn("not in the registry", output.lower())
 
+    # --- Closing proofs resolve (canon 03.03, 04.03, 07.02) ------------------
+
+    def closed_row(self, proof: str) -> str:
+        """A closed manifest row of this repository, verifiable by the checker."""
+        return self.manifest_row(
+            disposition="closed",
+            status="closed",
+            closed="2026-12-08",
+            proof=proof,
+            importance="S2",
+            repository=self.root.name,
+        )
+
+    def verify_manifest(self, row: str) -> tuple[int, str]:
+        manifest = self.write_manifest([row])
+        return self.run_cli(debt, "migrate", "verify", "--manifest", str(manifest))
+
+    @unittest.skipUnless(shutil.which("git"), "git is not installed")
+    def test_manifest_closed_commit_proof_must_resolve(self) -> None:
+        self.init_git()
+        subprocess.run(["git", "-C", str(self.root), "add", "web/x.html"], check=True)
+        subprocess.run(["git", "-C", str(self.root), "commit", "-qm", "init"], check=True)
+        subprocess.run(
+            ["git", "-C", str(self.root), "tag", "-a", "pinned", "-m", "pinned"], check=True
+        )
+        refused = {
+            "an unknown hash": "1234567",
+            "a blob": self.git_output("rev-parse", "HEAD:web/x.html"),
+            "a tree": self.git_output("rev-parse", "HEAD^{tree}"),
+        }
+        for label, value in refused.items():
+            with self.subTest(label):
+                code, output = self.verify_manifest(self.closed_row(f"commit {value}"))
+                self.assertEqual(code, 1, output)
+                self.assertIn(f"commit {value} is not a commit of this repository", output)
+        accepted = {
+            "the head commit": self.git_output("rev-parse", "--short=7", "HEAD"),
+            # An annotated tag hash peels to its commit.
+            "an annotated tag": self.git_output("rev-parse", "pinned"),
+        }
+        for label, value in accepted.items():
+            with self.subTest(label):
+                code, output = self.verify_manifest(self.closed_row(f"commit {value}"))
+                self.assertEqual(code, 0, output)
+
+    @unittest.skipUnless(shutil.which("git"), "git is not installed")
+    def test_manifest_closed_path_proof_must_exist(self) -> None:
+        self.init_git()
+        reports = self.root / "data" / "reports"
+        reports.mkdir(parents=True)
+        (reports / "x.pdf").write_bytes(b"%PDF-1.4\n")
+        for proof, message in (
+            (
+                "test test/missing.py",
+                "path test/missing.py does not exist in the tree or at the "
+                "pre-debts-migration tag",
+            ),
+            (
+                "measurement data/reports/x.pdf",
+                "path data/reports/x.pdf is in a forbidden zone or not repository-relative",
+            ),
+        ):
+            with self.subTest(proof=proof):
+                code, output = self.verify_manifest(self.closed_row(proof))
+                self.assertEqual(code, 1, output)
+                self.assertIn(message, output)
+
+    @unittest.skipUnless(shutil.which("git"), "git is not installed")
+    def test_manifest_closed_path_proof_falls_back_to_the_migration_tag(self) -> None:
+        self.init_git()
+        (self.root / "test" / "old.py").write_text("pass\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(self.root), "add", "web/x.html", "test"], check=True)
+        subprocess.run(["git", "-C", str(self.root), "commit", "-qm", "init"], check=True)
+        subprocess.run(["git", "-C", str(self.root), "tag", "pre-debts-migration"], check=True)
+        # The manifest is a read-only import snapshot: a test renamed later still proves.
+        (self.root / "test" / "old.py").unlink()
+        code, output = self.verify_manifest(self.closed_row("test test/old.py"))
+        self.assertEqual(code, 0, output)
+
+    @unittest.skipUnless(shutil.which("git"), "git is not installed")
+    def test_registry_history_proof_that_does_not_resolve_warns(self) -> None:
+        self.init_git()
+        subprocess.run(["git", "-C", str(self.root), "add", "web/x.html"], check=True)
+        subprocess.run(["git", "-C", str(self.root), "commit", "-qm", "init"], check=True)
+        head = self.git_output("rev-parse", "--short=7", "HEAD")
+        self.open_debt("Unknown commit")
+        self.run_cli(debt, "close", debt_id(1), "--commit", "1234567")
+        self.open_debt("Missing test")
+        self.run_cli(debt, "close", debt_id(2), "--test", "test/missing.py")
+        self.open_debt("Resolved commit")
+        self.run_cli(debt, "close", debt_id(3), "--commit", head)
+        code, output = self.run_cli(debt_check, "--format", "agent")
+        self.assertEqual(code, 0, output)
+        self.assertIn(
+            f"closing proof of {debt_id(1)}: commit 1234567 is not a commit of this "
+            "repository",
+            output,
+        )
+        self.assertIn(f"closing proof of {debt_id(2)}: path test/missing.py does not exist", output)
+        self.assertNotIn(head, output)
+
+    @unittest.skipUnless(shutil.which("git"), "git is not installed")
+    def test_registry_history_free_text_proof_is_not_judged(self) -> None:
+        self.init_git()
+        subprocess.run(["git", "-C", str(self.root), "add", "web/x.html"], check=True)
+        subprocess.run(["git", "-C", str(self.root), "commit", "-qm", "init"], check=True)
+        self.open_debt("Free text")
+        self.run_cli(debt, "close", debt_id(), "--test", "uvx ruff check: 0 findings")
+        code, output = self.run_cli(debt_check, "--format", "agent")
+        self.assertEqual(code, 0, output)
+        self.assertNotIn("warning", output)
+
     def test_manifest_rejects_accepted_without_reason(self) -> None:
         row = self.manifest_row(status="accepted", review="2027-01-01", reason="-")
         manifest = self.write_manifest([row])
@@ -1379,6 +1721,61 @@ class RegistryTestCase(unittest.TestCase):
         code, output = self.run_cli(debt, "edit", debt_id(), "--evidence", "web/y.html:1")
         self.assertEqual(code, 1, output)
         self.assertIn("not tracked", output.lower())
+
+    # --- Evidence zones (canon 03.03, 08.05) ---------------------------------
+
+    def test_checker_rejects_evidence_in_a_forbidden_zone(self) -> None:
+        self.open_debt()
+        zones = ("tmp", ".arch", "data/reports", "data/cache", ".trash")
+        for zone in zones:
+            path = self.root / zone / "x.md"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("proof\n", encoding="utf-8")
+        original = self.read_registry()
+        for zone in zones:
+            with self.subTest(zone=zone):
+                self.registry.write_text(
+                    original.replace("web/x.html:1", f"{zone}/x.md:1", 1), encoding="utf-8"
+                )
+                code, output = self.run_cli(debt_check, "--format", "agent")
+                self.assertEqual(code, 1, output)
+                self.assertIn(f"evidence path is in a forbidden zone: {zone}/x.md", output)
+
+    def test_open_and_edit_refuse_a_forbidden_zone_evidence(self) -> None:
+        (self.root / "tmp").mkdir()
+        (self.root / "tmp" / "x.md").write_text("proof\n", encoding="utf-8")
+        for command in ("open", "suspect"):
+            with self.subTest(command=command):
+                code, output = self.run_cli(
+                    debt,
+                    command,
+                    "--class",
+                    "defect",
+                    "--area",
+                    "dash",
+                    "--item",
+                    "Forbidden zone",
+                    "--evidence",
+                    "tmp/x.md:1",
+                )
+                self.assertEqual(code, 1, output)
+                self.assertIn("error: evidence path is in a forbidden zone: tmp/x.md", output)
+                self.assertFalse(self.registry.exists())
+        self.open_debt()
+        code, output = self.run_cli(debt, "edit", debt_id(), "--evidence", "tmp/x.md:1")
+        self.assertEqual(code, 1, output)
+        self.assertIn("error: evidence path is in a forbidden zone: tmp/x.md", output)
+        self.assertIn("web/x.html:1", self.read_registry())
+
+    def test_checker_rejects_an_absolute_evidence_path(self) -> None:
+        self.open_debt()
+        absolute = f"{self.root / 'web' / 'x.html'}:1"
+        self.registry.write_text(
+            self.read_registry().replace("web/x.html:1", absolute, 1), encoding="utf-8"
+        )
+        code, output = self.run_cli(debt_check, "--format", "agent")
+        self.assertEqual(code, 1, output)
+        self.assertIn("evidence path is not repository-relative:", output)
 
     def test_import_in_work_records_link(self) -> None:
         row = self.manifest_row(
@@ -1847,7 +2244,7 @@ class RegistryLockTests(RegistryTestCase):
         ]
 
     def registry_ids(self) -> list[str]:
-        return re.findall(r"^\| (D-dash-\d{8}-\d{2}) \|", self.read_registry(), re.M)
+        return re.findall(r"^\| (D-dash-\d{8}-\d{2}) \|", self.read_registry(), re.MULTILINE)
 
     def test_the_registry_lock_is_exclusive_and_released(self) -> None:
         lock = debt_lib.registry_lock_path(self.root)
@@ -1881,7 +2278,7 @@ class RegistryLockTests(RegistryTestCase):
     def test_a_linked_worktree_keeps_its_lock_under_its_git_directory(self) -> None:
         git_dir = self.root / "main" / ".git" / "worktrees" / "wt"
         git_dir.mkdir(parents=True)
-        (self.root / ".git").write_text("gitdir: {}\n".format(git_dir), encoding="utf-8")
+        (self.root / ".git").write_text(f"gitdir: {git_dir}\n", encoding="utf-8")
         self.assertEqual(debt_lib.registry_lock_path(self.root),
                          git_dir / "locks" / "glob-debts.lock")
 
@@ -1910,8 +2307,8 @@ class RegistryLockTests(RegistryTestCase):
         def writer(item: str, done: threading.Event | None = None) -> None:
             try:
                 if debt.main(self.open_argv(item)) != 0:
-                    failures.append("writer {} failed".format(item))
-            except Exception as error:  # reported through `failures`
+                    failures.append(f"writer {item} failed")
+            except Exception as error:  # noqa: BLE001  # reported through `failures`
                 failures.append(repr(error))
             finally:
                 if done is not None:
@@ -1951,7 +2348,7 @@ class RegistryLockTests(RegistryTestCase):
         for index in range(self.WRITERS):
             processes.append(subprocess.Popen(
                 [sys.executable, "-c", waiter, str(barrier), sys.executable,
-                 str(SCRIPTS / "debt.py"), *self.open_argv("item {}".format(index))],
+                 str(SCRIPTS / "debt.py"), *self.open_argv(f"item {index}")],
                 stdout=subprocess.DEVNULL, stderr=subprocess.PIPE))
         time.sleep(0.3)
         barrier.touch()

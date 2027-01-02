@@ -80,9 +80,16 @@ SECRET_RE = re.compile(r"(?i)\b(password|passwd|secret|token|api[_-]?key)\b\s*[:
 PRIVATE_KEY_RE = re.compile(r"BEGIN [A-Z ]*PRIVATE KEY")
 AWS_KEY_RE = re.compile(r"\bAKIA[0-9A-Z]{16}\b")
 TODO_RE = re.compile(r"TODO\(([^)]*)\)")
-DEBT_ID_IN_TEXT_RE = re.compile(r"D-[a-z][a-z0-9-]*-\d{8}-\d{2,}")
+# A new identity or a `Legacy-ID` alias with its fourth segment (canon 03.04);
+# shared by the ledger line patterns and by the identity quoted in a TODO or a pointer.
+IDENTITY_RE_BODY = r"D-[a-z][a-z0-9-]*-\d{8}-\d{2,}(?:-\d{2})?"
+DEBT_ID_IN_TEXT_RE = re.compile(IDENTITY_RE_BODY)
+# One physical line: `[ \t]` separators keep a pointer spread over two lines
+# from matching as one, and the action after the third dash is optional so the
+# short form `- D-<...> - closed` is matched too (debt_standards.md 06.01).
 LEDGER_RE = re.compile(
-    r"^-\s+`?(?P<id>D-[a-z][a-z0-9-]*-\d{8}-\d{2,})`?\s+-\s+(?P<status>[a-z-]+)\s+-",
+    rf"^-[ \t]+`?(?P<id>{IDENTITY_RE_BODY})`?[ \t]+-[ \t]+"
+    rf"(?P<status>[a-z]+(?:-[a-z]+)*)(?:[ \t]+-[ \t]+\S.*)?$",
     re.MULTILINE,
 )
 # The lifecycle of a session ledger in the `memory.md` registry
@@ -92,6 +99,9 @@ MEMORY_LEDGER_ROW_RE = re.compile(
     r"^\|\s*`?(?P<file>ledger-\d{8}\.md)`?\s*\|\s*(?P<status>[^|]*?)\s*\|",
     re.MULTILINE,
 )
+# The `Status:` header line of a ledger file: its first word carries the
+# lifecycle status when the memory registry has no row for the file.
+LEDGER_HEADER_STATUS_RE = re.compile(r"^Status:[ \t]+([A-Za-z-]+)", re.MULTILINE)
 MEMORY_INDEX = "data/memory/memory.md"
 SCAN_TEXT_RE = re.compile(r"(?i)\b(debt|долг|defect|риск|risk)\b")
 SCAN_SECTION_RE = re.compile(
@@ -528,7 +538,7 @@ def exclusive_lock(path: Path):
             handle.seek(0)
             msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
         else:
-            raise RuntimeError("no file lock on this platform: {}".format(path))
+            raise RuntimeError(f"no file lock on this platform: {path}")
         locked = True
         yield path
     finally:
@@ -577,6 +587,115 @@ def evidence_path(evidence: str) -> str | None:
     return match.group("path") if match else None
 
 
+def evidence_problem(root: Path, evidence: str) -> str | None:
+    """Return the finding text of an invalid evidence locator, else None.
+
+    Canon 03.03: `path:line` relative to the repository root, the file tracked,
+    never `tmp/`, `data/reports/`, `data/cache/`, `.arch/`, `~` or an absolute
+    host path. One rule for the CLI (`open`, `suspect`, `edit`) and the checker.
+    """
+    path = evidence_path(evidence)
+    if path is None:
+        return "evidence must be a repository path with a line, path:line"
+    if path.startswith(("/", "~")) or re.match(r"^[A-Za-z]:[\\/]", path):
+        return f"evidence path is not repository-relative: {path}"
+    if _is_skipped(Path(path)):
+        return f"evidence path is in a forbidden zone: {path}"
+    if not (root / path).exists():
+        return f"evidence path does not exist: {path}"
+    if is_tracked(root, path) is False:
+        return f"evidence path is not tracked: {path}"
+    return None
+
+
+CLOSING_COMMIT_RE = re.compile(r"^(?:commit\s+)?([0-9a-f]{7,40})$")
+CLOSING_ARTIFACT_RE = re.compile(r"^(?:test|measurement)\s+(\S+)$")
+
+
+def _names_this_repository(root: Path, repository: str) -> bool:
+    """True when a manifest row belongs to this repository.
+
+    A foreign row is not verifiable here.
+    """
+    return strip_cell(repository) in ("", "-", root.name)
+
+
+def closing_proof_problem(
+    root: Path, proof: str, repository: str = "-", fallback_tag: str = ""
+) -> str | None:
+    """Return the finding text of a closing proof that does not resolve, else None.
+
+    Canon 03.03 and 04.03, read-only: `commit <hash>` is a commit of this
+    repository (`git cat-file -e <hash>^{commit}`, so an annotated tag peels to
+    its commit and a blob or a tree is refused); `test <path>` and
+    `measurement <path>` name a tracked file of the current tree, else a file
+    of the migration tag, because the manifest is a read-only import snapshot.
+    A foreign row and a root without a git directory are not verifiable here.
+    """
+    text = strip_cell(proof)
+    if text in ("", "-") or not _names_this_repository(root, repository):
+        return None
+    match = CLOSING_COMMIT_RE.match(text)
+    if match is not None:
+        if not (root / ".git").exists():
+            return None
+        result = subprocess.run(
+            ["git", "-C", str(root), "cat-file", "-e", match.group(1) + "^{commit}"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+        if result.returncode == 0:
+            return None
+        return f"commit {match.group(1)} is not a commit of this repository"
+    match = CLOSING_ARTIFACT_RE.match(text)
+    if match is None:
+        return None
+    path = match.group(1)
+    if path.startswith(("/", "~")) or _is_skipped(Path(path)):
+        return f"path {path} is in a forbidden zone or not repository-relative"
+    if (root / path).is_file() and is_tracked(root, path) is not False:
+        return None
+    if fallback_tag and (root / ".git").exists():
+        result = subprocess.run(
+            ["git", "-C", str(root), "cat-file", "-e", f"{fallback_tag}:{path}"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+        if result.returncode == 0:
+            return None
+        return f"path {path} does not exist in the tree or at the {fallback_tag} tag"
+    if (root / path).is_file():
+        return f"path {path} is not a tracked file of the tree"
+    return f"path {path} does not exist"
+
+
+def history_proof_problem(root: Path, history: str) -> str | None:
+    """The problem of the closing proof in a history field; free text is not judged.
+
+    The proof is the text after the last `closed by`, up to the end of that
+    entry. A commit hash and a `test` or `measurement` path are structured; the
+    CLI records a bare test or measurement path, which counts as a test path.
+    """
+    index = history.lower().rfind("closed by")
+    if index < 0:
+        return None
+    rest = history[index + len("closed by") :]
+    proof = strip_cell(re.split(r"[`;\n]", rest, maxsplit=1)[0])
+    if not proof:
+        return None
+    if not CLOSING_COMMIT_RE.match(proof) and not CLOSING_ARTIFACT_RE.match(proof):
+        if re.search(r"\s", proof):
+            return None
+        proof = f"test {proof}"
+    return closing_proof_problem(root, proof)
+
+
 def validate_registry(registry: Registry, root: Path) -> list[Finding]:
     findings: list[Finding] = []
     if registry.legacy:
@@ -616,15 +735,9 @@ def validate_registry(registry: Registry, root: Path) -> list[Finding]:
         if row.get("Opened") == "-":
             findings.append(Finding("opened date is required", line))
         evidence = row.get("Evidence", "-")
-        path = evidence_path(evidence)
-        if path is None:
-            findings.append(
-                Finding("evidence must be a repository path with a line, path:line", line)
-            )
-        elif not (root / path).exists():
-            findings.append(Finding(f"evidence path does not exist: {path}", line))
-        elif is_tracked(root, path) is False:
-            findings.append(Finding(f"evidence path is not tracked: {path}", line))
+        problem = evidence_problem(root, evidence)
+        if problem is not None:
+            findings.append(Finding(problem, line))
         status = row.get("Status")
         fields = registry.blocks.get(identity, {})
         block_text = " ".join(f"{key}={value}" for key, value in fields.items())
@@ -659,8 +772,17 @@ def validate_registry(registry: Registry, root: Path) -> list[Finding]:
         if status == "closed":
             if row.get("Closed") == "-":
                 findings.append(Finding("closed debt requires a closed date", line))
-            if "closed by" not in fields.get("history", "").lower():
+            history = fields.get("history", "")
+            if "closed by" not in history.lower():
                 findings.append(Finding("closed debt requires a closing proof", line))
+            else:
+                # A warning until a cross-repository proof can be expressed: such a
+                # proof reads as stale here, and free text is not judged.
+                problem = history_proof_problem(root, history)
+                if problem is not None:
+                    findings.append(
+                        Finding(f"closing proof of {identity}: {problem}", line, "warning")
+                    )
         elif status in {"rejected", "duplicate"} and row.get("Closed") == "-":
             findings.append(Finding(f"{status} requires a decision date in Closed", line))
         if status == "duplicate":
@@ -705,11 +827,21 @@ def validate_registry(registry: Registry, root: Path) -> list[Finding]:
     return findings
 
 
+def find_row(registry: Registry, identity: str) -> dict | None:
+    """Resolve a new identity or its `Legacy-ID` alias to the registry row (canon 03.04)."""
+    row = registry.row(identity)
+    if row is not None:
+        return row
+    for candidate in registry.rows:
+        if registry.blocks.get(candidate["ID"], {}).get("legacy-id") == identity:
+            return candidate
+    return None
+
+
 def check_todos(root: Path, registry: Registry | None) -> list[Finding]:
     findings: list[Finding] = []
     if registry is not None and registry.legacy:
         return findings
-    rows = {row["ID"]: row for row in registry.rows} if registry is not None else {}
     for path in iter_source_files(root):
         try:
             text = path.read_text(encoding="utf-8")
@@ -718,7 +850,7 @@ def check_todos(root: Path, registry: Registry | None) -> list[Finding]:
         for match in TODO_RE.finditer(text):
             inner = match.group(1)
             for identity in DEBT_ID_IN_TEXT_RE.findall(inner):
-                row = rows.get(identity)
+                row = find_row(registry, identity) if registry is not None else None
                 if row is None:
                     findings.append(
                         Finding(f"TODO references unknown identity {identity}", path=str(path))
@@ -733,20 +865,75 @@ def check_todos(root: Path, registry: Registry | None) -> list[Finding]:
     return findings
 
 
+def ledger_row_status(cell: str) -> str:
+    """The status word of a `memory.md` status cell: the text before the comma."""
+    return cell.split(",")[0].strip().split(" ")[0].lower()
+
+
+def ledger_status(
+    root: Path, name: str, memory_text: str | None = None, ledger_text: str | None = None
+) -> str:
+    """The lifecycle status of one ledger file (memory_standards.md 04.03).
+
+    The carrier is the `memory.md` row first, then the ledger's own
+    `Status:` header line; without either carrier the ledger counts as
+    `active` and is checked. `memory_text` and `ledger_text` override the
+    working-tree files, so a staged or a deleted blob carries its own status.
+    """
+    if memory_text is None:
+        path = root / "data" / "memory" / "memory.md"
+        if path.is_file():
+            try:
+                memory_text = path.read_text(encoding="utf-8")
+            except OSError:
+                memory_text = None
+    if memory_text is not None:
+        for match in MEMORY_LEDGER_ROW_RE.finditer(memory_text):
+            if match.group("file") == name:
+                word = ledger_row_status(match.group("status"))
+                if word in LEDGER_STATUSES:
+                    return word
+    if ledger_text is None:
+        path = root / "data" / "memory" / name
+        if path.is_file():
+            try:
+                ledger_text = path.read_text(encoding="utf-8")
+            except OSError:
+                ledger_text = None
+    if ledger_text is not None:
+        match = LEDGER_HEADER_STATUS_RE.search(ledger_text)
+        word = match.group(1).lower() if match else ""
+        if word in LEDGER_STATUSES:
+            return word
+    return "active"
+
+
 def check_ledger(root: Path, registry: Registry | None) -> list[Finding]:
     findings: list[Finding] = []
     memory = root / "data" / "memory"
     if not memory.exists() or registry is None or registry.legacy:
         return findings
-    rows = {row["ID"]: row for row in registry.rows}
+    memory_text = None
+    memory_path = memory / "memory.md"
+    if memory_path.is_file():
+        try:
+            memory_text = memory_path.read_text(encoding="utf-8")
+        except OSError:
+            memory_text = None
     for path in sorted(memory.glob("ledger-*.md")):
         try:
             text = path.read_text(encoding="utf-8")
         except OSError:
             continue
+        # A `closed` or `superseded` ledger is a dated record (06.01): its
+        # pointer lines are not compared with the registry.
+        if ledger_status(
+            root, path.name, memory_text=memory_text, ledger_text=text
+        ) != "active":
+            continue
         for match in LEDGER_RE.finditer(text):
             identity, status = match.group("id"), match.group("status")
-            row = rows.get(identity)
+            row = find_row(registry, identity)
             if row is None:
                 findings.append(
                     Finding(f"ledger references unknown identity {identity}", path=str(path))
@@ -779,7 +966,7 @@ def ledger_status_findings(
     for match in MEMORY_LEDGER_ROW_RE.finditer(memory_text):
         name = match.group("file")
         listed.add(name)
-        word = match.group("status").split(",")[0].strip().split(" ")[0].lower()
+        word = ledger_row_status(match.group("status"))
         if word not in LEDGER_STATUSES:
             findings.append(
                 Finding(
@@ -898,7 +1085,7 @@ def blank_fenced_and_comments(text: str) -> str:
 
 
 LEDGER_CLOSED_RE = re.compile(
-    r"^-\s+`?(?P<id>D-[a-z][a-z0-9-]*-\d{8}-\d{2,})`?\s+-\s+(?P<status>[a-z-]+)\s*$"
+    rf"^-\s+`?(?P<id>{IDENTITY_RE_BODY})`?\s+-\s+(?P<status>[a-z-]+)\s*$"
 )
 # Canon 06.01: the section also carries the open count computed by the CLI.
 LEDGER_COUNT_RE = re.compile(r"(?i)^\W*(debt list|active|open|result|debts?)\b[^|]*:\s*\d")
@@ -1073,8 +1260,7 @@ def _resolve_locator(
         return None
     if not (root / ".git").exists():
         return None
-    repo_name = strip_cell(repository)
-    if repo_name not in ("", "-", root.name):
+    if not _names_this_repository(root, repository):
         return None
     if "@" in locator:
         number, tag = locator.rsplit("@", 1)
@@ -1387,6 +1573,16 @@ def check_manifest(
             )
             if problem:
                 findings.append(Finding(problem))
+            # The shape finding above stays; this one asks whether the proof resolves.
+            if width >= 15 and disposition in IMPORTING and _manifest_status(row) == "closed":
+                problem = closing_proof_problem(
+                    root,
+                    row["Closing proof"],
+                    row["Repository"],
+                    fallback_tag="pre-debts-migration",
+                )
+                if problem:
+                    findings.append(Finding(f"closing proof of {new_id}: {problem}"))
     summary: dict[str, int] = {}
     for line in lines:
         match = re.match(r"^-\s+([^:]+):\s*(\d+)\b", line)

@@ -22,6 +22,7 @@ Usage:
 
 import ast
 import compileall
+import os
 import re
 import shutil
 import sys
@@ -227,6 +228,16 @@ def check_scripts(skill_dir: Path) -> tuple[int, int]:
     scripts_dir = skill_dir / "scripts"
     if not scripts_dir.is_dir():
         return 0, 0
+    # The execute bit exists on POSIX only: on Windows os.stat derives st_mode
+    # from the file attributes and no file carries 0o111, so the test would
+    # report every script. The reference there is the git index mode 100755.
+    posix = os.name == "posix"
+    if not posix:
+        say(
+            "Skipped",
+            f"executable bit: no POSIX mode bit on this platform (os.name {os.name}); "
+            "the git index mode 100755 is the reference",
+        )
     py_files: list[Path] = []
     for path in sorted(scripts_dir.iterdir()):
         if not path.is_file() or path.suffix not in SCRIPT_SUFFIXES:
@@ -235,7 +246,7 @@ def check_scripts(skill_dir: Path) -> tuple[int, int]:
             py_files.append(path)
         if path.name in LIBRARY_SCRIPTS:
             continue
-        if not path.stat().st_mode & 0o111:
+        if posix and not path.stat().st_mode & 0o111:
             finding(f"scripts/{path.name}", "not executable (chmod +x)")
             errors += 1
         first_line = path.read_text(encoding="utf-8", errors="replace").splitlines()[:1]

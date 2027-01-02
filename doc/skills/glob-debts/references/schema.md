@@ -34,7 +34,7 @@ The table is machine-owned. The detail blocks are owner-editable and checker-val
 - `scope` - a lowercase slug from the `Scopes:` line, no hostname.
 - `YYYYMMDD` - the registration date, not the historical finding date.
 - `NN` - the next free sequence for the same scope and date.
-- Legacy identities keep an alias in the migration manifest and in the detail block as `Legacy-ID`; `show`, `edit` and the transitions resolve both identities. An identity is never reused.
+- Legacy identities keep an alias in the migration manifest and in the detail block as `Legacy-ID`; `show`, `edit` and the transitions resolve both identities, and the checker resolves a ledger line and a TODO the same way. An identity is never reused.
 
 ## Table columns
 
@@ -91,8 +91,8 @@ The table is machine-owned. The detail blocks are owner-editable and checker-val
 - A retired migration source is cited in the manifest as `line@<tag>`; that form is not registry evidence (canon 08.02).
 - A number needs a measurement window and a mart stamp in the detail block.
 - A committed SQL or script reproduces the measurement; a small immutable fixture may live under `test/<domain>/`.
-- `tmp/`, `data/reports/`, `data/cache/`, `.arch/`, absolute paths, and chat quotes are not evidence.
-- A closing proof is an existing commit hash, a test path, or a measurement. The current commit cites itself in the next commit.
+- `tmp/`, `data/reports/`, `data/cache/`, `.arch/`, `~`, absolute paths, and chat quotes are not evidence: the checker rejects such a locator in the `Evidence` column, and `open`, `suspect` and `edit` refuse it.
+- A closing proof is an existing commit hash, a test path, or a measurement. The proof resolves: the hash is a commit of this repository (`git cat-file -e <hash>^{commit}` peels an annotated tag to its commit and refuses a blob or a tree), and a path is a tracked file of the tree. A structured history proof that does not resolve is a warning. In a manifest, a `Closing proof` that does not resolve is an error, and a test path or a measurement artifact may resolve at the `pre-debts-migration` tag instead. The current commit cites itself in the next commit.
 
 ## Detail block
 
@@ -112,10 +112,10 @@ The table is machine-owned. The detail blocks are owner-editable and checker-val
 - missing schema marker or table header;
 - invalid or duplicate identity;
 - invalid class, importance, or status;
-- missing evidence or a path that does not exist;
+- missing evidence, a path that does not exist, or a path in a forbidden zone, an absolute path or a `~` path;
 - `triaged` or `in-work` without owner or acceptance;
 - `in-work` without a link;
-- `closed` without a closing proof or date;
+- `closed` without a closing proof or date, or with a structured closing proof in the history that does not resolve (warning);
 - `rejected` or `duplicate` without a decision date;
 - overdue review (warning);
 - `S1` without a measurement window;
@@ -123,6 +123,6 @@ The table is machine-owned. The detail blocks are owner-editable and checker-val
 - orphan detail block;
 - TODO or ledger identity that does not exist, or points to a closed or rejected row;
 - possible secret in the registry;
-- migration manifest with pending rows, a duplicate source/locator pair, a summary count that differs from the rows, an unresolvable locator, a duplicate imported identity, an importing row without a new identity, a lifecycle field missing for its status, an importance missing for a status other than `suspected` or `open`, a closed row without a `Closing proof`, an `aggregate` row without the class `risk` or without a `Link`, or, when the registry exists, an imported identity or merged canonical that is absent from it;
+- migration manifest with pending rows, a duplicate source/locator pair, a summary count that differs from the rows, an unresolvable locator, a duplicate imported identity, an importing row without a new identity, a lifecycle field missing for its status, an importance missing for a status other than `suspected` or `open`, a closed row without a `Closing proof` or with one that does not resolve, an `aggregate` row without the class `risk` or without a `Link`, or, when the registry exists, an imported identity or merged canonical that is absent from it;
 - a legacy registry that is still in place (`State: legacy, migration pending`);
 - a second editable debt source: a debt-titled section or a debt table in an active path without a `historical`, `generated`, or `pointer` marker, or a `pointer` marker whose section names no `D-...` identity.

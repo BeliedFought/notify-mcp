@@ -2,7 +2,7 @@
 name: glob-update-indexes
 description: Rebuilds the repository local indexes by the index_nav_standards.md canon - the skills index _index_skills_repo.md, the specifications index doc/specs/_index_specs.md, and the local skills index data/skills/_index_skills_pl.md (when the directory exists). Regenerates the canonical skeleton (intro, mandatory application, registries, routing map, auto-update), preserves sections outside it, derives every skill cell from the frontmatter (no carry-forward of previous index wording), keeps hand-maintained specification purposes and map rows for live files, skips an empty registry table, and checks index structure against the canon checklist; supports targeted rebuilds with --skills, --specs, and --local-skills. Use when asked to update local indexes, refresh the skill or specification list, or after changes in doc/skills/, doc/specs/, or data/skills/
 metadata:
-  version: 1.8.4
+  version: 1.8.5
   status: stable
   type: hub_glob
   category: update
@@ -45,7 +45,7 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/update_indexes.py
    - `doc/skills/_index_skills_repo.md`: the H1 carries the standards package version read from `doc/standards/_index_standards.md` (`index_nav_standards.md`, Section 03.02); intro, mandatory application, skill registry (class, scope, version, purpose, when to apply), a SKILL.md directories section, a routing map (initial topics from skill descriptions), auto-update; legacy flat `*.md` skills are listed until migration;
    - `doc/specs/_index_specs.md`: intro, mandatory application, root file registry with types, the `init/` section, a `doc/specs/<project>/` subfolder summary, a routing map (by known file types), auto-update;
    - `data/skills/_index_skills_pl.md` (when the directory exists, in any repository including the hub): intro, mandatory application, a registry of flat skills and SKILL.md directories (class - local, scope from `category` / `metadata.category`), a routing map, auto-update. The registry table is omitted when no flat skills exist; sections outside the canonical skeleton are preserved and emitted after the auto-update section.
-3. The script fills a skill purpose from `metadata.purpose`, else from the full first sentence of `description` (no length cap, no mid-phrase cut), else `-`. A map topic comes from `metadata.topic`, else from the purpose head before the first colon; with no colon the topic repeats the purpose and the script prints a warning. A previous index value is never carried forward: a generated index cell is not a storage for edited wording (`index_nav_standards.md`, 03.03), so a lasting purpose or topic goes into the frontmatter before the rebuild. For specifications the script preserves previously filled `Purpose` values; new files and subfolders get `-`. After the run, fill specification purposes manually (for `spec_ui.html` state the mockup SemVer per `console_ui_standards.md`). Existing custom routing-map rows for live files are preserved.
+3. The script fills a skill purpose from `metadata.purpose`, else from the full first sentence of `description` (no length cap, no mid-phrase cut), else `-`. The first-sentence rule applies to an explicit `metadata.purpose` too: a generated purpose cell is a pointer to the first sentence, later sentences are dropped and the full text lives in the skill, and a single sentence is never truncated (`index_nav_standards.md`, 03.03). A map topic comes from `metadata.topic`, else from the purpose head before the first colon; with no colon the topic repeats the purpose and the script prints a warning. A previous index value is never carried forward: a generated index cell is not a storage for edited wording (`index_nav_standards.md`, 03.03), so a lasting purpose or topic goes into the frontmatter before the rebuild. For specifications the script preserves previously filled `Purpose` values unchanged, including any longer hand-written cell; new files and subfolders get `-`. After the run, fill specification purposes manually (for `spec_ui.html` state the mockup SemVer per `console_ui_standards.md`). Existing custom routing-map rows for live files are preserved.
 4. Check the generated index structure against the `index_nav_standards.md` canon checklist:
    - full skeleton (Section 03.01): intro pointing to 07.06, mandatory application, registry, routing map, auto-update, preserved additional sections after auto-update;
    - registry (Section 03.03): every row is an existing file; every directory object is present; purposes are factual, without evaluations or history;
@@ -61,7 +61,7 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/update_indexes.py
 
 Both fields are optional:
 
-- `metadata.purpose` (Anthropic `SKILL.md`) or top-level `purpose` (legacy flat skill) - overrides the first sentence of `description`; must be a complete factual sentence, cut only at a sentence boundary
+- `metadata.purpose` (Anthropic `SKILL.md`) or top-level `purpose` (legacy flat skill) - overrides the first sentence of `description`; must be a complete factual sentence, cut only at a sentence boundary; the index cell keeps its first sentence whole and drops later sentences
 - `metadata.topic` (Anthropic `SKILL.md`) or top-level `topic` (legacy flat skill) - sets the routing-map topic from the user task perspective with trigger synonyms; overrides the colon-head fallback
 
 Generated index cells are not a storage for manual edits: the next rebuild replaces them. Put a lasting wording into the frontmatter.
@@ -76,7 +76,7 @@ Generated index cells are not a storage for manual edits: the next rebuild repla
 - `doc/specs/_index_specs.md` matches the actual `doc/specs/` composition: root files with types, the `init/` section, and a subfolder summary
 - `data/skills/_index_skills_pl.md` (when the directory exists) matches the actual `data/skills/` composition: flat skills and SKILL.md directories
 - The Section 04 structure check is complete: topics phrased as tasks, full object coverage, no vague wording
-- Purposes of new specification files and subfolders are filled manually after the rebuild; skill purposes come from `metadata.purpose` or the full first sentence of the description
+- Purposes of new specification files and subfolders are filled manually after the rebuild; skill purposes come from `metadata.purpose` or the full first sentence of the description, and a generated cell keeps the first sentence whole (never truncated, later sentences dropped)
 - In the hub the skill rebuilds only `data/skills/_index_skills_pl.md` and reports the skipped indexes
 - The user receives a report for each generated index with structure check results
 

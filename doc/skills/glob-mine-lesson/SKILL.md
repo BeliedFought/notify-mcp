@@ -1,8 +1,8 @@
 ---
 name: glob-mine-lesson
-description: Records a lesson in the lesson journal data/lessons.md - transferable experience from project work: a technique, a library or environment trap, a non-obvious solution and its reason. An entry pairs a concrete context with a generalized lesson for a class of situations. Use when the user asks to record a lesson, write down a technique or experience, or when the agent finds knowledge useful for other projects (зафиксировать урок, записать урок, отметить прием или опыт)
+description: Records a lesson in the lesson journal data/knowledge/lessons.md - transferable experience from project work: a technique, a library or environment trap, a non-obvious solution and its reason. An entry pairs a concrete context with a generalized lesson for a class of situations. Use when the user asks to record a lesson, write down a technique or experience, or when the agent finds knowledge useful for other projects (зафиксировать урок, записать урок, отметить прием или опыт)
 metadata:
-  version: 1.0.3
+  version: 1.0.4
   status: stable
   type: hub_glob
   category: mine
@@ -11,7 +11,7 @@ metadata:
 
 # Record a lesson in the journal
 
-Adds transferable experience to the repository lesson journal `data/lessons.md` (journal canon - `project_standards.md`, section 01.01.07). The journal is the knowledge accumulation point for enriching the standards hub: candidate collection from a project is done by the `hub-mine-knowledge` skill in the hub. The skill only adds entries and changes nothing else in the repository.
+Adds transferable experience to the repository lesson journal `data/knowledge/lessons.md` (journal canon - `project_standards.md`, section 01.01.07). The journal is the knowledge accumulation point for enriching the standards hub: candidate collection from a project is done by the `hub-mine-knowledge` skill in the hub. The skill only adds entries and changes nothing else in the repository.
 
 ## When to use
 
@@ -22,14 +22,16 @@ Adds transferable experience to the repository lesson journal `data/lessons.md` 
 ## Instructions
 
 1. Read `doc/standards/_index_standards.md` and apply the standards found there; text requirements for an entry are in `project_standards.md` (section 04.03)
-2. Check whether `data/lessons.md` exists; if not, create it from the header template below
-3. Form a "context - lesson" pair:
-   - context - the specifics of the situation: file and line, commit, task, machine, version; any details are allowed - the journal stays inside the repository
+2. Before writing, run `git check-ignore -q data/knowledge/lessons.md`. When the path is ignored, refuse to write and report the fix: add the three template lines `!data/knowledge/`, `data/knowledge/*`, `!data/knowledge/lessons.md` (`doc/standards/templates/gitignore.template`) to `.gitignore`
+3. Check whether `data/knowledge/lessons.md` exists; if not, create the directory `data/knowledge/` and the file from the header template below
+4. When the journal exists, check its format before appending: the header lines match `Lesson journal`, `project_standards.md` and `01.01.07` under a normalized comparison (case, punctuation and backticks ignored), and every numbered entry (`## <NN>. <title>`) carries the six field names `Date`, `Source`, `Context`, `Lesson`, `Class`, `Hub candidate` under the same comparison. Dated entries in the topic-file form are left as they are and the numbered entry is appended after them. On a mismatch stop and report it to the user instead of writing
+5. Form a "context - lesson" pair:
+   - context - the specifics of the situation in the canon form `<file/commit/OS>`: file and line, commit, OS or task; no host names, addresses or machine-specific paths
    - lesson - a generalized statement for a class of situations (architecture, OS family, library version range, device class); without machine and user names, addresses, and paths of a specific machine
-4. Apply the value test: will the lesson recur in the next project. Knowledge tied only to this environment instance is a candidate for a project override (`doc/specs/overrides.md`, section 01.01.02), not for the journal; offer this option to the user instead of an entry
-5. Determine the lesson class: rule (a norm missing from the standards package), example (a reference code or configuration fragment), dictionary (text dictionary additions), skill (a repeatable procedure)
-6. Append the entry to the end of the journal using the template; the number is the next sequential one
-7. Tell the user the entry number and summary; commit - on the user request or per repository rules
+6. Apply the value test: will the lesson recur in the next project. Knowledge tied only to this environment instance is a candidate for a project override (`doc/specs/overrides.md`, section 01.01.02), not for the journal; offer this option to the user instead of an entry
+7. Determine the lesson class: rule (a norm missing from the standards package), example (a reference code or configuration fragment), dictionary (text dictionary additions), skill (a repeatable procedure)
+8. Append the entry to the end of the journal using the template; the number is the next sequential one
+9. Tell the user the entry number and summary; commit - on the user request or per repository rules
 
 ## Templates
 
@@ -61,7 +63,7 @@ Entry template:
 
 ## Restrictions
 
-- The skill only adds entries to `data/lessons.md`; existing entries are not edited or deleted
+- The skill only adds entries to `data/knowledge/lessons.md`; existing entries are not edited or deleted; it refuses to write when `git check-ignore -q data/knowledge/lessons.md` succeeds
 - Journal archiving - only on an explicit user request
 - Deleting repository files and folders means moving them to `.trash/<slug>_<YYYYMMDDHHMM>/` (quarantine, `project_standards.md` 01.01.06), never deletion; clean `.trash/` only on an explicit user request
 

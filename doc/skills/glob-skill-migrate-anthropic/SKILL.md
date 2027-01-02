@@ -4,7 +4,7 @@ description: Validates and repairs Anthropic Agent Skills packages (a <name>/SKI
 allowed-tools: Bash(${CLAUDE_SKILL_DIR}/scripts/check_package.py *), Bash(${CLAUDE_SKILL_DIR}/scripts/check_all_skills.py *)
 disable-model-invocation: true
 metadata:
-  version: 1.9.8
+  version: 1.9.9
   status: stable
   type: hub_glob
   category: skill
@@ -139,7 +139,7 @@ Additional checks:
 - [ ] category (when present): `metadata.category` / `metadata.category_name` from the closed dictionary, the slug matches the second segment of the directory name (for a local skill without a type prefix - the first segment), filled as a pair
 - [ ] body up to 500 lines
 - [ ] no executable code in the body: only package `scripts/` invocation commands and non-executable schemes; `check_package.py` warnings about body blocks are resolved
-- [ ] scripts are executable (`chmod +x`) with a shebang; `py_compile` passes; `__pycache__` artifacts are removed by the check script
+- [ ] scripts are executable (`chmod +x`) with a shebang (the execute bit is tested on POSIX and skipped with a note on Windows, where the git index mode is the reference); `py_compile` passes; `__pycache__` artifacts are removed by the check script
 - [ ] script output - `agent` per `cli_output_standards.md` 01.04: English, one fact per line, no timestamp, no `[i]` / `[*]` / `[!]`, no color, no blank lines, no `Result:` line, no Russian text, no `...` progress; errors as `error:` on stderr; exit codes 0 / 1 / 2 (05.03)
 - [ ] every path from the inventory exists; broken ones are listed in the report
 - [ ] relative `../..` paths from the source are rewritten from the repository root
@@ -229,7 +229,7 @@ The cycle stage names are identifiers: `state` and its synonym `recon`, `plan`, 
 
 - `doc/standards/skill_anthropic_standards.md` - target format: frontmatter, body structure, progressive disclosure, package self-sufficiency, code rules and root commands (sections 01.03, 01.04, 03.01, 03.03, 03.04), author checklist (05.03), legacy migration (04.02)
 - `superpowers:writing-skills` - skill authoring and review guidance
-- `scripts/check_package.py` - single package checks: frontmatter (key allowlist, `metadata.version` as `X.Y.Z`, `metadata.status` from the closed vocabulary, `name`, `metadata.type` and prefix match, `metadata.category` / `metadata.category_name` and second name segment match; a packaged skill under `src/data/skills/<name>/` omits the type and the category), script executability, compilation, executable body blocks, and the agent helper (a script that imports `agent_output` or sources `agent_output.sh` must ship a byte-identical copy of `doc/standards/templates/<name>`)
+- `scripts/check_package.py` - single package checks: frontmatter (key allowlist, `metadata.version` as `X.Y.Z`, `metadata.status` from the closed vocabulary, `name`, `metadata.type` and prefix match, `metadata.category` / `metadata.category_name` and second name segment match; a packaged skill under `src/data/skills/<name>/` omits the type and the category), script executability (the execute bit is tested on POSIX and skipped with a note on Windows, where the git index mode is the reference), compilation, executable body blocks, and the agent helper (a script that imports `agent_output` or sources `agent_output.sh` must ship a byte-identical copy of `doc/standards/templates/<name>`)
 - `scripts/check_all_skills.py [--ext]` - completeness check: all repository skills in canonical locations, including legacy flat files when present, against the requirements (type, prefix, location, frontmatter key allowlist, version, status); `--ext` adds the `ext/` aggregate
 - `scripts/skill_common.py` - shared constants and checker helpers (type taxonomy, name prefixes, category dictionary, frontmatter parsing, index file predicate, and the optional-prefix policy for local skills); the single point of truth that keeps `check_package.py` and `check_all_skills.py` checks aligned
 - Repository skill index (`_index_skills_repo.md`; in the hub - `_index_skills_hub.md`) - result registration

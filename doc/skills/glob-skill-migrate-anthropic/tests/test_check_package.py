@@ -13,6 +13,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 PACKAGE = Path(__file__).resolve().parents[1]
 SCRIPTS = PACKAGE / "scripts"
@@ -59,6 +60,7 @@ class ContainerTests(unittest.TestCase):
             [sys.executable, str(CHECKER), str(target)],
             capture_output=True,
             text=True,
+            check=False,
         )
 
     def test_container_directory_is_skipped(self):
@@ -148,6 +150,7 @@ def run_all(*args: str) -> subprocess.CompletedProcess:
         [sys.executable, str(SCRIPTS / "check_all_skills.py"), *args],
         capture_output=True,
         text=True,
+        check=False,
     )
 
 
@@ -239,6 +242,7 @@ class FrontmatterRuleTests(unittest.TestCase):
                 [sys.executable, str(CHECKER), str(package)],
                 capture_output=True,
                 text=True,
+                check=False,
             )
             self.assertEqual(result.returncode, 1)
             self.assertIn("frontmatter key `id` is not allowed", result.stdout)
@@ -256,7 +260,8 @@ class CyrillicPlaceholderTests(unittest.TestCase):
             body = (
                 "---\n" + VALID_FM + "---\n\n"
                 "# Title\n\n"
-                "Стоит пин `av<19`; без него `decode_audio` падает. См. <repo-name> и [ссылка](x.md)\n"
+                "Стоит пин `av<19`; без него `decode_audio` падает. "
+                "См. <repo-name> и [ссылка](x.md)\n"
             )
             (skill / "SKILL.md").write_text(body, encoding="utf-8")
             out = io.StringIO()
@@ -302,7 +307,9 @@ class CyrillicPlaceholderTests(unittest.TestCase):
             root = Path(tmp)
             skill = root / "doc" / "skills" / "pg-valid"
             skill.mkdir(parents=True)
-            (skill / "SKILL.md").write_text("---\n" + VALID_FM + "---\n\n# Title\n", encoding="utf-8")
+            (skill / "SKILL.md").write_text(
+                "---\n" + VALID_FM + "---\n\n# Title\n", encoding="utf-8"
+            )
             data_skills = root / "data" / "skills"
             data_skills.mkdir(parents=True)
             (data_skills / "_cfg_language_mapping.md").write_text(
@@ -319,7 +326,9 @@ class CyrillicPlaceholderTests(unittest.TestCase):
             root = Path(tmp)
             skill = root / "doc" / "skills" / "pg-valid"
             skill.mkdir(parents=True)
-            (skill / "SKILL.md").write_text("---\n" + VALID_FM + "---\n\n# Title\n", encoding="utf-8")
+            (skill / "SKILL.md").write_text(
+                "---\n" + VALID_FM + "---\n\n# Title\n", encoding="utf-8"
+            )
             (root / "doc" / "skills" / "_mapping.md").write_text("# Mapping\n", encoding="utf-8")
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
@@ -393,6 +402,7 @@ class HelperTests(unittest.TestCase):
             [sys.executable, str(CHECKER), str(skill)],
             capture_output=True,
             text=True,
+            check=False,
         )
 
     def test_preflight_and_askpass_copies_pass(self):
@@ -441,6 +451,44 @@ class HelperTests(unittest.TestCase):
             )
             result = self.run_check(skill)
             self.assertEqual(result.returncode, 0, result.stdout)
+
+
+SHEBANG = Path(check_package.__file__).read_text(encoding="utf-8").splitlines()[0]
+
+
+class ExecutableBitTests(unittest.TestCase):
+    """The execute-bit test runs on POSIX only; Windows has no mode bit to test."""
+
+    def run_scripts(self, skill: Path) -> tuple[int, str]:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            errors, _ = check_package.check_scripts(skill)
+        return errors, out.getvalue()
+
+    def make_package(self, tmp: str, mode: int) -> Path:
+        scripts = Path(tmp) / "pg-mode" / "scripts"
+        scripts.mkdir(parents=True)
+        tool = scripts / "tool.py"
+        tool.write_text(SHEBANG + "\npass\n", encoding="utf-8")
+        tool.chmod(mode)
+        return scripts.parent
+
+    def test_posix_reports_a_script_without_the_execute_bit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            errors, out = self.run_scripts(self.make_package(tmp, 0o644))
+            self.assertEqual(errors, 1, out)
+            self.assertIn("scripts/tool.py: not executable (chmod +x)", out)
+            self.assertNotIn("Skipped:", out)
+
+    def test_a_non_posix_platform_skips_the_bit_and_prints_a_note(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            skill = self.make_package(tmp, 0o644)
+            with mock.patch.object(check_package.os, "name", "nt"):
+                errors, out = self.run_scripts(skill)
+            self.assertEqual(errors, 0, out)
+            self.assertNotIn("not executable", out)
+            self.assertIn("Skipped: executable bit: no POSIX mode bit", out)
+            self.assertIn("(os.name nt)", out)
 
 
 class CompletenessWalkTests(unittest.TestCase):
@@ -509,6 +557,7 @@ class CompletenessWalkTests(unittest.TestCase):
             [sys.executable, str(SCRIPTS / "check_all_skills.py"), "a", "b"],
             capture_output=True,
             text=True,
+            check=False,
         )
         self.assertEqual(result.returncode, 2)
 

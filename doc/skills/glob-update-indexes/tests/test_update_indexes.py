@@ -259,5 +259,75 @@ class CarryForwardTests(unittest.TestCase):
             self.assertIn("| Deploy a demo | `spec_demo.md` |", text)
 
 
+class CompactCellTests(unittest.TestCase):
+    """A generated purpose cell is a pointer: the first sentence whole, no mid-phrase cut."""
+
+    def test_two_sentence_purpose_yields_first_sentence_whole(self):
+        self.assertEqual(
+            update_indexes.compact_cell("Renders a chart from a table. Use when asked to draw."),
+            "Renders a chart from a table.",
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(root / "doc/skills/pg-two/SKILL.md", (
+                "---\nname: pg-two\ndescription: Falls back to the description.\n"
+                "metadata:\n  version: 1.0.0\n  type: pr_glob\n"
+                "  purpose: Keeps the index current. Also carries a second sentence.\n"
+                "---\n\n# Two\n"
+            ))
+            index = root / "doc/skills/_index_skills_repo.md"
+            with mock.patch.object(update_indexes, "SKILLS_DIR", root / "doc/skills"), \
+                    mock.patch.object(update_indexes, "SKILLS_INDEX", index), \
+                    mock.patch.object(
+                        update_indexes, "STD_INDEX", root / "doc/standards/_index_standards.md"
+                    ), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                update_indexes.rebuild_skills_index(root)
+            text = index.read_text(encoding="utf-8")
+            self.assertIn("| `pg-two` | project | - | 1.0.0 | Keeps the index current. |", text)
+            self.assertNotIn("second sentence", text)
+
+    def test_single_sentence_longer_than_120_characters_is_unchanged(self):
+        long_sentence = (
+            "Inspect a local machine for signs of external management or observation - domain "
+            "and MDM membership, remote access tools, EDR and DLP, TLS interception, persistence "
+            "and hidden processes, on Linux and Windows."
+        )
+        self.assertGreater(len(long_sentence), 120)
+        self.assertEqual(update_indexes.compact_cell(long_sentence), long_sentence)
+
+    def test_short_purpose_is_unchanged(self):
+        self.assertEqual(update_indexes.compact_cell("Rebuild local indexes"),
+                         "Rebuild local indexes")
+        self.assertEqual(update_indexes.compact_cell("Checks the index."), "Checks the index.")
+
+    def test_specs_index_carried_forward_cell_stays_byte_identical(self):
+        long_purpose = (
+            "Hand-written purpose that spans more than one sentence. The second sentence "
+            "stays in the specification document and not in the index cell. A third sentence "
+            "makes it longer than 120 characters as well."
+        )
+        self.assertGreater(len(long_purpose), 120)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            index = write(root / "doc/specs/_index_specs.md", (
+                "# Specifications Index\n\n## Root Files Registry\n\n"
+                "| File | Type | Purpose |\n|------|------|---------|\n"
+                f"| `spec_demo.md` | Module or task specification | {long_purpose} |\n\n"
+                "## Routing Map\n\n| Task topic | File |\n|------------|------|\n"
+                "| Deploy a demo | `spec_demo.md` |\n"
+            ))
+            write(root / "doc/specs/spec_demo.md", "# Demo spec\n")
+            with mock.patch.object(update_indexes, "SPECS_DIR", root / "doc/specs"), \
+                    mock.patch.object(update_indexes, "SPECS_INDEX", index), \
+                    mock.patch.object(
+                        update_indexes, "INIT_DIR", root / "doc/specs/init"
+                    ), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                update_indexes.rebuild_specs_index(root)
+            text = index.read_text(encoding="utf-8")
+            self.assertIn(f"| `spec_demo.md` | Module/task spec | {long_purpose} |", text)
+
+
 if __name__ == "__main__":
     unittest.main()

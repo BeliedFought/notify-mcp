@@ -135,10 +135,9 @@ def check_todo_text(
     findings: list[debt_lib.Finding] = []
     if registry is not None and registry.legacy:
         return findings
-    rows = {row["ID"]: row for row in registry.rows} if registry is not None else {}
     for match in debt_lib.TODO_RE.finditer(text):
         for identity in debt_lib.DEBT_ID_IN_TEXT_RE.findall(match.group(1)):
-            row = rows.get(identity)
+            row = debt_lib.find_row(registry, identity) if registry is not None else None
             if row is None:
                 findings.append(
                     debt_lib.Finding(f"{label}: TODO references unknown identity {identity}")
@@ -153,23 +152,30 @@ def check_todo_text(
 
 
 def check_ledger_text(
-    text: str, registry: debt_lib.Registry | None, label: str
+    text: str,
+    registry: debt_lib.Registry | None,
+    label: str,
+    status: str = "active",
 ) -> list[debt_lib.Finding]:
+    """The pointer lines of one ledger text against the registry.
+
+    Only an `active` ledger is status-checked; a `closed` or `superseded`
+    ledger is a dated record (debt_standards.md 06.01).
+    """
     findings: list[debt_lib.Finding] = []
-    if registry is None or registry.legacy:
+    if registry is None or registry.legacy or status != "active":
         return findings
-    rows = {row["ID"]: row for row in registry.rows}
     for match in debt_lib.LEDGER_RE.finditer(text):
-        identity, status = match.group("id"), match.group("status")
-        row = rows.get(identity)
+        identity, line_status = match.group("id"), match.group("status")
+        row = debt_lib.find_row(registry, identity)
         if row is None:
             findings.append(
                 debt_lib.Finding(f"{label}: ledger references unknown identity {identity}")
             )
-        elif row.get("Status") != status:
+        elif row.get("Status") != line_status:
             findings.append(
                 debt_lib.Finding(
-                    f"{label}: ledger status {status} differs from "
+                    f"{label}: ledger status {line_status} differs from "
                     f"registry {row.get('Status')} for {identity}",
                     None,
                     "warning",
@@ -293,18 +299,24 @@ def run_staged(root: Path) -> tuple[debt_lib.Registry | None, list[debt_lib.Find
 
     deleted_ledgers = [relative for relative in ledgers if relative in deleted]
     if deleted_ledgers:
-        texts = []
-        if memory_text is not None:
-            texts.append(memory_text)
-        head_memory = head_text(root, memory_relative)
-        if head_memory is not None:
-            texts.append(head_memory)
         listed = set()
-        for text in texts:
-            for match in debt_lib.MEMORY_LEDGER_ROW_RE.finditer(text):
+        if memory_text is not None:
+            for match in debt_lib.MEMORY_LEDGER_ROW_RE.finditer(memory_text):
                 listed.add(match.group("file"))
+        head_memory = head_text(root, memory_relative)
         for relative in deleted_ledgers:
-            if Path(relative).name in listed:
+            name = Path(relative).name
+            if name in listed:
+                findings.append(debt_lib.Finding(
+                    "ledger deleted in the staged tree", path=relative))
+                continue
+            # A retirement pairs the deletion with the row removal; the
+            # pre-change status decides: a non-active ledger may go, an
+            # active one may not.
+            status = debt_lib.ledger_status(
+                root, name, memory_text=head_memory, ledger_text=head_text(root, relative)
+            )
+            if status == "active":
                 findings.append(debt_lib.Finding(
                     "ledger deleted in the staged tree", path=relative))
 
@@ -328,7 +340,13 @@ def run_staged(root: Path) -> tuple[debt_lib.Registry | None, list[debt_lib.Find
             if relative.startswith("data/memory/ledger-") and relative.endswith(".md"):
                 text = staged_text(root, relative)
                 if text is not None:
-                    findings.extend(check_ledger_text(text, registry, relative))
+                    status = debt_lib.ledger_status(
+                        root,
+                        Path(relative).name,
+                        memory_text=memory_text,
+                        ledger_text=text,
+                    )
+                    findings.extend(check_ledger_text(text, registry, relative, status))
         # Same condition as the full run: the duplicate gate needs a migrated registry.
         for relative in staged if registry is not None else ():
             if relative in deleted or relative in non_regular:

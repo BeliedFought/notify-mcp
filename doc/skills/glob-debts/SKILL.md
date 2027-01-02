@@ -4,7 +4,7 @@ description: Manages the repository debt registry in data/registries/debts.md. U
 allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/debt.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/debt_check.py *)
 disable-model-invocation: true
 metadata:
-  version: 0.2.11
+  version: 0.2.13
   status: stable
   type: hub_glob
   purpose: Manages the repository debt registry: one file, one identity space, one lifecycle, and legacy migration.
@@ -37,16 +37,16 @@ need Python 3.10 or newer.
    python3 ${CLAUDE_SKILL_DIR}/scripts/debt.py --format agent list --status open --status triaged --status in-work --status blocked
    ```
 
-2. Register only a debt with evidence. A defect is fixed at once; a deferred defect enters with a deferral reason. Use `suspect` for an unproven finding (class, area, item, and `path:line` evidence; importance may stay `-`) and `open` for a registered debt. `confirm` moves a suspected row to `open`.
+2. Register only a debt with evidence. A defect is fixed at once; a deferred defect enters with a deferral reason. Use `suspect` for an unproven finding (class, area, item, and `path:line` evidence; importance may stay `-`) and `open` for a registered debt. `confirm` moves a suspected row to `open`. Evidence is a tracked `path:line` under the repository root: `open`, `suspect` and `edit` refuse a path under `tmp/`, `data/reports/`, `data/cache/` or `.arch/`, an absolute path, or a `~` path.
 3. Triage requires an importance, an owner, and one verifiable acceptance statement. Taking work sets `in-work` and records a spec or CR link. A blocked or accepted item needs a review date. Correct a wrong field with `edit`; it appends `edited: <fields>` to the history.
-4. Close only with a commit, a test, or a measurement. The closing proof goes into the history; a regression opens a new identity with a related link.
+4. Close only with a commit, a test, or a measurement. The proof must resolve: the hash is a commit of this repository (`git cat-file -e`; an annotated tag hash peels to its commit, a blob or a tree is refused) and a test path or a measurement artifact is a tracked file of the tree. The closing proof goes into the history; a structured proof there that does not resolve is a checker warning. A regression opens a new identity with a related link.
 5. Validate before a commit:
 
    ```bash
    python3 ${CLAUDE_SKILL_DIR}/scripts/debt_check.py --format report
    ```
 
-   The checker also validates the ledger statuses and the ledger file set of `data/memory/memory.md` (`memory_standards.md`, 04.01, 04.03), independently of the debt registry. Under `--staged` it sees deletions and type changes of the registry, a manifest, `memory.md` and the ledgers named there, and reports a deleted registry, manifest, memory registry or listed ledger and any non-regular index entry as named findings.
+   The checker also validates the ledger statuses and the ledger file set of `data/memory/memory.md` (`memory_standards.md`, 04.01, 04.03), independently of the debt registry, and that every manifest closing proof and every `Evidence` locator resolves outside the forbidden zones. A ledger line or a TODO that names a `Legacy-ID` alias resolves to its row like the new identity. Ledger lines in both forms are status-checked only in `active` ledgers; a `closed` or `superseded` ledger is a dated record and is not status-checked, and a ledger without a status carrier (the `memory.md` row or the ledger's own `Status:` header line) counts as `active`. A staged deletion of a ledger whose row is removed in the same commit is accepted when the ledger was not `active`; while the row stays in the staged `memory.md` the deletion is refused. Under `--staged` it sees deletions and type changes of the registry, a manifest, `memory.md` and the ledgers named there, and reports a deleted registry, manifest, memory registry or listed ledger and any non-regular index entry as named findings.
 
 6. Never hand-edit the table. The detail blocks may be edited by the owner; the checker validates them.
 7. A legacy registry without the `<!-- debt-registry: schema=1 -->` marker is read-only. Inventory it, verify the migration manifest, and run `migrate import --dry-run` before writing: the import replaces the legacy file in place when every legacy row is named by the `Legacy ID` of a manifest row.

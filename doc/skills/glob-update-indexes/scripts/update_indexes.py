@@ -159,15 +159,27 @@ def first_sentence(description: str) -> str:
     return sent.strip().rstrip(".!?").strip()
 
 
+def compact_cell(text: str) -> str:
+    """First sentence of a generated purpose cell, whole; never cut inside a phrase."""
+    value = (text or "").strip()
+    if not value:
+        return ""
+    end = sentence_end(value)
+    if 0 < end < len(value):
+        return value[:end].strip()
+    return value
+
+
 def purpose_value(meta: dict, fallback: str) -> str:
-    """Purpose: explicit frontmatter value, else the full first sentence of the description.
+    """Purpose: first sentence of explicit frontmatter, else first sentence of the description.
 
     A generated index cell is not a storage for edited wording (index_nav_standards.md, 03.03):
     the previous index value is never carried forward; a lasting wording goes to `metadata.purpose`.
+    The cell is a pointer: later sentences stay in the object (index_nav_standards.md, 03.03).
     """
     explicit = (meta.get("purpose") or "").strip()
     if explicit:
-        return explicit
+        return compact_cell(explicit) or "-"
     return first_sentence((meta.get("description") or "").strip()) or "-"
 
 
@@ -284,8 +296,9 @@ def frontmatter(path: Path) -> dict:
             if not m and key in ("purpose", "topic"):
                 m = re.search(rf"^[ \t]+{key}:\s*(.+)$", fm, re.MULTILINE)
             if m:
-                meta[key] = m.group(1).strip()
-                reason = plain_scalar_problem(meta[key])
+                value = m.group(1).strip()
+                meta[key] = value
+                reason = plain_scalar_problem(value)
                 if reason:
                     say(
                         "Warning",
@@ -344,7 +357,7 @@ def old_map_rows(path: Path) -> list[tuple[str, str]]:
         if line.startswith(("## Routing Map", "## Карта маршрутизации")):
             in_map = True
             continue
-        if in_map and (line.startswith("## ") or line.startswith("---")):
+        if in_map and line.startswith(("## ", "---")):
             in_map = False
             continue
         if not in_map:
@@ -451,11 +464,13 @@ def rebuild_skills_index(root: Path) -> tuple[int, int]:
     lines = [
         f"# Repository Skills Index. Version {ver}",
         "",
-        f"Entry point for `doc/skills/` in `{root.name}`: lists global (`glob-*`, "
-        f"`glob_*`) and project (`pg-*`, `pg_*`) skills. "
-        "Load this index rather than the full directory and use the routing map to open "
-        "relevant skills. Decision order when norms are absent - "
-        "`project_standards.md`, Section 07.06.",
+        (
+            f"Entry point for `doc/skills/` in `{root.name}`: lists global (`glob-*`, "
+            f"`glob_*`) and project (`pg-*`, `pg_*`) skills. "
+            "Load this index rather than the full directory and use the routing map to open "
+            "relevant skills. Decision order when norms are absent - "
+            "`project_standards.md`, Section 07.06."
+        ),
         "",
         "---",
         "",
@@ -560,10 +575,12 @@ def rebuild_local_skills_index(root: Path) -> tuple[int, int]:
     lines = [
         "# Local Repository Skills Index",
         "",
-        f"Entry point for `data/skills/` in `{root.name}`: lists local skills "
-        f"(`pr_loc`) excluded from shared indexes. Load this index rather than the full "
-        "directory and use the routing map to open relevant skills. "
-        "Decision order when norms are absent - `project_standards.md`, Section 07.06.",
+        (
+            f"Entry point for `data/skills/` in `{root.name}`: lists local skills "
+            f"(`pr_loc`) excluded from shared indexes. Load this index rather than the full "
+            "directory and use the routing map to open relevant skills. "
+            "Decision order when norms are absent - `project_standards.md`, Section 07.06."
+        ),
         "",
         "---",
         "",
@@ -679,10 +696,12 @@ def rebuild_specs_index(root: Path) -> tuple[int, int, int]:
     lines = [
         "# Specifications Index",
         "",
-        f"Entry point for `doc/specs/` in `{root.name}`. Load this index rather than "
-        "the full directory and open only relevant files via the registry and routing "
-        "map. Decision order when norms are absent - `project_standards.md`, "
-        "Section 07.06.",
+        (
+            f"Entry point for `doc/specs/` in `{root.name}`. Load this index rather than "
+            "the full directory and open only relevant files via the registry and routing "
+            "map. Decision order when norms are absent - `project_standards.md`, "
+            "Section 07.06."
+        ),
         "",
         "---",
         "",

@@ -55,15 +55,16 @@ def write(root: Path, registry: debt_lib.Registry) -> str:
     return display_path(root, path)
 
 
-def find_row(registry: debt_lib.Registry, identity: str) -> dict | None:
-    row = registry.row(identity)
-    if row is not None:
-        return row
-    for candidate in registry.rows:
-        fields = registry.blocks.get(candidate["ID"], {})
-        if fields.get("legacy-id") == identity:
-            return candidate
-    return None
+def evidence_error(evidence: str, root: Path) -> int | None:
+    """Exit code when an evidence locator is refused, else None.
+
+    The same rule as the checker (`debt_lib.evidence_problem`): shape, then a
+    repository-relative path outside the forbidden zones, then tracking.
+    """
+    if debt_lib.evidence_path(evidence) is None:
+        return fail("evidence must be path:line", 2)
+    problem = debt_lib.evidence_problem(root, evidence)
+    return fail(problem, 1) if problem is not None else None
 
 
 def emit_list(
@@ -223,7 +224,7 @@ def cmd_show(args: argparse.Namespace, root: Path) -> int:
     registry = load(root)
     if registry is None:
         return fail("registry not found", 1)
-    row = find_row(registry, args.identity)
+    row = debt_lib.find_row(registry, args.identity)
     if row is None:
         return fail(f"debt not found: {args.identity}", 1)
     emit_item(row, registry, root, args.format)
@@ -243,13 +244,9 @@ def cmd_edit(args: argparse.Namespace, root: Path) -> int:
         row["Item"] = args.item
         changes.append("item")
     if args.evidence is not None:
-        path = debt_lib.evidence_path(args.evidence)
-        if path is None:
-            return fail("evidence must be path:line", 2)
-        if not (root / path).exists():
-            return fail(f"evidence path does not exist: {path}", 1)
-        if debt_lib.is_tracked(root, path) is False:
-            return fail(f"evidence path is not tracked: {path}", 1)
+        code = evidence_error(args.evidence, root)
+        if code is not None:
+            return code
         row["Evidence"] = args.evidence
         changes.append("evidence")
     if args.klass is not None:
@@ -332,13 +329,9 @@ def create_debt(args: argparse.Namespace, root: Path, status: str) -> int:
         return fail("item is required", 2)
     if not re.match(r"^[a-z][a-z0-9-]*$", args.area) or args.area.endswith("-"):
         return fail(f"invalid area slug: {args.area}", 2)
-    path = debt_lib.evidence_path(args.evidence)
-    if path is None:
-        return fail("evidence must be path:line", 2)
-    if not (root / path).exists():
-        return fail(f"evidence path does not exist: {path}", 1)
-    if debt_lib.is_tracked(root, path) is False:
-        return fail(f"evidence path is not tracked: {path}", 1)
+    code = evidence_error(args.evidence, root)
+    if code is not None:
+        return code
     legacy_id = getattr(args, "legacy_id", None)
     if legacy_id not in (None, "", "-") and not debt_lib.LEGACY_ID_RE.match(legacy_id):
         return fail(
@@ -423,7 +416,7 @@ def require_row(
         return None, None, fail("registry not found", 1)
     if registry.legacy:
         return registry, None, fail("legacy registry; run migrate before writing", 2)
-    row = find_row(registry, args.identity)
+    row = debt_lib.find_row(registry, args.identity)
     if row is None:
         return registry, None, fail(f"debt not found: {args.identity}", 1)
     return registry, row, 0
@@ -570,7 +563,7 @@ def cmd_duplicate(args: argparse.Namespace, root: Path) -> int:
     assert registry is not None and row is not None
     if args.canonical == row["ID"]:
         return fail("duplicate cannot point to itself", 2)
-    if find_row(registry, args.canonical) is None:
+    if debt_lib.find_row(registry, args.canonical) is None:
         return fail(f"canonical debt not found: {args.canonical}", 1)
     row["Status"] = "duplicate"
     row["Closed"] = args.date or debt_lib.today()
