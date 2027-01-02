@@ -18,7 +18,9 @@ config/config.ini
 data/*
 !data/.gitkeep
 !data/skills/
-!data/lessons.md
+!data/knowledge/
+data/knowledge/*
+!data/knowledge/lessons.md
 !data/memory/
 !data/registries/
 !data/journals/
