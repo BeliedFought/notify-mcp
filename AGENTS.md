@@ -10,9 +10,9 @@ This file contains instructions for AI agents working with this project.
 - `@doc/standards/_index_standards.md` - standards package index (registry, routing map, package version); read it first
 - `@doc/skills/_index_skills_repo.md` - repository skills index
 - `@doc/specs/_index_specs.md` - specifications index
-- `data/memory/memory.md`, `data/memory/decisions.md`, `data/memory/env.md` - agent memory minimum when `data/memory/` exists and the project override does not define another memory model; update it after significant decisions
-- `data/memory/ledger-YYYYMMDD.md` (the newest) - the session handoff when ledgers exist; a user request to update the ledger means the session compact: update the ledger, then commit and push (canon - `doc/standards/memory_standards.md`, 04.03 and 05)
-- `data/registries/debts.md` - the project debt registry when the repository keeps one; read active rows (open, triaged, in-work, blocked) before work, write only through the debt CLI (canon - `doc/standards/debt_standards.md`)
+- `data/memory/memory.md`, `data/memory/decisions.md`, `data/memory/env.md` - agent memory minimum when `data/memory/` exists and the project override does not define another memory model; update it after significant decisions. At session start the top of `decisions.md` is read up to 30 records or 12 KB, whichever comes first; an older record is searched by topic and never read whole
+- `data/memory/ledger-YYYYMMDD.md` (the newest) - the session handoff when ledgers exist; a user request to update the ledger means the session compact: update the ledger, then commit and push (canon - `doc/standards/memory_standards.md`, 04.03 and 05). The active ledger is read by its newest stage sections; an earlier stage is searched by heading. A `closed` or `superseded` ledger moves to `data/memory/.arch/` (git-ignored; the content stays in git history) and its row leaves `memory.md` in the same change; a ledger cited as evidence by a debt row stays in `data/memory/`
+- `data/registries/debts.md` - the project debt registry when the repository keeps one; active debt rows are listed through the CLI before work: `python3 -B doc/skills/glob-debts/scripts/debt.py list --status open --status triaged --status in-work --status blocked`; a row is read with `show <id>`; the registry is never read whole; write only through the debt CLI (canon - `doc/standards/debt_standards.md`)
 - Ignore `.backup/`, `.trash/`, `.arch/`, `.opencode/` unless the user explicitly asks
 - Tagging an `@_index_*.md` file without a task runs its index auto-update procedure
 
