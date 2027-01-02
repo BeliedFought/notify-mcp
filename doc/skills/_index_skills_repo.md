@@ -19,7 +19,7 @@ Tagging this file requires applying relevant skills, not merely reading the inde
 | Skill (dir) | Class | Scope | Version | Purpose |
 |-------------|-------|-------|---------|---------|
 | `glob-audit-repository` | global | Audit (`audit`) | 2.6.4 | Performs a two-level audit and repair of a repository against the standard, honoring recorded project overrides - a subagent checks the codebase, the agent classifies deviations, runs the reverse check of doc/specs/spec_ui.html, agrees changes with the user, applies them, and updates documentation |
-| `glob-audit-skeptic-review` | global | Audit (`audit`) | 1.0.3 | Sends a design, plan, or proposed edit to a fresh strict skeptic subagent and applies its verdicts before implementation or reporting |
+| `glob-audit-skeptic-review` | global | Audit (`audit`) | 1.0.4 | Sends a design, plan, or proposed edit to a fresh strict skeptic subagent and applies its verdicts before implementation or reporting |
 | `glob-cfg-pip` | global | Configuration (`cfg`) | 1.2.4 | Finds a working PyPI mirror, measures candidate response times, and writes the selected mirror to pip.conf when pypi.org is unreachable |
 | `glob-debts` | global | - | 0.2.13 | Manages the repository debt registry: one file, one identity space, one lifecycle, and legacy migration. |
 | `glob-mine-lesson` | global | Knowledge Mining (`mine`) | 1.0.4 | Records a lesson in the lesson journal data/knowledge/lessons.md - transferable experience from project work: a technique, a library or environment trap, a non-obvious solution and its reason |

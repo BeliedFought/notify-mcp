@@ -2,7 +2,7 @@
 name: glob-audit-skeptic-review
 description: Sends a design, plan, or proposed edit to a fresh strict skeptic subagent and applies its verdicts before implementation or reporting. Use when a proposal is ready for the owner, before a question batch or a GO request, and when a skill run must report Knowledge and Improvements lines
 metadata:
-  version: 1.0.3
+  version: 1.0.4
   status: stable
   type: hub_glob
   category: audit
@@ -50,6 +50,7 @@ The skeptic returns a verdict line per item (`confirmed` / `refuted` / `partial`
 ### Probes the brief names
 
 - Re-read the cited lines; run the cited commands read-only
+- Confirm every debt identifier a brief cites against the registry with `debt.py --root <repo> show <id>` (`--root` before the subcommand) instead of trusting an identifier written from memory; the CLI allocates a new identity's scope from its area (`--area debts` gives `D-debts-...`), older rows can keep another scope, so only `show` decides
 - Check the canon (`doc/standards/*.md`) and the tests for a contradiction
 - Run a prototype over the real data when the claim is about data
 - Probe what the brief did not name: derived repositories on older packages, Windows, intent-to-add, test placement
@@ -57,6 +58,7 @@ The skeptic returns a verdict line per item (`confirmed` / `refuted` / `partial`
 - Read the gates of the repository hook (`.githooks/pre-commit`) and check every rule a gate owns over the same files against the design before the verdict: a gate may own a rule the proposal moves or contradicts; run the hook only on an already staged state with `PYTHONDONTWRITEBYTECODE=1`, or in a scratch clone under the agent temp directory, never by staging in the repository
 - When the reviewed change alters script behavior, check that the owning `SKILL.md` and every canon statement named in the diff match the new behavior (prerequisites, steps, completion criteria, restrictions), not only the tests
 - For a change touching hooks, sync scripts or git gates, establish which git state each check reads (working tree, live index, HEAD, the temporary index a path-limited commit creates) and verify the implementation reads the same state
+- Record the repository HEAD at the start and at the end of the review; when HEAD changed during the review (another session committed), re-run the affected checks and name the commit each verdict reflects
 
 ## Examples
 
