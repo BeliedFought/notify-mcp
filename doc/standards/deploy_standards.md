@@ -507,7 +507,7 @@ Common items (OS-specific items are in the overlay for the target OS):
 5. `__init__.py` exists in every imported package.
 6. The `PROJECT_ROOT` swap in `config.py` uses the correct tool name.
 7. Install scripts use the correct tool name (`TOOL_NAME`).
-8. `.gitignore` contains build artifacts (`*.egg-info/`, `dist/`, `build/`).
+8. `.gitignore` contains setuptools build artifacts (`*.egg-info/`, `dist/`, `build/`) and on Windows `*-install.zip` ready installation archives; they must not enter the repository.
 9. Data files (SQL, templates) are available after installation.
 10. The lockfile is current: `uv lock --check` runs clean.
 

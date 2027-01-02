@@ -4,7 +4,7 @@
 summary: Skill canon for Anthropic format: frontmatter, types, categories, references, scripts, root commands, packages, validation and deploy targets.
 triggers: skill; SKILL.md; skill frontmatter; skill metadata; skill taxonomy; skill category; skill package; references; skill scripts; root commands; skill validation; check package; skill deploy; packaged skill; agent skills
 always: false
-budget_lines: 686
+budget_lines: 678
 -->
 
 This document is the single skill canon for the package. It defines the Anthropic Agent Skills format: a skill directory with a mandatory `SKILL.md`, YAML frontmatter, progressive disclosure, nested files, and scripts. It also defines the four-type taxonomy, the closed eleven-category dictionary, naming, distribution, verification and the lifecycle of a packaged skill shipped inside an installed tool. It supplements `doc/standards/project_standards.md` and applies on top of it.
@@ -397,11 +397,11 @@ This rule is stricter than the Anthropic canon (the specification allows inline 
 
 **Script requirements:**
 
-- Executability: execute permission, shebang, dependencies described in the body or a resource.
+- Executability: execute permission, shebang, dependencies described in the body or a resource. The package check tests the bit on POSIX; on Windows it skips the bit with a note and the git index mode (`100755`) is the reference.
 - Safety: arguments through parameters, no side effects beyond the task, destructive actions only behind an explicit flag.
 - Secrets: a skill that needs a credential follows `project_standards.md` (05.01) - it ships no value and no copy of one, keeps it in the machine-local store, provides `secret --set` / `--status` / `--clear` for that store, and prints the provisioning command for the user instead of accepting the value as an argument.
 - One script - one operation; output is compact, to stdout or an artifact file.
-- Script output and text follow `cli_output_standards.md`; the consumer decides the format. When the skill body reads the script's stdout, the format is `agent` (`cli_output_standards.md`, 01.04): `Label: value` facts, no timestamp, no markers, no color, the exit code as the verdict, English strictly with no `t()` and no override. A command a person runs directly keeps `report` (header, key-value block, steps `[n/m]`, `Result`, `error:` on stderr); a log or parse stream uses `plain` (`YYYY-MM-DD HH:MM:SS [marker] message`, the time inserted by the script itself, monochrome, no ANSI, no frames, no separator lines, markers `[!]` / `[i]` / `[*]`; no `src/logger.py`, no log files, no `log` folder); a program contract uses `--porcelain` or `--json`. Typography: no trailing period, no diaeresis letter, hyphen-minus U+002D only, no ellipsis; one line - one message (`cli_output_standards.md`, 01.03); exit codes 0 / 1 / 2 - success / execution error / usage error (`project_standards.md`, 05.03).
+- Script output and text follow `cli_output_standards.md`; the consumer decides the format: `agent` when the skill body reads stdout (`cli_output_standards.md`, 01.04), `report` for a person, `plain` for logs, `--porcelain` or `--json` for a program. Skill scripts have no `src/logger.py`, no log files and no `log` folder and insert the time themselves (`cli_output_standards.md`, 03.01); message style and typography (`cli_output_standards.md`, 01.03; `project_standards.md`, 04.03); exit codes 0 / 1 / 2 (`project_standards.md`, 05.03).
 - Remove tool confirmations with a prefix in `allowed-tools`:
 
 ```yaml
@@ -422,13 +422,7 @@ Run `${CLAUDE_SKILL_DIR}/scripts/render.sh <csv-file>` to render the chart.
 
 *Mandatory for skills with privileged operations.*
 
-A skill whose application performs privileged operations (changing system configs, installing packages, managing system services) must contain a dedicated root-commands section in the body. The canonical heading is `## Root Commands and Execution Confirmation`; a legacy Russian-language skill uses `## Root-команды и подтверждение выполнения` until migration. The section describes the application levels and mandatory waiting rules for the agent; the general privileged-operation procedure is in `project_standards.md`, 05.04, and the point override is 01.01.02. A skill without privileged operations does not contain this section.
-
-Privileged action application levels:
-
-- level 0 - a human at the terminal: on an explicit user request in the current session the agent starts the script under a pseudo-terminal (tmux or screen), the user enters the password at the `sudo` prompt; the agent neither shifts the launch to the user nor elevates privileges itself;
-- levels 1-3 under an active project override of `project_standards.md` 05.04: the script applies changes itself - GUI askpass, a narrow `NOPASSWD` rule, or a file askpass; the agent does not shift this work to the user;
-- manual path: if no level applies, the commands are passed to the user; the agent does not run sudo itself.
+A skill whose application performs privileged operations (changing system configs, installing packages, managing system services) must contain a dedicated root-commands section in the body. The canonical heading is `## Root Commands and Execution Confirmation`; a legacy Russian-language skill uses `## Root-команды и подтверждение выполнения` until migration. The section describes the application levels and mandatory waiting rules for the agent; levels, procedure and self-elevation behavior are in `project_standards.md`, 05.04; point override - 01.01.02. A skill without privileged operations does not contain this section.
 
 Mandatory rules for the agent (stated in the skill body):
 
@@ -436,8 +430,6 @@ Mandatory rules for the agent (stated in the skill body):
 - before confirmation or verification the agent does not move to the next item or the next skill and does not finish the cycle;
 - if the state cannot be checked without root, the agent requests confirmation and the exact check command;
 - the agent reports the item outcome (applied or not applied) only from a confirmed or verified state.
-
-The reference behavior of the script itself at levels 1-3 under an active override (self-elevation with `sudo -A` or a `sudo -n` call with condition checks and recursion protection, series pre-authorization, objective state re-check after the run, sudo environment traps) is in `project_standards.md`, 05.04.
 
 ---
 
@@ -554,8 +546,8 @@ Migration is one-way and mechanical: map the fields per the table, bring the sec
 | Executable code in the SKILL.md body (command sequences, programs) | All code in `scripts/`; the body holds invocation commands and non-executable schemes (03.01, 03.03) |
 | Skill dependency on project scripts and modules outside the skill directory | The script is moved into the package: working copy in `scripts/`; the package transfers as one folder (03.03) |
 | Absolute machine paths in the body and scripts | `${CLAUDE_SKILL_DIR}` and passed arguments |
-| Colored or decorative output in `plain` or `--porcelain` (ANSI colors, frames, emoji); a log line without a timestamp | `report` color follows `cli_output_standards.md`; `plain` lines `YYYY-MM-DD HH:MM:SS [marker] message` - logger strict style without a logger (`cli_output_standards.md`, 03.01; `project_standards.md`, 04.02) |
-| A marker, a timestamp, `Result`, or Russian text on stdout that the skill body reads | `agent` format: facts only, English strictly, the exit code as the verdict (`cli_output_standards.md`, 01.04; 03.03) |
+| Colored or decorative output in `plain` or `--porcelain`; a log line without a timestamp | `report` color - `cli_output_standards.md`, 02.05; `plain` line format - `cli_output_standards.md`, 03.01; logger strict style without a logger (`project_standards.md`, 04.02) |
+| A marker, a timestamp, `Result`, or Russian text on stdout that the skill body reads | `agent` format (`cli_output_standards.md`, 01.04); script output 03.03 of this document |
 | Cyrillic or transliteration in `name` and file names | Latin, `kebab-case` for `name` |
 | Arbitrary category or a synonym outside the dictionary; `metadata.category` without `category_name` | Slug and name strictly from the closed dictionary (01.04), filled as a pair |
 | One skill for several unrelated scenarios | A separate directory for each scenario |
@@ -637,7 +629,7 @@ Before publishing a skill, check:
 - [ ] All executable code is in `scripts/` with `allowed-tools` and `${CLAUDE_SKILL_DIR}`; the body holds only invocation commands and non-executable schemes (03.01, 03.03)
 - [ ] The skill is self-sufficient: the directory transfers to any machine as a whole, without dependencies on source repository code and paths (03.03)
 - [ ] Skill runtime data (registries, journals, state, cache) is in repository `data/` zones with an ownership marker, not in the skill directory or body; machine-specific data is in the `<hostname>` subfolder (`doc/standards/skill_data_standards.md`)
-- [ ] Script output follows `cli_output_standards.md` and its consumer decides the format: `agent` when the skill body reads stdout (`Label: value` facts, no timestamp, no markers, no color, English strictly, exit code as the verdict); `report` for a person; `plain` for logs (`YYYY-MM-DD HH:MM:SS [marker] message`, the script inserts the time, no logger and no log files, monochrome, no ANSI, no frames); `--porcelain` or `--json` for a program; no trailing period, no diaeresis letter, hyphen-minus only; exit codes 0 / 1 / 2 (`project_standards.md`, 05.03); message style - `cli_output_standards.md`, 01.03
+- [ ] Script output follows `cli_output_standards.md` and its consumer chooses the format (`agent` for stdout read by the skill body, `report` for a person, `plain` for logs, `--porcelain` or `--json` for a program); skill scripts have no logger and no log files and insert the time themselves (03.03); message style - `cli_output_standards.md`, 01.03; typography - `project_standards.md`, 04.03; exit codes 0 / 1 / 2 (`project_standards.md`, 05.03)
 - [ ] No duplication between the body and resources
 - [ ] No time-sensitive data and no absolute machine paths
 - [ ] No mentions of concrete skills from other repositories and no `doc/skills/ext/<repo>/` paths - only placeholders and generalized examples

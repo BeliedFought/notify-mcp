@@ -4,7 +4,7 @@
 summary: Denylist of AI text markers: openings, hedges, cliches, truisms, parallelisms and calques.
 triggers: AI text markers; AI cliche; opening phrases; hedging; truisms; parallelisms; calques; generated text markers
 always: false
-budget_lines: 346
+budget_lines: 341
 -->
 
 Denylist of phrases and structures that give away generated text: opening introductions, modal hedges, motivational cliches, truisms, parallelisms, calques from English. This document supplements `human_text_standards.md` and applies on top of it together with the other package dictionaries. Decision order when a rule is missing or ambiguous - `project_standards.md`, 07.06.
@@ -57,12 +57,7 @@ Style abbreviations and applicability statuses - `human_text_standards.md`, 03.0
 
 AI text markers are phrases that language models reproduce more often than people: an averaged register, false involvement, overcaution, calques of English logic. The dictionary serves the goal "the text must not read as generated": the user recognizes awkward agent text precisely by these patterns.
 
-Order of fixing:
-
-1. A marker from the table - the replacement from the "Replacement" column
-2. No replacement - rebuild the sentence or remove the phrase entirely
-3. Take the replacement from the canon lexicon (`human_text_allowlist_standards.md`) or build anew; Section 14 bans treating a marker with a related marker
-4. Style status - per the marks in Section 02 and the "Deviations" column
+Fixing what is found and the self-check order - `human_text_standards.md`, 05.02; replacements come from the canon lexicon (`human_text_allowlist_standards.md`) or are built anew, and Section 14 bans treating a marker with a related marker.
 
 ---
 

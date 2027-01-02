@@ -271,7 +271,7 @@ def _packaged_skill_files() -> dict[str, list[tuple[str, int, bytes]]]:
     with zipfile.ZipFile(wheel) as archive:
         names = [name for name in archive.namelist() if "/data/skills/" in name]
         for name in names:
-            head, _, tail = name.partition("/data/skills/")
+            _, _, tail = name.partition("/data/skills/")
             skill_name, _, relative = tail.partition("/")
             if not skill_name or not relative or relative.endswith("/"):
                 continue

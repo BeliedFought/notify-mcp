@@ -4,7 +4,7 @@
 summary: Windows overlay for deployment Variants A and C: APPDATA, two-phase install, versioned LOCALAPPDATA, bootstrap and cmd launcher.
 triggers: Windows deploy; APPDATA; two-phase install; LOCALAPPDATA versions; PowerShell bootstrap; cmd launcher; install on Windows; update on Windows; Windows remote CLI
 always: false
-budget_lines: 603
+budget_lines: 588
 -->
 
 OS overlay for Variants A and C of `deploy_standards.md` (shared core): installing a Python project as a system CLI tool (Variant A) and installing a remote-distributed self-updating CLI (Variant C). Apply it together with the core and `project_standards.md`. This document contains Windows specifics only; general deploy rules live in the core. Sections 01-05 cover Variant A, section 06 covers Variant C, and the solution runtime (Variant B, section 06 of the core) needs no overlay.
@@ -183,15 +183,9 @@ Windows installation is two-phase (see the introduction). On the Linux machine t
 
 In installed mode `PROJECT_ROOT` points to the user data directory: `APPDATA / "tool-name"` (usually `C:\Users\<user>\AppData\Roaming\tool-name\`).
 
-Template: `doc/standards/templates/config.py`. Copy it to `src/config.py` and uncomment the Windows deploy block.
-
-**Contract:**
-
-- Development mode: `PROJECT_ROOT = Path(__file__).resolve().parents[1]` when `.git/` exists next to `src/`
 - Installed mode: `Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming")) / "tool-name"`
-- The rest of the template (`ENV_PATH`, `CONFIG_PATH`, `config`, `APP_NAME`, `APP_VERSION`) stays unchanged
 
-Replace `tool-name` with the actual tool name.
+Contract and template usage - `deploy_standards.md`, 02.01.
 
 ---
 
@@ -486,16 +480,7 @@ Install scripts check for `uv` before starting and exit with an installation mes
 
 *Mandatory.*
 
-When preparing the project for deploy, add to `.gitignore`:
-
-```
-*.egg-info/
-dist/
-build/
-*-install.zip
-```
-
-Build artifacts (setuptools) and ready installation archives must not enter the repository.
+Build artifact ignore entries and the repository rule - `deploy_standards.md`, 05.04 item 8.
 
 ---
 
@@ -534,7 +519,7 @@ The migration algorithm canon (structure comparison, backups, value transfer, ru
 Add to the common checklist (core - `deploy_standards.md`, 05.04):
 
 1. Install scripts (`run/deploy/install.py`, `run/deploy/update.py`, `run/deploy/package.py`) use the correct `TOOL_NAME` and version (`TOOL_VERSION` for `package.py`).
-2. `.gitignore` contains `*.egg-info/`, `dist/`, `build/`, `*-install.zip`.
+2. `.gitignore` entries - `deploy_standards.md`, 05.04 item 8.
 3. A test archive build (`python run/deploy/package.py`) succeeded.
 4. A test installation from the archive on the target Windows machine succeeded.
 5. The `PROJECT_ROOT` swap uses the correct tool name and the APPDATA path.

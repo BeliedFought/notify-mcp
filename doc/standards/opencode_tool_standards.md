@@ -252,7 +252,7 @@ Rules:
 
 - All logic is in the external project script (`run/`, `src/`); the wrapper has no business logic. The script is testable and reusable independently of opencode.
 - The script does not depend on the current working directory - only on passed arguments and the path from `ctx.location`.
-- Script output and text follow `cli_output_standards.md`; the consumer decides the format. When the wrapper reads the script's stdout for the model, the script uses `agent` (`cli_output_standards.md`, 01.04): `Label: value` facts, no timestamp, no markers, no color, the exit code as the verdict, English strictly. A command a person runs directly keeps `report`; logs and parsable streams use `plain` (`YYYY-MM-DD HH:MM:SS [marker] message`, monochrome, no ANSI, no frames, markers `[!]` / `[i]` / `[*]`); a program contract uses `--porcelain` or `--json`. Typography: no trailing period, no diaeresis letter, hyphen-minus only. Exit codes 0 / 1 / 2 (`project_standards.md`, 05.03); typography - `project_standards.md` 04.03; standard message style - `cli_output_standards.md` 01.03; the wrapper result format is 03.02 of this document.
+- Script output and text follow `cli_output_standards.md`; the consumer decides the format (`agent` when the wrapper reads stdout for the model, `report` for a person, `plain` for logs and parsable streams, `--porcelain` or `--json` for a program), with message style in `cli_output_standards.md`, 01.03, typography in `project_standards.md`, 04.03, and exit codes 0 / 1 / 2 in `project_standards.md`, 05.03; wrapper result format and output rules - 03.02 of this document.
 - Script dependencies are in the project dependencies (`requirements.txt`); the plugin adds no dependencies.
 - Process launch uses plugin runtime facilities (`node:child_process`, `Bun.spawn`, and similar) with `context.signal` passed; in V2 the `Bun.$` helper is not provided to the plugin, the process is managed by plugin code.
 - Script noise (stack traces, progress, timings) is filtered by the wrapper: success - a brief mark, full output only on a non-zero exit code.
@@ -443,7 +443,7 @@ Before publishing a tool, check:
 - [ ] The argument schema is JSON Schema with a description for every field; required arguments are minimal (02.02)
 - [ ] `description`: WHAT + WHEN + constraints + response composition (02.03)
 - [ ] Logic is in the external script; the wrapper only launches and shapes the response (03.01)
-- [ ] The process launch passes `context.signal`; the script does not depend on cwd; output follows `cli_output_standards.md` and its consumer (`agent` when the wrapper reads stdout, `report` for a person, `plain` for logs, `--porcelain` or `--json` for a program); exit codes 0 / 1 / 2 (03.01)
+- [ ] The process launch passes `context.signal`; the script does not depend on cwd; output follows `cli_output_standards.md` and its consumer (03.01); exit codes 0 / 1 / 2 (03.01)
 - [ ] The result is a `Tool.Result`; `content` is high-signal and truncated by the wrapper, artifacts are `file` parts (03.02)
 - [ ] Errors are fixable messages with an input example, without stack traces (03.03)
 - [ ] A mutating tool is in `permissions` with at least `ask`; read-only may be `allow` (04.01)

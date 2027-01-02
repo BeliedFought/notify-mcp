@@ -4,6 +4,7 @@
 import argparse
 import io
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -20,6 +21,30 @@ CYRILLIC_RE = re.compile(r"[\u0400-\u04FF]")
 SECTION_NUMBER_RE = re.compile(r"^(\d{2}(?:\.\d{2})*)\.?\s+(.*)$")
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
 FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
+LEDGER_STATUSES = ("active", "closed", "superseded")
+LEDGER_NAME_RE = re.compile(r"^ledger-\d{8}\.md$")
+MEMORY_LEDGER_ROW_RE = re.compile(
+    r"^\|\s*`?(?P<file>ledger-\d{8}\.md)`?\s*\|\s*(?P<status>[^|]*?)\s*\|",
+    re.MULTILINE,
+)
+LEDGER_HEADER_STATUS_RE = re.compile(r"^Status:[ \t]+([A-Za-z-]+)", re.MULTILINE)
+DECISIONS_RECORD_LIMIT = 30
+DECISIONS_BYTE_LIMIT = 12 * 1024
+DEBT_SCRIPT = Path("doc/skills/glob-debts/scripts/debt.py")
+DEBT_REGISTRY = Path("data/registries/debts.md")
+DEBT_LIST_ARGS = (
+    "--format",
+    "agent",
+    "list",
+    "--status",
+    "open",
+    "--status",
+    "triaged",
+    "--status",
+    "in-work",
+    "--status",
+    "blocked",
+)
 
 
 def estimate_tokens(text):
@@ -39,7 +64,7 @@ def token_matches(query_token, word):
     if query_token.startswith(word) or word.startswith(query_token):
         return True
     common = 0
-    for a, b in zip(query_token, word):
+    for a, b in zip(query_token, word, strict=False):
         if a != b:
             break
         common += 1
@@ -444,6 +469,126 @@ def command_show(arguments, standards_dir):
     return STATUS_NOT_FOUND
 
 
+def _read_text(path):
+    if not path.is_file():
+        return None
+    try:
+        return path.read_text(encoding="utf-8")
+    except OSError:
+        return None
+
+
+def _ledger_row_status(cell):
+    """The status word of a `memory.md` status cell: the text before the comma."""
+    return cell.split(",")[0].strip().split(" ")[0].lower()
+
+
+def ledger_status(root, name):
+    """Lifecycle status of a ledger: memory.md row, ledger Status: line, else active."""
+    memory_text = _read_text(root / "data" / "memory" / "memory.md")
+    if memory_text is not None:
+        for match in MEMORY_LEDGER_ROW_RE.finditer(memory_text):
+            if match.group("file") == name:
+                word = _ledger_row_status(match.group("status"))
+                if word in LEDGER_STATUSES:
+                    return word
+    ledger_text = _read_text(root / "data" / "memory" / name)
+    if ledger_text is not None:
+        match = LEDGER_HEADER_STATUS_RE.search(ledger_text)
+        word = match.group(1).lower() if match else ""
+        if word in LEDGER_STATUSES:
+            return word
+    return "active"
+
+
+def _decisions_top(text):
+    """The top of decisions.md: up to 30 records or 12 KB of record bytes."""
+    lines = text.splitlines(keepends=True)
+    starts = [index for index, line in enumerate(lines) if line.startswith("## ")]
+    if not starts:
+        data = text.encode("utf-8")[:DECISIONS_BYTE_LIMIT]
+        return data.decode("utf-8", errors="ignore")
+    selected = ["".join(lines[: starts[0]])]
+    record_bytes = 0
+    for position, start in enumerate(starts[:DECISIONS_RECORD_LIMIT]):
+        end = starts[position + 1] if position + 1 < len(starts) else len(lines)
+        record = "".join(lines[start:end])
+        size = len(record.encode("utf-8"))
+        if record_bytes + size > DECISIONS_BYTE_LIMIT:
+            break
+        selected.append(record)
+        record_bytes += size
+    return "".join(selected)
+
+
+def _active_debt_output(root):
+    """Agent-format output of the active debt list, or empty when unavailable."""
+    script = root / DEBT_SCRIPT
+    if not script.is_file() or not (root / DEBT_REGISTRY).is_file():
+        return ""
+    try:
+        result = subprocess.run(
+            [sys.executable, "-B", str(script), *DEBT_LIST_ARGS],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+            timeout=60,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    if result.returncode != 0:
+        return ""
+    return result.stdout
+
+
+def cold_start(root):
+    """Measure the mandatory session entry set as (label, lines, tokens) tuples."""
+    entries = []
+
+    def add_text(label, text):
+        text = text or ""
+        entries.append((label, len(text.splitlines()), estimate_tokens(text)))
+
+    add_text("AGENTS.md", _read_text(root / "AGENTS.md"))
+    add_text(
+        "doc/standards/_index_standards.md",
+        _read_text(root / "doc" / "standards" / "_index_standards.md"),
+    )
+    hub_index = "doc/skills/_index_skills_hub.md"
+    repo_index = "doc/skills/_index_skills_repo.md"
+    if (root / hub_index).is_file():
+        skills_index = hub_index
+    elif (root / repo_index).is_file():
+        skills_index = repo_index
+    else:
+        skills_index = hub_index
+    add_text(skills_index, _read_text(root / skills_index))
+    add_text(
+        "doc/specs/_index_specs.md",
+        _read_text(root / "doc" / "specs" / "_index_specs.md"),
+    )
+    add_text("data/memory/memory.md", _read_text(root / "data" / "memory" / "memory.md"))
+    add_text("data/memory/env.md", _read_text(root / "data" / "memory" / "env.md"))
+    decisions = _read_text(root / "data" / "memory" / "decisions.md")
+    add_text("data/memory/decisions.md", _decisions_top(decisions) if decisions else "")
+    memory_dir = root / "data" / "memory"
+    if memory_dir.is_dir():
+        names = sorted(
+            path.name
+            for path in memory_dir.glob("ledger-*.md")
+            if LEDGER_NAME_RE.match(path.name)
+        )
+        for name in names:
+            if ledger_status(root, name) != "active":
+                continue
+            add_text(f"data/memory/{name}", _read_text(memory_dir / name))
+    add_text("data/registries/debts.md", _active_debt_output(root))
+    return entries
+
+
 def command_tokens(arguments, standards_dir):
     documents = load_documents(standards_dir)
     out = io.StringIO()
@@ -466,24 +611,11 @@ def command_tokens(arguments, standards_dir):
                 )
     out.write(f"Standards total: {len(documents)} documents, ~{total} tokens\n")
     root = standards_dir.parent.parent
-    cold_candidates = [
-        "AGENTS.md",
-        "doc/standards/_index_standards.md",
-        "doc/skills/_index_skills_hub.md",
-        "doc/skills/_index_skills_repo.md",
-        "doc/specs/_index_specs.md",
-        "data/memory/memory.md",
-    ]
-    cold_total = 0
     out.write("Cold start:\n")
-    for relative in cold_candidates:
-        path = root / relative
-        if not path.is_file():
-            continue
-        text = path.read_text(encoding="utf-8")
-        tokens = estimate_tokens(text)
+    cold_total = 0
+    for label, lines, tokens in cold_start(root):
         cold_total += tokens
-        out.write(f"  {relative}: lines={len(text.splitlines())} tokens=~{tokens}\n")
+        out.write(f"  {label}: lines={lines} tokens=~{tokens}\n")
     out.write(f"Cold-start total: ~{cold_total} tokens\n")
     sys.stdout.write(out.getvalue())
     return STATUS_OK

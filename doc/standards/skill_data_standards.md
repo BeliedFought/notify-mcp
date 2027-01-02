@@ -4,7 +4,7 @@
 summary: Canon for skill runtime data zones: registries, journals, state, cache and machine specificity.
 triggers: skill data; runtime data zones; data registries; data journals; data state; data cache; machine specific data; skill storage; registry file; journal format; state marker
 always: false
-budget_lines: 256
+budget_lines: 259
 -->
 
 This document canonizes storage of data that skills create and maintain during execution: registries, journals, state markers, and cache. Principle: a skill is an engine, not a storage; the skill directory contains only a static package, while runtime data lives in repository zones. The rules are uniform for the four repository skill types (`hub_loc`, `hub_glob`, `pr_glob`, `pr_loc`); a packaged skill shipped inside an installed tool is covered by the machine-local exception in 01.01. The document supplements `project_standards.md` and applies on top of it together with the skill standards.
@@ -92,11 +92,14 @@ data/
 │   ├── <domain>.md
 │   └── <hostname>/
 │       └── <domain>.md
+├── knowledge/                   # durable project knowledge (committed)
+│   └── lessons.md                # lesson journal (`project_standards.md`, 01.01.07)
 └── cache/                       # recomputable, outside commits
     └── <skill-name>/
 ```
 
 - `registries/`, `journals/`, and `state/` are committed - exceptions `!data/registries/`, `!data/journals/`, `!data/state/` in `.gitignore` (`project_standards.md`, 06.01); host subfolders are covered by the same patterns;
+- `knowledge/` is committed only as the lesson journal `knowledge/lessons.md` - the three-line exception `!data/knowledge/`, `data/knowledge/*`, `!data/knowledge/lessons.md` in `.gitignore` (`project_standards.md`, 06.01); other files under it stay ignored;
 - `cache/<skill-name>/` is not committed - it stays in the ignored `data/`; its content can be deleted at any time without losing knowledge;
 - in a session (`project_standards.md`, 01.01.01) the zones are the same, but under the session `data/` folder.
 
@@ -203,7 +206,7 @@ Each runtime class has one place. The segment `[<hostname>/]` is the host level 
 | State (skill execution markers) | `data/state/[<hostname>/]<domain>.md` | yes | this document |
 | Cache | `data/cache/<skill-name>/` | no | this document |
 | Applied environment settings snapshot (configuring skills) | `diag/` | yes | `skill_anthropic_standards.md` (03.05) |
-| Lesson (transferable experience) | `data/lessons.md` | yes | `project_standards.md` (01.01.07) |
+| Lesson (transferable experience) | `data/knowledge/lessons.md` | yes | `project_standards.md` (01.01.07) |
 | One-off artifact (export, snapshot for analysis, screenshot, lock, pid) | `tmp/<domain>/` | no | `project_standards.md` (01.01.04) |
 | User product (report, result file) | `output/` | no | `project_standards.md` (01.01) |
 | Backup | `data/backup/<task>/` | no | `project_standards.md` (01.01) |
@@ -216,7 +219,7 @@ Each runtime class has one place. The segment `[<hostname>/]` is the host level 
 *Mandatory.*
 
 - Agent memory `data/memory/` (`memory_standards.md`) is a closed list; skill runtime data is not memory: memory stores agent context, zones store task data.
-- The lesson journal `data/lessons.md` is an existing canon (`project_standards.md`, 01.01.07); it is not moved into `journals/`.
+- The lesson journal `data/knowledge/lessons.md` is durable knowledge searched by topic and an existing canon (`project_standards.md`, 01.01.07); it is not moved into `journals/`. Memory (`data/memory/`, `memory_standards.md`) is session state.
 - Snapshots in `diag/` per 03.05 are the existing canon of configuring skills; new skills without the 03.05 skeleton keep state in `data/state/`.
 - `config/` and `.env` (`project_standards.md`, 01.02) are code operation parameters, not skill accumulators.
 - Registry zones are served by `data/registries/_index_registries.md` (`index_nav_standards.md`, 03.03, 05.01); journals, state, and cache are not served by indexes.

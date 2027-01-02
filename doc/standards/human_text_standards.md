@@ -549,7 +549,7 @@ Each denylist entry contains: a word or phrase, a replacement, a status by style
 
 1. When writing - the rules of this document (genre, style, method); full dictionaries are not loaded into context before writing
 2. During self-check - load the three dictionaries and the repo override (05.03), run the text through the checklist (Section 06); if the ru-text skill is available, a run through its antipattern catalog is mandatory (08.01), the skill's typography does not apply (caveat in 08.01); if the skill is unavailable - check against the package dictionaries and the checklist (Section 06)
-3. Fixing what is found: a stop word - the replacement from the table; no replacement in the table - rebuild the sentence; deletion test: removed it and the meaning is intact, so delete it
+3. Fixing what is found: a listed entry - the replacement from the table; no replacement in the table - rebuild the sentence; deletion test: removed it and the meaning is intact, so delete it
 4. The marks "ограничено" and "норма" are checked against the conditions in the dictionary, not against a general feeling
 
 ---
@@ -642,7 +642,7 @@ Caveat on ru-text typography: the typography rules of the skill (em dash, en das
 
 Caveat on hierarchy: the skill's antipattern catalog and the package dictionaries overlap; when a word status differs, the package dictionaries with style marks (03.09) take priority, then the repo override.
 
-Global override of text norms (OpenCode). For the OpenCode tool, the rules of 04.03 may be duplicated at the agent configuration level: OpenCode reads `~/.config/opencode/AGENTS.md` in all sessions. The caveat is tool-specific - it applies only to OpenCode; other tools use their own configuration. The single source of the norm is `project_standards.md`, 04.03; the machine file states the rules by reference to 04.03 without rewriting the text, so copies do not diverge. The file is not stored in the repository: creating it is a machine setup operation similar to enabling pre-commit (`git config core.hooksPath .githooks`).
+Global override of text norms (OpenCode). For the OpenCode tool, the rules of 04.03 may be duplicated at the agent configuration level: OpenCode reads `~/.config/opencode/AGENTS.md` in all sessions. The caveat is tool-specific - it applies only to OpenCode; other tools use their own configuration. The duplication is intentional: the static block stays self-sufficient without the layer and the machine file takes precedence when present and must not contradict it; the canon for both is `project_standards.md`, 04.03. The file is not stored in the repository: creating it is a machine setup operation similar to enabling pre-commit (`git config core.hooksPath .githooks`).
 
 ---
 

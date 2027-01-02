@@ -4,6 +4,8 @@
 import contextlib
 import importlib.util
 import io
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -12,6 +14,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 
 SCRIPT = Path(__file__).resolve().parent / "standards_find.py"
+HUB = Path(__file__).resolve().parents[3]
 SPEC = importlib.util.spec_from_file_location("standards_find", SCRIPT)
 standards_find = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(standards_find)
@@ -155,6 +158,125 @@ class StandardsFindTest(unittest.TestCase):
         code2, out2, _ = self.run_cli(["tokens"])
         self.assertEqual(code, code2)
         self.assertEqual(out, out2)
+
+    def test_cold_start_matches_the_mandatory_set(self):
+        root = self.root
+        index_text = "# Standards Package Index. Version 1.0.0\n\nfixture index\n"
+        skills_text = "# Hub Skills Index. Version 1.0.0\n\nskills\n"
+        specs_text = "# Specs Index. Version 1.0.0\n\nspecs\n"
+        memory_text = (
+            "# Memory: fixture\n\n"
+            "| File | Status |\n"
+            "| --- | --- |\n"
+            "| ledger-20270101.md | active, first |\n"
+            "| ledger-20261231.md | closed, old |\n"
+        )
+        env_text = "# Environment\n\nfixture env\n"
+        preamble = "# Decisions\n\n"
+        records = [
+            f"## 2027-01-{day:02d} - Record {day}\n"
+            f"- essence: decision {day}\n- rationale: x\n\n"
+            for day in range(1, 32)
+        ]
+        decisions_text = preamble + "".join(records)
+        ledger_one = "# Session Ledger 2027-01-01 - one\n\nfirst body\n"
+        ledger_two = "Status: active\n# Session Ledger 2027-01-02 - two\n\nsecond body\n"
+        ledger_closed = "Status: active\n# Session Ledger 2026-12-31 - old\n\nclosed body\n"
+        self.standards_dir.joinpath("_index_standards.md").write_text(
+            index_text, encoding="utf-8"
+        )
+        paths = {
+            "doc/skills/_index_skills_hub.md": skills_text,
+            "doc/specs/_index_specs.md": specs_text,
+            "data/memory/memory.md": memory_text,
+            "data/memory/env.md": env_text,
+            "data/memory/decisions.md": decisions_text,
+            "data/memory/ledger-20270101.md": ledger_one,
+            "data/memory/ledger-20270102.md": ledger_two,
+            "data/memory/ledger-20261231.md": ledger_closed,
+        }
+        for relative, text in paths.items():
+            path = root / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        debt_scripts = HUB / "doc" / "skills" / "glob-debts" / "scripts"
+        target = root / "doc" / "skills" / "glob-debts" / "scripts"
+        target.mkdir(parents=True, exist_ok=True)
+        for name in ("agent_output.py", "debt_lib.py", "debt.py"):
+            shutil.copy2(debt_scripts / name, target / name)
+        registry = (
+            "<!-- debt-registry: schema=1 -->\n"
+            "# Registry: debts\n\n"
+            "Scopes: std.\n\n"
+            "| ID | Class | Importance | Status | Area | Item | Evidence | Opened | "
+            "Review | Closed |\n"
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n"
+            "| D-std-20270101-01 | defect | S3 | open | std | Fixture active debt | "
+            "doc/standards/alpha.md:1 | 2027-01-01 | - | - |\n"
+        )
+        registry_path = root / "data" / "registries" / "debts.md"
+        registry_path.parent.mkdir(parents=True, exist_ok=True)
+        registry_path.write_text(registry, encoding="utf-8")
+        expected_decisions = preamble + "".join(records[:30])
+        debt_result = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                str(target / "debt.py"),
+                "--format",
+                "agent",
+                "list",
+                "--status",
+                "open",
+                "--status",
+                "triaged",
+                "--status",
+                "in-work",
+                "--status",
+                "blocked",
+            ],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        debt_output = debt_result.stdout
+        expected_texts = [
+            (root / "AGENTS.md").read_text(encoding="utf-8"),
+            index_text,
+            skills_text,
+            specs_text,
+            memory_text,
+            env_text,
+            expected_decisions,
+            ledger_one,
+            ledger_two,
+            debt_output,
+        ]
+        expected_total = sum(standards_find.estimate_tokens(text) for text in expected_texts)
+        code, out, _ = self.run_cli(["tokens"])
+        self.assertEqual(code, 0)
+        self.assertIn(f"Cold-start total: ~{expected_total} tokens", out)
+        self.assertIn(
+            f"  data/memory/decisions.md: lines={len(expected_decisions.splitlines())} "
+            f"tokens=~{standards_find.estimate_tokens(expected_decisions)}",
+            out,
+        )
+        self.assertIn("  data/memory/ledger-20270101.md:", out)
+        self.assertIn("  data/memory/ledger-20270102.md:", out)
+        self.assertNotIn("  data/memory/ledger-20261231.md:", out)
+        self.assertIn("  data/registries/debts.md:", out)
+        (root / "AGENTS.md").unlink()
+        (root / "doc/standards/_index_standards.md").unlink()
+        for relative in ("data", "doc/skills", "doc/specs"):
+            shutil.rmtree(root / relative)
+        code, out, _ = self.run_cli(["tokens"])
+        self.assertEqual(code, 0)
+        self.assertIn("Cold-start total: ~0 tokens", out)
+        self.assertIn("  AGENTS.md: lines=0 tokens=~0", out)
+        self.assertIn("  data/memory/decisions.md: lines=0 tokens=~0", out)
+        self.assertIn("  data/registries/debts.md: lines=0 tokens=~0", out)
+        self.assertNotIn("ledger-", out)
 
     def test_tokens_sections_lists_sections(self):
         code, out, _ = self.run_cli(["tokens", "--sections"])

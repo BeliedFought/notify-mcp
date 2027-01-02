@@ -4,7 +4,7 @@
 summary: Canon for script and CLI output: report, agent, plain and porcelain formats, color, key-value blocks, result classes and language.
 triggers: CLI output; script output; report output; agent output; plain output; porcelain output; color control; key-value block; result classes; error output; output language; progress output; batch report
 always: false
-budget_lines: 558
+budget_lines: 547
 -->
 
 This document is the canon for console output of scripts, command-line tools, and skills. It defines the named output formats, the structured `report`, the compact `agent` stream, the clean `plain` stream, the machine-readable `--porcelain` mode, color control, and the language default. It supplements `project_standards.md` and `console_ui_standards.md` and applies on top of them. Core requirements remain in force unless this document explicitly overrides them.
@@ -523,23 +523,12 @@ result=up
 
 ## 05.01. English default and Russian opt-in
 
-- English is the default language for all user-facing output: scripts, CLI, `report`, `menu`, `rich`, `--help`, and GUI widgets.
-- Russian is allowed through `t()`, `[app] language`, `LANGUAGE`, or a project override (`project_standards.md`, 04.01, 04.03). It is an option, not a forbidden language.
-- Documentation, specifications, `doc/guides/` installation and service documents, and change requests default to English with Russian opt-in on request; chat and `README.md` stay Russian (`project_standards.md`, 04.03).
-- A report artifact written to a file for a person - a Markdown report and its HTML render - is Russian (`project_standards.md`, 04.03); the console `report`, the `plain` stream, and the `agent` facts stay English.
-- The package does not cement a single language: a project may ship Russian UI, but the default catalog and the examples are English.
-- Skill scripts follow the same rule: English default, Russian allowed by project override, except `agent` output, which is English strictly with no `t()` and no override (01.04).
+- Language split, Russian opt-in, typography, report artifacts - `project_standards.md`, 04.03; localization API - `project_standards.md`, 04.01.
 - Message style for both languages - `01.03` of this document.
-- Typography applies to both languages: hyphen-minus `-` only, no em dash or en dash, no ellipsis, no emoji, no exclamation marks, no non-breaking or narrow spaces, no trailing period on status or error lines.
 
 ## 05.02. `t()` and translations
 
-- Applications use `t(key, *, count=None, **kwargs)` for user-facing strings (`project_standards.md`, 04.01).
-- The default catalog is English. Russian is an optional translation loaded by the locale.
-- Scripts without a localization layer print literal English.
-- Do not put a marker inside a `t()` string.
-- Do not use `t()` for technical log records; logs are English literals (`project_standards.md`, 04.06).
-- A project that ships Russian UI records the choice in `doc/specs/overrides.md` and keeps the English catalog as the fallback.
+- `t()` contract, catalog, literal English, Russian UI override - `project_standards.md`, 04.01; markers and logs - `project_standards.md`, 04.02, 04.06.
 
 ## 06.01. Related documents
 

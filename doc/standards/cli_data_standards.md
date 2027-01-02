@@ -4,7 +4,7 @@
 summary: Rules for local SQLite data marts, diagnostic and test scripts, session subprojects, SQL migrations and run entry points.
 triggers: SQLite mart; data mart; local mode; refresh mode; diag scripts; tmp scratch; reference tests; SESSION.md; session subproject; SQL files; schema migrations; schema version; run entry points; CLI contract; argparse
 always: false
-budget_lines: 258
+budget_lines: 259
 -->
 
 Architecture, storage, and entry-point rules for CLI pipelines, local SQLite data marts, diagnostic/test harnesses, session subprojects, SQL layout/migrations, and `run/` scripts. Apply on top of `project_standards.md`. For decision priority, see `project_standards.md` (Section 07.06).
@@ -126,8 +126,9 @@ Architecture, storage, and entry-point rules for CLI pipelines, local SQLite dat
 - **Prohibitions:** never create nested sessions (`SESSION.md` inside an existing session tree) and never place `SESSION.md` at the repository root.
 - **Session root discovery:** search upward from the current working directory to the repository root for `SESSION.md`; the first match defines the active session root.
 - **Artifact localization:** keep session-specific `doc/agent_questions/`, `doc/specs/`, `log/`, `data/`, and session memory `data/memory/` (`memory_standards.md`) inside the session folder rather than the repository root. Place one-off scratch files in the root `tmp/` (`cli_data_standards.md`, Section 02.03). Use `<session>/config/config.ini` if custom settings are needed, or fall back to the root `config/config.ini`. Place the session orchestrator at `<session>/run/orch_<action>.py`.
+- **Ignore rules for session zones:** the package `.gitignore` (`project_standards.md`, Section 06.01) ignores `data/`, `log/` and `doc/agent_questions/` inside every folder named `YYYY-MM-DD_<slug>` at any depth, with the tracked exceptions of the root zones (`data/memory/`, `data/registries/`, `data/journals/`, `data/state/`, `data/knowledge/lessons.md`, `data/skills/`, `.gitkeep`); `SESSION.md`, `doc/specs/` and `src/` stay tracked. A session folder is named `YYYY-MM-DD_<slug>`, which is the ignore key: any non-session directory named `YYYY-MM-DD_<something>` receives the rule, and a session folder named otherwise receives none. A repository that commits session artifacts in full removes the rule from its own `.gitignore` and records the deviation in `doc/specs/overrides.md` (`project_standards.md`, Section 01.01.02).
 - **Session ID:** `YYYY-MM-DD_<slug>` where `<slug>` is an English kebab-case slug without transliteration (`code_standards.md`, Section 02.01), e.g., `2026-07-21_setup-db`. Use the Session ID in commit scopes (`feat(2026-07-21_setup-db): add export module`), orchestrator references, and links. Verify repository-wide uniqueness (including `.arch/` folders) before creating a new `SESSION.md`.
-- **Session folder name:** independent of the canonical Session ID in `SESSION.md`. Recommend naming the folder `YYYY-MM-DD_<Russian-Summary-Slug>` (date, underscore, capitalized Cyrillic words joined by hyphens, 2-4 words, e.g., `2026-07-21_Настройка-выгрузки`), which is an explicit human-readable exception to Latin technical naming (`project_standards.md`, Section 04.03).
+- **Session folder name:** independent of the canonical Session ID in `SESSION.md`. Name the folder `YYYY-MM-DD_<Russian-Summary-Slug>` (date, underscore, capitalized Cyrillic words joined by hyphens, 2-4 words, e.g., `2026-07-21_Настройка-выгрузки`), which is an explicit human-readable exception to Latin technical naming (`project_standards.md`, Section 04.03).
 
 ## 03.02. `SESSION.md` Template, Version, Overrides, and Lifecycle
 

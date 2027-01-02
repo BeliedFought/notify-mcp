@@ -417,6 +417,20 @@ class IgnoreTemplateTests(unittest.TestCase):
         "doc/specs/.arch/x.md",
         "doc/agent_questions/q.md",
         "__pycache__/x.pyc",
+        "sessions/2026-07-21_setup-db/data/mart.sqlite",
+        "sessions/cli/u/2026-08-11_x/data/report.pdf",
+        "doc/change_requests/2026-07-21_x/data/state.json",
+        "sessions/2026-07-21_x/log/run_x.log",
+        "sessions/2026-07-21_x/doc/agent_questions/questions_2026-07-21_10-00.md",
+        "sessions/2026-07-21_x/data/cache/a.json",
+        "2026-07-21_setup-db/data/mart.sqlite",
+        "data/lessons.md",
+        "data/knowledge/cache/x",
+        "data/knowledge/other.md",
+        "data/knowledge/sub/lessons.md",
+        "sessions/2026-07-21_setup-db/data/knowledge/cache/x",
+        "sessions/2026-07-21_setup-db/data/knowledge/other.md",
+        "sessions/2026-07-21_setup-db/data/knowledge/sub/lessons.md",
     )
     TRACKED = (
         "data/memory/memory.md",
@@ -428,6 +442,17 @@ class IgnoreTemplateTests(unittest.TestCase):
         "log/.gitkeep",
         "doc/agent_questions/.gitkeep",
         "state/packaged-skills.json",
+        "sessions/2026-07-21_x/SESSION.md",
+        "sessions/2026-07-21_x/doc/specs/spec_x.md",
+        "sessions/2026-07-21_x/data/memory/memory.md",
+        "sessions/2026-07-21_x/data/registries/debts.md",
+        "sessions/2026-07-21_x/data/state/s.json",
+        "sessions/2026-07-21_x/data/skills/pl-x/SKILL.md",
+        "sessions/2026-07-21_x/log/.gitkeep",
+        "sessions/2026-07-21_x/doc/agent_questions/.gitkeep",
+        "sessions/setup-db/data/mart.sqlite",
+        "data/knowledge/lessons.md",
+        "sessions/2026-07-21_setup-db/data/knowledge/lessons.md",
     )
 
     @unittest.skipUnless(shutil.which("git"), "git required for the ignore fixture")

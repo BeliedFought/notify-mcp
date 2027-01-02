@@ -4,7 +4,7 @@
 summary: Canon for repository debt registry: storage, identity, schema, statuses, evidence, links, CLI, gate and legacy migration.
 triggers: debt registry; debts.md; debt id; debt status; debt lifecycle; debt evidence; debt CLI; debt gate; debt duplicate; debt migration; legacy debts; manifest; debt triage; debt close
 always: false
-budget_lines: 519
+budget_lines: 520
 -->
 
 Canon for the repository debt registry: one committed file, one identity space, one lifecycle, one checker. A debt is a known deferred item with evidence, impact, and a decision or a recorded deferral reason. The registry is the only editable list of actionable debts in a repository. The document supplements `project_standards.md` and applies on top of it. Decision order when a rule is missing or ambiguous - `project_standards.md`, 07.06.
@@ -148,7 +148,7 @@ The registry is one table sorted by identity. One row per debt; no multi-line ce
 | `Review` | `YYYY-MM-DD` of the next review, or `-` |
 | `Closed` | `YYYY-MM-DD` of the closing transition, or `-` |
 
-The table is for scanning. The detail block is authoritative for context, impact, acceptance, owner, options, and history.
+The table is scanned through the CLI. The detail block is authoritative for context, impact, acceptance, owner, options, and history.
 
 ---
 
@@ -182,8 +182,8 @@ The block follows the table, one block per open identity, in the table order:
 - **Locator:** `path:line` from the repository root; the file is tracked. For SQL, name the query file and its parameters; for a UI defect, name the template and the call site. A source retired during migration uses the manifest locator `line@<tag>` (08.02); that form is not registry evidence.
 - **Number:** every published number carries a measurement window `YYYY-MM-DD..YYYY-MM-DD` and the mart snapshot stamp. Without a window the status is at most `suspected`.
 - **Artifact:** a committed SQL or script reproduces the measurement; the script is the evidence. A small immutable extract may be committed as a fixture under `test/<domain>/` when the source cannot be re-read (`cli_data_standards.md`, 02.04); a large extract is reproduced, not attached.
-- **Forbidden proof:** `tmp/`, `data/reports/`, `data/cache/`, `.arch/`, `~`, an absolute host path, a chat quote, a deleted file.
-- **Closing proof:** a commit hash, a test path, or a measurement artifact. A commit cannot cite its own hash; the hash is written in the next commit, and the closing transition cites the existing commit, test, or measurement.
+- **Forbidden proof:** `tmp/`, `data/reports/`, `data/cache/`, `.arch/`, `~`, an absolute host path, a chat quote, a deleted file. The checker rejects such a locator in the `Evidence` column, and `open`, `suspect` and `edit` refuse it.
+- **Closing proof:** a commit hash, a test path, or a measurement artifact. A commit cannot cite its own hash; the hash is written in the next commit, and the closing transition cites the existing commit, test, or measurement. The proof resolves: the checker verifies that the hash is a commit of this repository (`git cat-file -e`, which peels an annotated tag to its commit and refuses a blob or a tree) and that a test path or a measurement artifact is a tracked file of the tree or of the migration tag; a manifest `Closing proof` that does not resolve is a checker error.
 
 ---
 
@@ -195,7 +195,7 @@ The block follows the table, one block per open identity, in the table order:
 - `scope` is a closed slug from the registry header: a repository or domain short name (`dash`, `db`, `web`, `ops`, `std`). It contains no hostname, user name, or personal data.
 - `YYYYMMDD` is the registration date, not the historical finding date; the original date stays in `Opened`.
 - `NN` is allocated from the maximum for the same scope and date after a pull; a duplicate identity is rejected by the checker.
-- Legacy identity: an item imported from an older registry keeps its original identity as a `Legacy ID` alias; new references use the new identity, and lookup resolves both. The alias is recorded in the migration manifest (08.03) and stored in the detail block as `Legacy-ID`, so `show`, `edit` and the transitions accept either identity.
+- Legacy identity: an item imported from an older registry keeps its original identity as a `Legacy ID` alias; new references use the new identity, and lookup resolves both. The alias is recorded in the migration manifest (08.03) and stored in the detail block as `Legacy-ID`, so `show`, `edit` and the transitions accept either identity. The checker resolves a ledger line and a TODO against both identities too (06.01, 06.03).
 - An identity is never reused. A merged row points to the canonical identity and keeps the merged identity as a tombstone in the manifest; a closed row keeps its identity forever.
 
 ---
@@ -303,8 +303,9 @@ Importance is set at `triaged` and does not change silently; a change is recorde
 *Mandatory.*
 
 - The ledger section `## Debts` carries identifiers, the next action, and the count computed by the CLI; it does not retell the debt. The count is `active` = `open` + `triaged` + `in-work` + `blocked`, with the per-status breakdown; `suspected` and `accepted` are outside it.
-- The form: `- D-<...> - <status> - <next action>`; a closed item may appear as `- D-<...> - closed`.
+- The form: `- D-<...> - <status> - <next action>`; a closed item may appear as `- D-<...> - closed`. A line names the new identity or its `Legacy-ID` alias; the checker resolves both (03.04). Both forms are checked in `active` ledgers; a `closed` or `superseded` ledger is a dated record and is not status-checked; a ledger without a status carrier counts as `active`. The carrier is the ledger row of `memory.md` (`memory_standards.md`, 04.01, 04.03) or the ledger's own `Status:` header line.
 - The ledger is a session handoff, not a debt source: a new debt is opened in the registry and referenced from the ledger.
+- Active debt rows are listed through the CLI before work: `python3 -B doc/skills/glob-debts/scripts/debt.py list --status open --status triaged --status in-work --status blocked`; a row is read with `show <id>`; `data/registries/debts.md` is never read whole.
 
 ---
 
@@ -323,7 +324,7 @@ Importance is set at `triaged` and does not change silently; a change is recorde
 
 *Mandatory.*
 
-See 05.03. The checker resolves the identity in a TODO against the registry; a TODO in a generated or vendored tree is out of scope.
+See 05.03. The checker resolves the identity in a TODO against the registry, a `Legacy-ID` alias included (03.04); a TODO in a generated or vendored tree is out of scope.
 
 ---
 
@@ -366,12 +367,12 @@ The checker validates:
 - the file header, the table schema, and the column count;
 - identity format, uniqueness, legacy aliases, and no reuse;
 - status, class, and importance sets; required fields per status;
-- evidence format, tracked paths, measurement window for a number;
-- closing proof for `closed`, date and reason for `rejected`, canonical identity for `duplicate`; an imported `closed` row also requires the manifest `Closing proof`;
+- evidence format, forbidden zones (03.03), tracked paths, measurement window for a number;
+- closing proof for `closed`, where a structured history proof that does not resolve is a warning; date and reason for `rejected`, canonical identity for `duplicate`; an imported `closed` row also requires a manifest `Closing proof` that resolves (03.03);
 - owner and acceptance for `triaged` and `in-work`;
 - review date for `blocked`, `accepted`, and `risk`;
 - links to CR, specification, and commit; TODO identities;
-- the ledger statuses and the ledger file set of the memory registry (`memory_standards.md`, 04.01, 04.03);
+- the ledger statuses, with an identity resolved through its `Legacy-ID` alias, and the ledger file set of the memory registry (`memory_standards.md`, 04.01, 04.03);
 - manifest completeness for a migration: one disposition per row, unique source/locator pairs, summary counts against actual rows, resolvable locators including `line@tag`, unique imported identities, lifecycle fields per status, closing proofs, zero `pending` (08.06), and, after `--post-import` or in the post-import checker, every `imported` identity and every `merged` canonical present in it; the duplicate gate (08.05);
 - absence of secrets and personal data.
 
@@ -444,7 +445,7 @@ Every source row receives exactly one disposition:
 | `aggregate` | a baseline or a register gets one aggregate `risk` row with a bidirectional link; no row per entry |
 | `pending` | migration not finished; the gate stays off |
 
-A source row without a disposition blocks the migration. The manifest is the proof that nothing was lost. Every imported row records its legacy identity alias in the manifest `Legacy ID` column (03.04). For `closed`, the `Closing proof` column must satisfy 04.03; the source path alone is not a proof. A manifest without the lifecycle columns creates `open` rows; a manifest with them reproduces the status, owner, acceptance, review and closing state.
+A source row without a disposition blocks the migration. The manifest is the proof that nothing was lost. Every imported row records its legacy identity alias in the manifest `Legacy ID` column (03.04). For `closed`, the `Closing proof` column must satisfy 04.03; the source path alone is not a proof. The proof resolves in the repository or at the migration tag before the import writes. A manifest without the lifecycle columns creates `open` rows; a manifest with them reproduces the status, owner, acceptance, review and closing state.
 
 ---
 
@@ -494,7 +495,7 @@ A project risk table is not a debt list. It stays in place, each row receives a 
 *Mandatory.*
 
 - Source count equals the sum of dispositions; `pending` is zero; every summary bullet matches the actual rows.
-- Every imported identity is unique; every `merged` points to an existing canonical identity; every `closed` has evidence; every locator resolves, including `line@tag`; no source/locator pair repeats.
+- Every imported identity is unique; every `merged` points to an existing canonical identity; every `closed` has a resolving closing proof; every locator resolves, including `line@tag`; no source/locator pair repeats.
 - A second agent repeats the inventory and finds zero unassigned rows.
 - A fresh clone runs the checker and `list`; `git status` is clean after the commit.
 - The duplicate gate returns zero; a deliberately malformed row is blocked by the gate.

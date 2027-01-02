@@ -4,7 +4,7 @@
 summary: Canon for repositories with a grafana subsystem: tree, dashboards, targets, sources, contracts, collectors, policy, alerts, deployment and secrets.
 triggers: Grafana; grafana subsystem; dashboard v2; Grafana targets; logical sources; PostgreSQL contracts; Grafana migrations; collectors; collector modules; security policy schema; alerting schema; Grafana deployment; Grafana host installation; Grafana secrets
 always: false
-budget_lines: 520
+budget_lines: 486
 -->
 
 This document is the normative standard for any repository containing a `grafana/` subsystem. It applies on top of `doc/standards/project_standards.md`; core requirements remain in force unless this document explicitly adapts them. It defines the complete canonical tree, root boundaries, configuration and CLI adaptation, content contracts, PostgreSQL database contract, v2-only Grafana deployment commands, collector delivery, host bundle and secret contracts, and the boundary with the network resource map. No other subdirectory under `grafana/` is allowed without amending this standard. Do not add a hub template folder or a new `run/` domain for this subsystem. A repository with `grafana/` is a pure Grafana repository as defined in Section 01.02, and every mutation runs through repository commands with explicit consent.
@@ -116,42 +116,8 @@ A pure repository built around `grafana/` does not create root `src/`, `run/`, `
 
 ### 01.03. Path canonization map
 
-| Path | Canon owner in the hub | Rule fixed there |
-| --- | --- | --- |
-| `grafana/` | `grafana_standards.md` plus a structure reference in `project_standards.md` 01.01 | Top-level autonomous subsystem defined by the standard |
-| `.venv/`, `.python-version` | `grafana_standards.md`, Python environment adaptation | Root environment ignored by git and root Python version file; manifest is `grafana/requirements.txt` |
-| `pyproject.toml` | `grafana_standards.md`, Python tooling adaptation | Root ruff and mypy configuration only; no build sections or dependencies |
-| `grafana/config/` | `grafana_standards.md`, subsystem configuration section | Repository contains `config.ini`, `config.ini.example` and `translations.json` only |
-| Installed bundle `grafana/config/installed.json` | `grafana_standards.md`, installed bundle section | Generated bundle-only non-secret config, never committed to repository |
-| Installed bundle `grafana/config/translations.json` | `grafana_standards.md`, installed bundle section | Copy of repository translations in installed bundle |
-| `grafana/src/` | `grafana_standards.md`, code placement section | Flat Python modules only, no subfolders; engine, validation, clients, retry and collector runtime |
-| `grafana/run/` | `grafana_standards.md`, command table | The fixed script names listed in 01.01 and their actions |
-| `grafana/var/` | `grafana_standards.md`, runtime section | Not committed; only `system/` with `log/`, `cache/`, `tmp/`, `state/` |
-| `grafana/var/system/log/` | `grafana_standards.md`, runtime section | Plain English tool log `grafana.log` with configured rotation and keep count |
-| `grafana/var/system/cache/` | `grafana_standards.md`, runtime section | Recomputable tool cache |
-| `grafana/var/system/tmp/` | `grafana_standards.md`, runtime section | Temporary operation files removed after use |
-| `grafana/var/system/state/` | `grafana_standards.md`, runtime section | `applied.json` last-applied dashboard state |
-| `grafana/dashboards/<domain>/` | `grafana_standards.md`, dashboard section | One native Grafana v2 Dashboard resource JSON per file, file name equals `metadata.name` |
-| `grafana/targets/` | `grafana_standards.md`, target profile section | One JSON target profile per target ID |
-| `grafana/alerts/<target_id>.json` | `grafana_standards.md`, schema section and command table | Alerting definitions of one target: SMTP settings without the password, contact points, notification policy and rule groups |
-| `grafana/users/<target_id>.json` | `grafana_standards.md`, target users section | One non-secret registry per target listing created human users with login, email, role and creation date; no passwords or tokens |
-| `grafana/sources/<source_id>/source.json` | `grafana_standards.md`, logical source section | Source metadata, endpoint and role/secret references, no values |
-| `grafana/sources/<source_id>/migrations/` | `grafana_standards.md`, source migration stream section | Ordered source DDL for `dashboard` views and grants |
-| `grafana/sources/<source_id>/contracts/` | `grafana_standards.md`, contract section | One contract JSON per dashboard-facing view |
-| `grafana/collectors/<collector_id>/` | `grafana_standards.md`, collector section | Manifest, fixed `collect.py`, optional sibling `*.py` modules and `security_policy.json` when present, migrations, `README.md` |
-| `grafana/collectors/<collector_id>/migrations/` | `grafana_standards.md`, collector migration stream section | Ordered DDL inside existing `raw_<collector_id>` schema; schema itself is runner-created |
-| `grafana/knowledge/` | `grafana_standards.md`, knowledge section | Domain knowledge Markdown |
-| `grafana/schemas/` | `grafana_standards.md`, schema section | JSON schema definitions for subsystem descriptors, registries, `security_policy.schema.json` and `alerting.schema.json` |
-| `grafana/requirements.txt` | `grafana_standards.md`, dependency section | Pinned Python runtime and test dependency list for the subsystem |
-| `doc/specs/overrides.md` | `project_standards.md` 01.01.02 plus `grafana_standards.md` | Required targeted override row for privileged collector system-mode operations |
-| `test/grafana/` | `grafana_standards.md` plus test canon | Test scripts `grafana_check_<topic>.py`; temporary fixtures only, no committed fixture subfolder |
-| `test/_index_test.md` | `index_nav_standards.md` test index canon | Required index of repository reference tests |
-| User collector install paths | `grafana_standards.md`, host layout section | `~/.local/share/grafana-core/collectors/<collector_id>/<version>/` and user systemd units |
-| User installed bundle paths | `grafana_standards.md`, host bundle section | Fixed `grafana/` subset, `VERSION`, `installed.json` and bundled `translations.json` inside the version directory |
-| Privileged collector install paths | `grafana_standards.md`, host layout section | `/opt/grafana-core/collectors/<collector_id>/<version>/` and system systemd units |
-| Privileged installed bundle paths | `grafana_standards.md`, host bundle section | Same bundle layout under the system version directory |
-| Local secret paths | `grafana_standards.md`, secrets section | `~/.config/grafana-core/secrets/` and `/etc/grafana-core/secrets/` |
-| Installed staging and secret temp paths | `grafana_standards.md`, host layout and secret sections | `<install_dir>/<collector_id>/.staging/<version>.<random>/` mode 0700; `.<secret_name>.tmp.<random>` and `.<secret_name>.previous.<random>` in destination 0700 secret directory mode 0600 |
+Tree paths - 01.01. Cross-document owners: `grafana/` - (`project_standards.md`, 01.01); `doc/specs/overrides.md` - (`project_standards.md`, 01.01.02); `test/grafana/` - (`cli_data_standards.md`, 02.04); `test/_index_test.md` - (`index_nav_standards.md`, 06.05).
+Host paths - 05.02 (host layout, bundle) and 05.04 (secrets).
 
 ### 01.04. Repository initialization
 

@@ -23,7 +23,9 @@ node_modules/
 data/*
 !data/.gitkeep
 !data/skills/
-!data/lessons.md
+!data/knowledge/
+data/knowledge/*
+!data/knowledge/lessons.md
 !data/memory/
 !data/registries/
 !data/journals/
@@ -36,6 +38,22 @@ input/*
 !input/.gitkeep
 output/*
 !output/.gitkeep
+
+# Session zones at any depth: a folder YYYY-MM-DD_<slug> holds data/, log/ and doc/agent_questions/
+**/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]_*/data/*
+!**/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]_*/data/.gitkeep
+!**/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]_*/data/skills/
+!**/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]_*/data/knowledge/
+**/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]_*/data/knowledge/*
+!**/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]_*/data/knowledge/lessons.md
+!**/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]_*/data/memory/
+!**/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]_*/data/registries/
+!**/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]_*/data/journals/
+!**/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]_*/data/state/
+**/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]_*/log/*
+!**/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]_*/log/.gitkeep
+**/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]_*/doc/agent_questions/*
+!**/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]_*/doc/agent_questions/.gitkeep
 
 # Ephemeral artifacts: ignore completely without .gitkeep
 tmp/

@@ -77,7 +77,7 @@ import re
 import sys
 from datetime import datetime
 from pathlib import Path
-from typing import TextIO
+from typing import ClassVar, TextIO
 
 __all__ = [
     "SECRET_KEYS",
@@ -198,7 +198,7 @@ class _SecretFilter(logging.Filter):
 class _MarkerFormatter(logging.Formatter):
     """Formatter using text markers [!], [i], [*] instead of level names."""
 
-    MARKERS = {
+    MARKERS: ClassVar[dict[int, str]] = {
         logging.ERROR: "[!]",
         logging.CRITICAL: "[!]",
         logging.WARNING: "[*]",
@@ -299,9 +299,7 @@ def _color_enabled(stream: TextIO = sys.stdout) -> bool:
         return False
     if os.environ.get("CI"):
         return False
-    if os.environ.get("TERM", "").lower() == "dumb":
-        return False
-    return True
+    return os.environ.get("TERM", "").lower() != "dumb"
 
 
 def _paint(text: str, code: str, stream: TextIO = sys.stdout) -> str:

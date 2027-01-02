@@ -4,7 +4,7 @@
 summary: Russian stop-word dictionary: officialese, filler, amplifiers, evaluations and pleonasms.
 triggers: Russian stop words; officialese; bureaucratic wording; filler words; amplifiers; pleonasm; wordy text; text dictionary
 always: false
-budget_lines: 437
+budget_lines: 431
 -->
 
 Denylist of Russian text: officialese, filler, amplifiers, evaluations without evidence, pleonasms. This document supplements `human_text_standards.md` and applies on top of it together with the other package dictionaries. Decision order when a rule is missing or ambiguous - `project_standards.md`, 07.06.
@@ -57,13 +57,7 @@ Style abbreviations and applicability statuses - `human_text_standards.md`, 03.0
 
 The dictionary contains words and phrases that weaken the text: those that carry no meaning, replace an action with nouns, or add uncertainty. The main part is officialese: the language of documents transferred into living text; method sources - `human_text_standards.md`, 08.02.
 
-Order of fixing what is found:
-
-1. A stop word from the table - the replacement from the "Replacement" column
-2. No replacement in the table - rebuild the sentence: find who performs the action, restore the verb, remove empty words
-3. Deletion test: remove the word or phrase - if the meaning is intact, delete it without a replacement
-4. Check the style status against the marks in Section 02 and the "Deviations" column; the mark "норма" means the item is not corrected during self-check
-5. The separator in tables is an arrow made of a hyphen and a greater-than sign (dashes are banned in package texts, 04.03)
+Fixing what is found and the self-check order - `human_text_standards.md`, 05.02.
 
 ---
 

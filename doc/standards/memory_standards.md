@@ -4,7 +4,7 @@
 summary: Canon for agent memory data/memory: scopes, closed file list, memory index, topic files, session ledger and lifecycle.
 triggers: agent memory; data memory; memory.md; decisions.md; env.md; preferences.md; session ledger; ledger status; ledger lifecycle; session compact; handoff; memory criterion; memory admission
 always: false
-budget_lines: 211
+budget_lines: 213
 -->
 
 Canon for persistent AI agent memory: two scopes (project and session), a closed file list, strict structure, and rules for reading and updating. The document supplements `project_standards.md` and applies on top of it. Decision order when a rule is missing or ambiguous - `project_standards.md`, 07.06.
@@ -56,7 +56,7 @@ Agent memory is persistent context passed between sessions, agents, and tools: a
 
 *Mandatory.*
 
-- The lesson journal `data/lessons.md` (`project_standards.md`, 01.01.07) is not part of memory: it is transferable experience for other projects, records are only appended, and capture is done by the `glob-mine-lesson` skill. A lesson is never written to memory; a decision that becomes a lesson moves to the journal and is removed from memory (05)
+- The lesson journal `data/knowledge/lessons.md` (`project_standards.md`, 01.01.07) is not part of memory: it is transferable experience for other projects, records are only appended, and capture is done by the `glob-mine-lesson` skill. A lesson is never written to memory; a decision that becomes a lesson moves to the journal and is removed from memory (05)
 - The session ledger (`ledger-YYYYMMDD.md`, 04.03) is a session handoff stored beside the memory files for transport; the registry lists it so that the gate can check it, and it is not a memory file. It is read by the session that continues the work while its status is `active`, it stays a dated record source where a standard or a skill names it as one, and nothing enters project memory from it except through the criterion of 01.01
 - Records of one task, one session or one machine (`diag/`, registries, specifications, the lesson journal) are not project memory: a fact from them enters project memory only when every agent needs it on every session
 - Skill runtime data - zones `data/registries/`, `data/journals/`, `data/state/` (`doc/standards/skill_data_standards.md`) - is not memory: zones store task data, memory stores agent context
@@ -96,6 +96,7 @@ The list is closed: other file names in `data/memory/` are forbidden. Extending 
 | `env.md` | Environment facts common to every machine of the repository: paths, versions, project specifics | on the first environment fact |
 | `preferences.md` | User preferences in the project context | on the first preference record |
 | `ledger-YYYYMMDD.md` | Session ledger: a session handoff stored beside the memory files for transport; the registry lists it so that the gate can check it, and it is not a memory file. It carries the outcome, facts, decisions, debts and next steps of one session, for continuing the work after a compact | on the first session compact |
+| `archive/decisions-<YYYYMMDD>.md` | Archive of decisions records split from `decisions.md` by the rule of 05; tracked, searched by topic, never read at session start | when `decisions.md` exceeds 300 records |
 
 ---
 
@@ -123,8 +124,8 @@ Memory does not keep its own SemVer: change history is in git. The index structu
 
 ## Rules
 
-- reading: index + decisions.md + env.md; preferences.md - by task relevance
-- updates: at the end of a task step; lessons go to data/lessons.md, not here
+- reading: index + the top of decisions.md + env.md; preferences.md - by task relevance
+- updates: at the end of a task step; lessons go to data/knowledge/lessons.md, not here
 - canon: doc/standards/memory_standards.md
 ```
 
@@ -166,7 +167,7 @@ The session ledger is the handoff of one long session that runs through compacts
 - The ledger status stands in the `memory.md` registry: `active` - the long session is running and the file is its current handoff; `superseded` - an earlier file of the same session, replaced by a newer file of that session; `closed` - the work is finished and the user has confirmed the completion
 - The first compact of a session opens the file with `active`. A compact on a later date opens the new file and sets the previous file of that session to `superseded`. After the user confirms completion, the agent sets every ledger of that session to `closed` in the same change and never on its own judgement
 - A new work batch on a date that already has a closed ledger of the same session appends a new numbered stage to that dated file and sets its status line back to `active`; the earlier stages stay unchanged
-- A `closed` or `superseded` ledger contributes no current state. A fact that must outlive the session moves to its home before the close. An open debt stays in the registry and does not keep a ledger open: the ledger is a handoff, not a second debt registry. A ledger stays a dated record source where a standard or a skill names it as one
+- A `closed` or `superseded` ledger contributes no current state. A fact that must outlive the session moves to its home before the close. An open debt stays in the registry and does not keep a ledger open: the ledger is a handoff, not a second debt registry. A ledger stays a dated record source where a standard or a skill names it as one. A `closed` or `superseded` ledger moves to `data/memory/.arch/` (git-ignored; the content stays in git history) and its row leaves `memory.md` in the same change; a ledger cited as evidence by a debt row stays in `data/memory/`. The folder is not read at session start. A ledger returns from the archive through git history (`git checkout <commit> -- <path>`), its row and the status `active` in the same change, when a new work batch falls on its date.
 - The `Session machine:` line carries the stable identity of the machine the session ran on: host, machine class, OS, desktop. The current network and other session-scoped state are never written there; the network is read at session start from the project registries and the live machine, never from a ledger
 
 ---
@@ -179,7 +180,8 @@ The session ledger is the handoff of one long session that runs through compacts
 - A write to project memory is performed by one agent at the moment a step completes - step completion is the merge point; parallel accumulation happens in session memory
 - Contradicting records do not coexist: a new record on the same topic edits or replaces the old one in the same change
 - Duplicates are forbidden: a repeated record on the same topic supplements or replaces the existing one
-- A decision that becomes a transferable lesson is recorded in the `data/lessons.md` journal (`project_standards.md`, 01.01.07, `glob-mine-lesson` skill) and removed from memory
+- When `decisions.md` exceeds 300 records, records older than the newest 60 move to `data/memory/archive/decisions-<YYYYMMDD>.md` (tracked, searched by topic, never read at session start).
+- A decision that becomes a transferable lesson is recorded in the `data/knowledge/lessons.md` journal (`project_standards.md`, 01.01.07, `glob-mine-lesson` skill) and removed from memory
 - Secrets, keys, and personal data are forbidden
 - A user request to update the ledger, or the bare word for the ledger in any language, means the session compact is being prepared: update the session ledger (04.03), then commit and push - the ledger is a git document of the repository
 - A ledger is closed only after the user has confirmed that the work of its session is complete; the close is the last write of that session and follows the commit of its work
@@ -191,8 +193,8 @@ The session ledger is the handoff of one long session that runs through compacts
 
 *Mandatory.*
 
-- Mandatory minimum at session start (when the directory exists): `memory.md`, `decisions.md`, `env.md`
-- When session ledgers exist, the newest `ledger-YYYYMMDD.md` is read first at session start: it is the handoff of the previous session. An older ledger is read only while its status is `active`; a `closed` or `superseded` ledger contributes no current state, and when the newest ledger is `closed` it is opened first only to confirm its status
+- Mandatory minimum at session start (when the directory exists): `memory.md`, `decisions.md`, `env.md`. At session start the top of `decisions.md` is read up to 30 records or 12 KB, whichever comes first (`grep -n '^## ' data/memory/decisions.md` lists the record starts); an older record is searched by topic and never read whole.
+- When session ledgers exist, the newest `ledger-YYYYMMDD.md` is read first at session start: it is the handoff of the previous session. An older ledger is read only while its status is `active`; a `closed` or `superseded` ledger contributes no current state, and when the newest ledger is `closed` it is opened first only to confirm its status. The active ledger is read by its newest stage sections; an earlier stage is searched by heading.
 - `preferences.md` is read per the index registry when the task involves interaction with the user
 - For a resumable session, session memory is read first, then project memory
 - The agent tells the user that memory has been read and what was added at the end of the work

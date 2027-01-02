@@ -7,7 +7,9 @@
 #   1) editing, deleting or changing the type of doc/standards/*.md requires
 #      _index_standards.md in the same commit when a numbered heading line, the H1 or
 #      the summary/triggers/always metadata changed (budget_lines alone does not);
-#      the index itself must stay a regular file
+#      the index itself must stay a regular file; a staged top-level standard whose
+#      staged blob has more splitlines() lines than the budget_lines of the metadata
+#      block after its H1 is refused, and a standard without the block fails
 #   2) single package version: the H1 of every top-level doc/standards/*.md, the H1 of
 #      the package skills indexes and the standard-version line of AGENTS.md, README.md,
 #      CLAUDE.md carry one value; a standard without a version in H1 and a carrier
@@ -40,8 +42,9 @@
 # Local steps: when .githooks/pre-commit.local exists it is sourced after gate 8. The
 #   fragment is maintained by the repository: it defines functions, prints "[!] <finding>" lines
 #   and sets FAIL=1; it must not call exit.
-# Interpreter: gates 4-6 need a runnable Python interpreter (the package baseline is
-#   Python 3.12); without one they fail. Gates 7 and 8 degrade to a warning.
+# Interpreter: the gate 1 budget check and gates 4-6 need a runnable Python
+#   interpreter (the package baseline is Python 3.12); without one they fail.
+#   Gates 7 and 8 degrade to a warning.
 # Plan mode: `pre-commit --plan-helpers <repo>` prints the agent helper copies missing in
 #   <repo> (filesystem, one relative path per line) and exits 0; hub-sync-standards
 #   consumes the output to create missing copies.
@@ -241,6 +244,127 @@ if [ -n "$CHANGED_STANDARDS" ] && index_needed && ! staged_files "$INDEX" | grep
     echo "    [*] Run the index auto-update for $INDEX (section Index Auto-Update)" >&2
     echo "    and add it to the commit" >&2
     FAIL=1
+fi
+
+# Budget check: the staged blob of every top-level standard is counted with Python
+# splitlines() against the budget_lines of the first metadata block after its H1.
+STAGED_BUDGET=""
+for f in $(staged_files 'doc/standards/*.md' | top_level_standards); do
+    STAGED_BUDGET="$STAGED_BUDGET $f"
+done
+if [ -n "$STAGED_BUDGET" ]; then
+    if [ -n "$PYTHON" ]; then
+        # shellcheck disable=SC2086
+        run_python - $STAGED_BUDGET <<'PY' || FAIL=1
+import subprocess
+import sys
+
+META_START = "<!-- standard-meta"
+META_END = "-->"
+failures = 0
+
+
+def git(*args, data=None):
+    return subprocess.run(
+        ["git", *args], input=data, capture_output=True, check=True
+    ).stdout
+
+
+def read_blobs(shas):
+    """Content of every blob by sha, through one git cat-file --batch call."""
+    if not shas:
+        return {}
+    out = git("cat-file", "--batch", data="".join(f"{sha}\n" for sha in shas).encode())
+    blobs = {}
+    pos = 0
+    for _ in shas:
+        end = out.index(b"\n", pos)
+        parts = out[pos:end].decode().split()
+        if len(parts) == 3:
+            size = int(parts[2])
+            blobs[parts[0]] = out[end + 1:end + 1 + size]
+            pos = end + 1 + size + 1
+        else:
+            blobs[parts[0]] = b""
+            pos = end + 1
+    return blobs
+
+
+def parse_budget(text):
+    lines = text.splitlines()
+    if not lines:
+        return None, "missing standard-meta metadata block after the H1"
+    index = 1
+    while index < len(lines) and not lines[index].strip():
+        index += 1
+    if index >= len(lines) or lines[index].strip() != META_START:
+        return None, "missing standard-meta metadata block after the H1"
+    index += 1
+    budget = None
+    closed = False
+    while index < len(lines):
+        line = lines[index].strip()
+        if line == META_END:
+            closed = True
+            break
+        if line.startswith("budget_lines:"):
+            if budget is not None:
+                return None, "duplicate metadata field 'budget_lines'"
+            raw = line.split(":", 1)[1].strip()
+            try:
+                budget = int(raw)
+            except ValueError:
+                return None, f"budget_lines {raw!r} is not an integer"
+        index += 1
+    if not closed:
+        return None, "standard-meta metadata block is not closed by -->"
+    if budget is None:
+        return None, "standard-meta metadata block has no budget_lines"
+    if budget <= 0:
+        return None, "budget_lines must be positive"
+    return budget, None
+
+
+records = git("ls-files", "-s", "-z", "--", *sys.argv[1:]).split(b"\0")
+entries = {}
+for record in records:
+    if not record:
+        continue
+    meta, path = record.split(b"\t", 1)
+    mode, sha, _stage = meta.decode().split()
+    entries[path.decode()] = (mode, sha)
+contents = read_blobs(sorted({sha for _mode, sha in entries.values()}))
+for path in sys.argv[1:]:
+    entry = entries.get(path)
+    if entry is None:
+        continue
+    mode, sha = entry
+    if mode not in ("100644", "100755"):
+        continue
+    text = contents.get(sha, b"").decode("utf-8", errors="replace")
+    budget, problem = parse_budget(text)
+    if problem:
+        failures += 1
+        print(f"[!] {path}: {problem}", file=sys.stderr)
+        continue
+    count = len(text.splitlines())
+    if count > budget:
+        failures += 1
+        print(
+            f"[!] {path}: staged {count} lines exceed budget_lines {budget}",
+            file=sys.stderr,
+        )
+if failures:
+    print(
+        "    [*] Trim the document or raise budget_lines to the actual splitlines() count",
+        file=sys.stderr,
+    )
+    sys.exit(1)
+PY
+    else
+        echo "[!] Budget check not run: no runnable Python interpreter (python3, python, py -3)" >&2
+        FAIL=1
+    fi
 fi
 
 # --- 2. Single package version ---

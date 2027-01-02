@@ -4,7 +4,7 @@
 summary: Linux overlay for deployment Variants A and C: XDG paths, launcher, install and bootstrap.
 triggers: Linux deploy; XDG paths; install on Linux; update on Linux; Linux launcher; bootstrap script; local bin; system CLI install; Linux remote CLI
 always: false
-budget_lines: 310
+budget_lines: 296
 -->
 
 OS overlay for Variants A and C of `deploy_standards.md` (shared core): installing a Python project as a system CLI tool (Variant A) and installing a remote-distributed self-updating CLI (Variant C). Apply it together with the core and `project_standards.md`. This document contains Linux specifics only; general deploy rules live in the core. Sections 01-03 cover Variant A, section 04 covers Variant C, and the solution runtime (Variant B, section 06 of the core) needs no overlay.
@@ -47,15 +47,9 @@ The `--force` flag applies only on update (reference - `deploy_standards.md`, 03
 
 In installed mode `PROJECT_ROOT` points to the XDG user data directory: `XDG_CONFIG_HOME / "tool-name"` (default `~/.config/tool-name/`).
 
-Template: `doc/standards/templates/config.py`. Copy it to `src/config.py` and uncomment the Linux deploy block.
-
-**Contract:**
-
-- Development mode: `PROJECT_ROOT = Path(__file__).resolve().parents[1]` when `.git/` exists next to `src/`
 - Installed mode: `Path(os.environ.get("XDG_CONFIG_HOME", "~/.config")).expanduser() / "tool-name"`; keep `expanduser()` for the default only - a custom `XDG_CONFIG_HOME` is already absolute
-- The rest of the template (`ENV_PATH`, `CONFIG_PATH`, `config`, `APP_NAME`, `APP_VERSION`) stays unchanged
 
-Replace `tool-name` with the actual tool name.
+Contract and template usage - `deploy_standards.md`, 02.01.
 
 ---
 
@@ -196,15 +190,7 @@ For bash add this to `~/.bashrc`. Document it in the project README.
 
 *Mandatory.*
 
-When preparing the project for deploy, add to `.gitignore`:
-
-```
-*.egg-info/
-dist/
-build/
-```
-
-These are build artifacts created by setuptools during installation. They must not enter the repository.
+Build artifact ignore entries and the repository rule - `deploy_standards.md`, 05.04 item 8.
 
 ---
 
@@ -243,7 +229,7 @@ The migration algorithm canon (structure comparison, backups, value transfer, ru
 Add to the common checklist (core - `deploy_standards.md`, 05.04):
 
 1. Install scripts (`run/deploy/install.py`, `run/deploy/update.py`) use the correct `TOOL_NAME`.
-2. `.gitignore` contains `*.egg-info/`, `dist/`, `build/`.
+2. `.gitignore` entries - `deploy_standards.md`, 05.04 item 8.
 3. A test installation and run on a clean machine succeeded.
 4. The `PROJECT_ROOT` swap uses the correct tool name and the XDG path.
 
