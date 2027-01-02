@@ -526,7 +526,8 @@ class RegistryTestCase(unittest.TestCase):
             repository=self.root.name,
             legacy="D-pchm01-20261130-01-01",
             source="data/registries/debts.md",
-            locator="5",
+            locator="2",
+            raw="# Registry: debts",
         )
         manifest = self.write_manifest([row])
         code, output = self.run_cli(debt, "migrate", "import", "--manifest", str(manifest))
@@ -537,7 +538,8 @@ class RegistryTestCase(unittest.TestCase):
             repository=self.root.name,
             legacy="D-pchm01-20261130-01-01",
             source="data/registries/debts.md",
-            locator="5@pre-debts-migration",
+            locator="2@pre-debts-migration",
+            raw="# Registry: debts",
         )
         manifest = self.write_manifest([tagged])
         code, output = self.run_cli(
@@ -1132,13 +1134,30 @@ class RegistryTestCase(unittest.TestCase):
         subprocess.run(["git", "-C", str(self.root), "tag", "freeze"], check=True)
         (self.root / "spec.md").unlink()
         row = self.manifest_row(
-            repository=self.root.name, source="spec.md", locator="2@freeze", evidence="-"
+            repository=self.root.name, source="spec.md", locator="2@freeze", evidence="-",
+            raw="two",
         )
         manifest = self.write_manifest([row])
         code, output = self.run_cli(debt, "migrate", "verify", "--manifest", str(manifest))
         self.assertEqual(code, 0, output)
+        drifting = self.manifest_row(
+            repository=self.root.name, source="spec.md", locator="2@freeze", evidence="-",
+            raw="- two",
+        )
+        manifest = self.write_manifest([drifting])
+        code, output = self.run_cli(debt, "migrate", "verify", "--manifest", str(manifest))
+        self.assertEqual(code, 0, output)
+        wrong_raw = self.manifest_row(
+            repository=self.root.name, source="spec.md", locator="2@freeze", evidence="-",
+            raw="wrong",
+        )
+        manifest = self.write_manifest([wrong_raw])
+        code, output = self.run_cli(debt, "migrate", "verify", "--manifest", str(manifest))
+        self.assertEqual(code, 1, output)
+        self.assertIn("raw cell", output.lower())
         bad = self.manifest_row(
-            repository=self.root.name, source="spec.md", locator="9@freeze", evidence="-"
+            repository=self.root.name, source="spec.md", locator="9@freeze", evidence="-",
+            raw="two",
         )
         manifest = self.write_manifest([bad])
         code, output = self.run_cli(debt, "migrate", "verify", "--manifest", str(manifest))

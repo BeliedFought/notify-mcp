@@ -1243,18 +1243,26 @@ def load_manifest(path: Path) -> list[dict]:
     return load_manifest_text(path.read_text(encoding="utf-8"))
 
 
+def _manifest_line_matches(raw: str, line: str) -> bool:
+    """Compare a manifest Raw cell with a source line, ignoring a list bullet."""
+    return raw.strip().removeprefix("- ").strip() == line.strip().removeprefix("- ").strip()
+
+
 def _resolve_locator(
     root: Path,
     repository: str,
     source: str,
     locator: str,
     fallback_tag: str = "",
+    raw: str = "",
 ) -> str | None:
     """Return an error text when a manifest locator does not resolve, else None.
 
     A plain locator points into the current tree; when the source changed or
     disappeared after the migration, the manifest is a read-only import snapshot,
-    so the locator falls back to the same source at the migration tag.
+    so the locator falls back to the same source at the migration tag. A pinned
+    locator (`line@<ref>`) also verifies that the line text matches the Raw cell
+    of the manifest row.
     """
     if not source or source == "-" or not locator or locator == "-":
         return None
@@ -1280,9 +1288,15 @@ def _resolve_locator(
         )
         if result.returncode != 0:
             return f"locator source {source!r} is not found at tag {tag!r}"
-        line_count = len(result.stdout.splitlines())
+        lines = result.stdout.splitlines()
+        line_count = len(lines)
         if int(number) > line_count:
             problem = f"locator line {number} exceeds {source!r} ({line_count} lines)"
+        elif raw not in ("", "-") and not _manifest_line_matches(raw, lines[int(number) - 1]):
+            problem = (
+                f"locator line {number} of {source!r} at {tag!r} "
+                "does not match the Raw cell"
+            )
     else:
         target = root / source
         if not target.is_file():
@@ -1570,6 +1584,7 @@ def check_manifest(
                 source,
                 locator,
                 fallback_tag="pre-debts-migration",
+                raw=strip_cell(row.get("Raw", "-")),
             )
             if problem:
                 findings.append(Finding(problem))

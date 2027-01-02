@@ -4,7 +4,7 @@ description: Manages the repository debt registry in data/registries/debts.md. U
 allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/debt.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/debt_check.py *)
 disable-model-invocation: true
 metadata:
-  version: 0.2.13
+  version: 0.2.14
   status: stable
   type: hub_glob
   purpose: Manages the repository debt registry: one file, one identity space, one lifecycle, and legacy migration.
