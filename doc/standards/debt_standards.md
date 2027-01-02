@@ -4,7 +4,7 @@
 summary: Canon for repository debt registry: storage, identity, schema, statuses, evidence, links, CLI, gate and legacy migration.
 triggers: debt registry; debts.md; debt id; debt status; debt lifecycle; debt evidence; debt CLI; debt gate; debt duplicate; debt migration; legacy debts; manifest; debt triage; debt close
 always: false
-budget_lines: 520
+budget_lines: 521
 -->
 
 Canon for the repository debt registry: one committed file, one identity space, one lifecycle, one checker. A debt is a known deferred item with evidence, impact, and a decision or a recorded deferral reason. The registry is the only editable list of actionable debts in a repository. The document supplements `project_standards.md` and applies on top of it. Decision order when a rule is missing or ambiguous - `project_standards.md`, 07.06.
@@ -373,7 +373,7 @@ The checker validates:
 - review date for `blocked`, `accepted`, and `risk`;
 - links to CR, specification, and commit; TODO identities;
 - the ledger statuses, with an identity resolved through its `Legacy-ID` alias, and the ledger file set of the memory registry (`memory_standards.md`, 04.01, 04.03);
-- manifest completeness for a migration: one disposition per row, unique source/locator pairs, summary counts against actual rows, resolvable locators including `line@tag`, unique imported identities, lifecycle fields per status, closing proofs, zero `pending` (08.06), and, after `--post-import` or in the post-import checker, every `imported` identity and every `merged` canonical present in it; the duplicate gate (08.05);
+- manifest completeness for a migration: one disposition per row, unique source/locator pairs, summary counts against actual rows, resolvable locators including `line@tag` with a line matching the `Raw` cell, unique imported identities, lifecycle fields per status, closing proofs, zero `pending` (08.06), and, after `--post-import` or in the post-import checker, every `imported` identity and every `merged` canonical present in it; the duplicate gate (08.05);
 - absence of secrets and personal data.
 
 Exit `0` when clean, `1` when a finding exists, `2` when the checker cannot evaluate the input.
@@ -500,6 +500,7 @@ A project risk table is not a debt list. It stays in place, each row receives a 
 - A fresh clone runs the checker and `list`; `git status` is clean after the commit.
 - The duplicate gate returns zero; a deliberately malformed row is blocked by the gate.
 - Two commits: import and source retirement. A revert of the second restores the sources; a revert of the first returns the pre-migration state. Import and deletion never share one commit.
+- A locator whose source left the tree after verification (retired, or archived under `data/memory/.arch/`) is pinned to the commit whose line matches its `Raw` cell (`line@<commit>`); this targeted re-pin is the only permitted edit of the read-only manifest and changes no disposition, identity or item.
 - The pre-migration tag and the manifest are the recovery path.
 
 ---
