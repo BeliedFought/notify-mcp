@@ -415,6 +415,7 @@ class IgnoreTemplateTests(unittest.TestCase):
         "tmp/a",
         ".trash/a",
         "doc/specs/.arch/x.md",
+        "data/memory/.arch/ledger-20261120.md",
         "doc/agent_questions/q.md",
         "__pycache__/x.pyc",
         "sessions/2026-07-21_setup-db/data/mart.sqlite",

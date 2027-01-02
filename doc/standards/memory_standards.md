@@ -129,7 +129,7 @@ Memory does not keep its own SemVer: change history is in git. The index structu
 - canon: doc/standards/memory_standards.md
 ```
 
-The "File registry" section lists all files of the list with their actual status (`maintained` / `empty`); files with status `empty` are present in the registry only if created. A ledger file carries its ledger status instead of `maintained`: `active`, `closed` or `superseded` (04.03); a description may follow the status after a comma. The "Current state" section is up to 5 lines: the standing state of the project that every agent needs (open work streams, what is next); the state of one session or one machine stays in the ledger. Memory records are written in English; Russian is used only on an explicit request for a named document.
+The "File registry" section lists all files of the list with their actual status (`maintained` / `empty`); files with status `empty` are present in the registry only if created. A ledger file carries its ledger status instead of `maintained`: `active`, `closed` or `superseded` (04.03); a description may follow the status after a comma. Archive decision files `archive/decisions-<YYYYMMDD>.md` carry no File registry row. The "Current state" section is up to 5 lines: the standing state of the project that every agent needs (open work streams, what is next); the state of one session or one machine stays in the ledger. Memory records are written in English; Russian is used only on an explicit request for a named document.
 
 ---
 

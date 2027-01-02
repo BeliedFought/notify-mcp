@@ -78,7 +78,7 @@ Never delete repo files directly (`rm`, `unlink`, `git clean`); move intact (pre
 
 ### 01.01.07. Lessons Log (`data/knowledge/lessons.md`)
 
-Append-only log (`!data/knowledge/lessons.md`) of portable lessons (`glob-mine-lesson` / `hub-mine-knowledge`): file header `# Lesson journal`, the canon line `Portable project experience; canon - project_standards.md, section 01.01.07`, then one entry `## <NN>. <title>` followed by `- Date:`, `- Source:`, `- Context: <file/commit/OS>`, `- Lesson: <generalized rule without hostnames/paths>`, `- Class: <rule|example|dictionary|skill>`, `- Hub candidate: <yes|no>`. Entries are written in English (04.03). Instance facts go to `doc/specs/overrides.md` or `diag/<hostname>/`.
+Append-only log (`data/knowledge/lessons.md`) of portable lessons (`glob-mine-lesson` / `hub-mine-knowledge`): file header `# Lesson journal`, the canon line `Portable project experience; canon - project_standards.md, section 01.01.07`, then one entry `## <NN>. <title>` followed by `- Date:`, `- Source:`, `- Context: <file/commit/OS>`, `- Lesson: <generalized rule without hostnames/paths>`, `- Class: <rule|example|dictionary|skill>`, `- Hub candidate: <yes|no>`. Entries are written in English (04.03). Instance facts go to `doc/specs/overrides.md` or `diag/<hostname>/`.
 
 ## 01.02. Configuration (`config/config.ini`)
 
