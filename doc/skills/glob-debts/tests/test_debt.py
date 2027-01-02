@@ -1164,6 +1164,28 @@ class RegistryTestCase(unittest.TestCase):
         self.assertEqual(code, 1, output)
         self.assertIn("exceeds", output.lower())
 
+    @unittest.skipUnless(shutil.which("git"), "git is not installed")
+    def test_manifest_pinned_raw_keeps_edge_backticks(self) -> None:
+        subprocess.run(["git", "-C", str(self.root), "init", "-q"], check=True)
+        subprocess.run(
+            ["git", "-C", str(self.root), "config", "user.email", "test@example.com"], check=True
+        )
+        subprocess.run(
+            ["git", "-C", str(self.root), "config", "user.name", "test"], check=True
+        )
+        (self.root / "spec.md").write_text("one\n`two`\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(self.root), "add", "spec.md"], check=True)
+        subprocess.run(["git", "-C", str(self.root), "commit", "-qm", "init"], check=True)
+        subprocess.run(["git", "-C", str(self.root), "tag", "freeze"], check=True)
+        (self.root / "spec.md").unlink()
+        row = self.manifest_row(
+            repository=self.root.name, source="spec.md", locator="2@freeze", evidence="-",
+            raw="`two`",
+        )
+        manifest = self.write_manifest([row])
+        code, output = self.run_cli(debt, "migrate", "verify", "--manifest", str(manifest))
+        self.assertEqual(code, 0, output)
+
     # --- Batch import ------------------------------------------------------
 
     def test_migrate_import_writes_rows(self) -> None:

@@ -1584,7 +1584,7 @@ def check_manifest(
                 source,
                 locator,
                 fallback_tag="pre-debts-migration",
-                raw=strip_cell(row.get("Raw", "-")),
+                raw=row.get("Raw", "-").strip(),
             )
             if problem:
                 findings.append(Finding(problem))
